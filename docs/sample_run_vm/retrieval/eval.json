@@ -1,0 +1,2156 @@
+{
+  "created_at": "2026-10-17T23:20:31+00:00",
+  "kb_snapshot": "kb-db1ee2a637b0",
+  "embed_model": "all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)",
+  "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2 (onnx)",
+  "candidates": 20,
+  "rrf_k": 60,
+  "k": 4,
+  "summary": {
+    "vector": {
+      "all": {
+        "hit1": 0.781,
+        "hit4": 0.969,
+        "recall4": 0.891,
+        "mrr": 0.868,
+        "n": 32
+      },
+      "paraphrase": {
+        "hit1": 0.7,
+        "hit4": 0.95,
+        "recall4": 0.883,
+        "mrr": 0.815,
+        "n": 20
+      },
+      "keyword": {
+        "hit1": 0.917,
+        "hit4": 1.0,
+        "recall4": 0.903,
+        "mrr": 0.958,
+        "n": 12
+      },
+      "ms_per_query": 132.1
+    },
+    "bm25": {
+      "all": {
+        "hit1": 0.594,
+        "hit4": 0.812,
+        "recall4": 0.75,
+        "mrr": 0.718,
+        "n": 32
+      },
+      "paraphrase": {
+        "hit1": 0.6,
+        "hit4": 0.7,
+        "recall4": 0.617,
+        "mrr": 0.674,
+        "n": 20
+      },
+      "keyword": {
+        "hit1": 0.583,
+        "hit4": 1.0,
+        "recall4": 0.972,
+        "mrr": 0.792,
+        "n": 12
+      },
+      "ms_per_query": 131.1
+    },
+    "hybrid": {
+      "all": {
+        "hit1": 0.719,
+        "hit4": 0.906,
+        "recall4": 0.865,
+        "mrr": 0.808,
+        "n": 32
+      },
+      "paraphrase": {
+        "hit1": 0.55,
+        "hit4": 0.85,
+        "recall4": 0.8,
+        "mrr": 0.693,
+        "n": 20
+      },
+      "keyword": {
+        "hit1": 1.0,
+        "hit4": 1.0,
+        "recall4": 0.972,
+        "mrr": 1.0,
+        "n": 12
+      },
+      "ms_per_query": 207.0
+    },
+    "rerank": {
+      "all": {
+        "hit1": 0.812,
+        "hit4": 0.969,
+        "recall4": 0.891,
+        "mrr": 0.885,
+        "n": 32
+      },
+      "paraphrase": {
+        "hit1": 0.7,
+        "hit4": 0.95,
+        "recall4": 0.85,
+        "mrr": 0.816,
+        "n": 20
+      },
+      "keyword": {
+        "hit1": 1.0,
+        "hit4": 1.0,
+        "recall4": 0.958,
+        "mrr": 1.0,
+        "n": 12
+      },
+      "ms_per_query": 1080.8
+    }
+  },
+  "per_question": [
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q01",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "vca_ckd::002",
+        "icatcare_ckd::001",
+        "icatcare_hydration::000",
+        "icatcare_ckd::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q02",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "iris_staging::003",
+        "cornell_ckd::002",
+        "vca_ckd::004",
+        "iris_staging::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.5,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q03",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "iris_staging::005",
+        "iris_staging::000",
+        "iris_staging::003",
+        "iris_staging::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q04",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "icatcare_ckd::004",
+        "cornell_poisons::002",
+        "vca_subq_fluids::000",
+        "vca_subq_fluids::004"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q05",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "icatcare_ckd::002",
+        "vca_ckd::003",
+        "vca_ckd::004",
+        "cornell_ckd::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q06",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_hypertension::002",
+        "cornell_hypertension::004",
+        "cornell_hypertension::000",
+        "cornell_hyperthyroidism::006"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q07",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "icatcare_hydration::000",
+        "icatcare_hydration::005",
+        "cornell_hydration::006",
+        "icatcare_hydration::004"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.3333333333333333,
+      "first_relevant_rank": 3,
+      "qid": "q08",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "icatcare_ckd::001",
+        "cornell_anemia::001",
+        "cornell_hydration::007",
+        "vca_ckd::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q09",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "icatcare_hydration::001",
+        "icatcare_hydration::002",
+        "icatcare_hydration::003",
+        "cornell_hydration::006"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q10",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::001",
+        "vca_subq_fluids::002",
+        "vca_subq_fluids::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q11",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "vca_subq_fluids::006",
+        "vca_subq_fluids::005",
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q12",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "icatcare_medication::003",
+        "icatcare_medication::002",
+        "icatcare_medication::007",
+        "icatcare_medication::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q13",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "icatcare_medication::004",
+        "icatcare_medication::007",
+        "icatcare_medication::003",
+        "vca_subq_fluids::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q14",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_anorexia::001",
+        "cornell_feeding::003",
+        "cornell_poisons::000",
+        "cornell_vomiting::000"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q15",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "cornell_hypertension::003",
+        "cornell_anorexia::003",
+        "cornell_constipation::005",
+        "icatcare_medication::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q16",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_feeding_frequency::003",
+        "icatcare_ckd::004",
+        "cornell_feeding_frequency::002",
+        "icatcare_ckd::006"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q17",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_feeding_frequency::001",
+        "cornell_feeding_frequency::003",
+        "cornell_feeding_frequency::000",
+        "cornell_senior_cat::000"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q18",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_anorexia::002",
+        "cornell_feeding::007",
+        "icatcare_ckd::001",
+        "cornell_feeding_frequency::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q19",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "cornell_vomiting::001",
+        "cornell_vomiting::000",
+        "cornell_poisons::000",
+        "cornell_slowing_down::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q20",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_vomiting::005",
+        "cornell_vomiting::003",
+        "cornell_vomiting::004",
+        "cornell_vomiting::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q21",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_constipation::000",
+        "cornell_constipation::004",
+        "cornell_anorexia::001",
+        "cornell_slowing_down::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q22",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "cornell_poisons::003",
+        "cornell_poisons::004",
+        "cornell_poisons::005",
+        "cornell_vomiting::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q23",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "cornell_kidney_stones::001",
+        "cornell_kidney_stones::000",
+        "cornell_kidney_stones::002",
+        "cornell_kidney_stones::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q24",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "cornell_pkd::000",
+        "cornell_pkd::006",
+        "cornell_pkd::004",
+        "cornell_pkd::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.125,
+      "first_relevant_rank": 8,
+      "qid": "q25",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_feeding::007",
+        "cornell_anorexia::000",
+        "icatcare_ckd::001",
+        "cornell_anorexia::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q26",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "cornell_hyperthyroidism::004",
+        "cornell_hyperthyroidism::003",
+        "cornell_hyperthyroidism::005",
+        "cornell_hypertension::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.3333333333333333,
+      "first_relevant_rank": 3,
+      "qid": "q27",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_senior_cat::006",
+        "cornell_senior_cat::003",
+        "cornell_slowing_down::003",
+        "cornell_slowing_down::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q28",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_dental::006",
+        "cornell_senior_cat::005",
+        "cornell_dental::002",
+        "cornell_senior_cat::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q29",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_quality_of_life::001",
+        "cornell_quality_of_life::000",
+        "cornell_quality_of_life::003",
+        "cornell_anemia::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q30",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "cornell_senior_cat::006",
+        "cornell_senior_cat::000",
+        "cornell_senior_cat::001",
+        "cornell_senior_cat::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q31",
+      "type": "paraphrase",
+      "mode": "vector",
+      "top4": [
+        "icatcare_ckd::005",
+        "vca_ckd::007",
+        "icatcare_ckd::006",
+        "cornell_ckd::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q32",
+      "type": "keyword",
+      "mode": "vector",
+      "top4": [
+        "iris_staging::004",
+        "cornell_ckd::002",
+        "iris_staging::001",
+        "vca_ckd::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q01",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "vca_ckd::001",
+        "cornell_senior_cat::002",
+        "icatcare_hydration::000",
+        "icatcare_hydration::006"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q02",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "iris_staging::003",
+        "vca_ckd::004",
+        "vca_ckd::003",
+        "cornell_ckd::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q03",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "vca_ckd::005",
+        "iris_staging::002",
+        "iris_staging::003",
+        "iris_staging::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q04",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "icatcare_medication::006",
+        "icatcare_ckd::004",
+        "cornell_ckd::004",
+        "icatcare_medication::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q05",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_anemia::000",
+        "cornell_pkd::004",
+        "icatcare_ckd::006",
+        "icatcare_hydration::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q06",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_hyperthyroidism::006",
+        "cornell_hypertension::002",
+        "icatcare_ckd::001",
+        "cornell_hypertension::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q07",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_hydration::002",
+        "icatcare_hydration::000",
+        "icatcare_hydration::004",
+        "icatcare_hydration::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q08",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_hydration::005",
+        "cornell_quality_of_life::002",
+        "cornell_quality_of_life::000",
+        "icatcare_medication::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q09",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "icatcare_hydration::003",
+        "icatcare_hydration::001",
+        "cornell_hydration::006",
+        "cornell_feeding::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q10",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "vca_subq_fluids::001",
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::000",
+        "vca_subq_fluids::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q11",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::005",
+        "icatcare_medication::002",
+        "cornell_anorexia::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q12",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "icatcare_medication::002",
+        "icatcare_medication::003",
+        "icatcare_medication::007",
+        "icatcare_medication::006"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q13",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "icatcare_medication::004",
+        "icatcare_medication::003",
+        "vca_subq_fluids::006",
+        "cornell_slowing_down::000"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.0,
+      "first_relevant_rank": null,
+      "qid": "q14",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_hyperthyroidism::003",
+        "cornell_poisons::006",
+        "icatcare_medication::002",
+        "icatcare_ckd::006"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q15",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "vca_subq_fluids::004",
+        "cornell_anorexia::003",
+        "icatcare_ckd::003",
+        "cornell_hyperthyroidism::002"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.16666666666666666,
+      "first_relevant_rank": 6,
+      "qid": "q16",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_feeding_frequency::003",
+        "cornell_feeding_frequency::002",
+        "icatcare_hydration::005",
+        "cornell_hydration::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q17",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_feeding_frequency::001",
+        "cornell_hydration::002",
+        "cornell_feeding_frequency::004",
+        "icatcare_hydration::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q18",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_feeding::008",
+        "cornell_kidney_stones::001",
+        "icatcare_medication::000",
+        "cornell_pkd::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q19",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "cornell_senior_cat::004",
+        "cornell_vomiting::001",
+        "icatcare_medication::000",
+        "cornell_dental::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.0,
+      "first_relevant_rank": null,
+      "qid": "q20",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_poisons::000",
+        "cornell_poisons::002",
+        "cornell_kidney_stones::002",
+        "cornell_dental::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.05555555555555555,
+      "first_relevant_rank": 18,
+      "qid": "q21",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_hyperthyroidism::004",
+        "cornell_hyperthyroidism::003",
+        "icatcare_ckd::006",
+        "cornell_feeding_frequency::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q22",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "cornell_vomiting::002",
+        "cornell_poisons::003",
+        "cornell_poisons::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q23",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "cornell_kidney_stones::001",
+        "cornell_kidney_stones::003",
+        "cornell_kidney_stones::004",
+        "cornell_kidney_stones::002"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q24",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "icatcare_ckd::002",
+        "cornell_pkd::006",
+        "cornell_pkd::000",
+        "cornell_pkd::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.09090909090909091,
+      "first_relevant_rank": 11,
+      "qid": "q25",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_quality_of_life::001",
+        "cornell_feeding::007",
+        "cornell_feeding::001",
+        "icatcare_medication::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q26",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "cornell_hyperthyroidism::004",
+        "cornell_hyperthyroidism::003",
+        "cornell_hyperthyroidism::005",
+        "iris_staging::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.16666666666666666,
+      "first_relevant_rank": 6,
+      "qid": "q27",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_senior_cat::000",
+        "cornell_anorexia::001",
+        "cornell_quality_of_life::000",
+        "cornell_dental::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q28",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_dental::006",
+        "cornell_dental::003",
+        "cornell_quality_of_life::001",
+        "cornell_quality_of_life::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q29",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_quality_of_life::000",
+        "cornell_quality_of_life::003",
+        "cornell_quality_of_life::001",
+        "cornell_quality_of_life::002"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q30",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "cornell_poisons::001",
+        "cornell_senior_cat::001",
+        "cornell_senior_cat::003",
+        "cornell_senior_cat::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q31",
+      "type": "paraphrase",
+      "mode": "bm25",
+      "top4": [
+        "icatcare_ckd::005",
+        "cornell_pkd::005",
+        "cornell_feeding::000",
+        "cornell_ckd::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q32",
+      "type": "keyword",
+      "mode": "bm25",
+      "top4": [
+        "iris_staging::004",
+        "iris_staging::000",
+        "vca_ckd::005",
+        "iris_staging::002"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.2,
+      "first_relevant_rank": 5,
+      "qid": "q01",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_hydration::000",
+        "cornell_kidney_stones::005",
+        "cornell_senior_cat::002",
+        "cornell_kidney_stones::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q02",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "iris_staging::003",
+        "vca_ckd::004",
+        "cornell_ckd::002",
+        "iris_staging::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q03",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "iris_staging::005",
+        "vca_ckd::005",
+        "iris_staging::003",
+        "iris_staging::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q04",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_ckd::004",
+        "cornell_ckd::004",
+        "icatcare_medication::004",
+        "icatcare_medication::007"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q05",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_ckd::002",
+        "vca_ckd::003",
+        "cornell_anemia::000",
+        "vca_ckd::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q06",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_hypertension::002",
+        "cornell_hyperthyroidism::006",
+        "cornell_hypertension::004",
+        "cornell_hypertension::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q07",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_hydration::000",
+        "icatcare_hydration::005",
+        "icatcare_hydration::004",
+        "cornell_hydration::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q08",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_hydration::005",
+        "cornell_anemia::001",
+        "icatcare_hydration::005",
+        "cornell_hydration::006"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q09",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_hydration::001",
+        "icatcare_hydration::003",
+        "cornell_hydration::006",
+        "cornell_hydration::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q10",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::001",
+        "vca_subq_fluids::002",
+        "vca_subq_fluids::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q11",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::005",
+        "cornell_hydration::005",
+        "vca_subq_fluids::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q12",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_medication::003",
+        "icatcare_medication::002",
+        "icatcare_medication::007",
+        "icatcare_medication::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q13",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_medication::004",
+        "icatcare_medication::003",
+        "vca_subq_fluids::006",
+        "vca_subq_fluids::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.16666666666666666,
+      "first_relevant_rank": 6,
+      "qid": "q14",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_poisons::003",
+        "icatcare_medication::002",
+        "cornell_feeding::006",
+        "cornell_feeding::007"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q15",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_anorexia::003",
+        "cornell_hypertension::003",
+        "vca_subq_fluids::004",
+        "cornell_constipation::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 0.3333333333333333,
+      "first_relevant_rank": 3,
+      "qid": "q16",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_feeding_frequency::003",
+        "cornell_feeding_frequency::002",
+        "icatcare_ckd::004",
+        "cornell_feeding::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q17",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_feeding_frequency::001",
+        "cornell_hydration::002",
+        "cornell_senior_cat::000",
+        "cornell_feeding_frequency::000"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.3333333333333333,
+      "first_relevant_rank": 3,
+      "qid": "q18",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_feeding_frequency::000",
+        "cornell_anorexia::002",
+        "cornell_feeding::008",
+        "cornell_feeding::007"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q19",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_vomiting::001",
+        "cornell_poisons::000",
+        "cornell_senior_cat::004",
+        "cornell_feeding::006"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.3333333333333333,
+      "first_relevant_rank": 3,
+      "qid": "q20",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_poisons::000",
+        "vca_subq_fluids::002",
+        "cornell_vomiting::005",
+        "cornell_vomiting::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.3333333333333333,
+      "first_relevant_rank": 3,
+      "qid": "q21",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_anorexia::001",
+        "icatcare_ckd::006",
+        "cornell_constipation::002",
+        "cornell_feeding::007"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q22",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_poisons::003",
+        "cornell_vomiting::002",
+        "cornell_poisons::004",
+        "cornell_poisons::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q23",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_kidney_stones::001",
+        "cornell_kidney_stones::000",
+        "cornell_kidney_stones::002",
+        "cornell_kidney_stones::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q24",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_pkd::000",
+        "cornell_pkd::006",
+        "cornell_pkd::004",
+        "cornell_pkd::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.16666666666666666,
+      "first_relevant_rank": 6,
+      "qid": "q25",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_feeding::007",
+        "cornell_anorexia::000",
+        "cornell_feeding::001",
+        "icatcare_medication::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q26",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_hyperthyroidism::004",
+        "cornell_hyperthyroidism::003",
+        "cornell_hyperthyroidism::005",
+        "cornell_constipation::002"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q27",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_senior_cat::000",
+        "cornell_slowing_down::000",
+        "cornell_anorexia::001",
+        "cornell_senior_cat::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q28",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_dental::006",
+        "cornell_dental::002",
+        "cornell_dental::003",
+        "cornell_senior_cat::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q29",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_quality_of_life::000",
+        "cornell_quality_of_life::001",
+        "cornell_quality_of_life::003",
+        "cornell_quality_of_life::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q30",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "cornell_senior_cat::001",
+        "cornell_senior_cat::000",
+        "cornell_senior_cat::003",
+        "cornell_senior_cat::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q31",
+      "type": "paraphrase",
+      "mode": "hybrid",
+      "top4": [
+        "icatcare_ckd::005",
+        "cornell_ckd::000",
+        "vca_ckd::007",
+        "vca_ckd::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q32",
+      "type": "keyword",
+      "mode": "hybrid",
+      "top4": [
+        "iris_staging::004",
+        "vca_ckd::005",
+        "iris_staging::000",
+        "iris_staging::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q01",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_ckd::001",
+        "vca_ckd::002",
+        "cornell_senior_cat::002",
+        "icatcare_hydration::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q02",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "iris_staging::003",
+        "cornell_ckd::002",
+        "vca_ckd::004",
+        "iris_staging::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.5,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q03",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "iris_staging::005",
+        "iris_staging::003",
+        "iris_staging::000",
+        "iris_staging::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q04",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "icatcare_ckd::004",
+        "cornell_ckd::004",
+        "vca_ckd::006",
+        "cornell_ckd::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q05",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "icatcare_ckd::002",
+        "vca_ckd::001",
+        "icatcare_ckd::000",
+        "vca_ckd::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q06",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_hyperthyroidism::006",
+        "cornell_hypertension::002",
+        "cornell_hypertension::004",
+        "cornell_hypertension::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q07",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "icatcare_hydration::000",
+        "icatcare_hydration::004",
+        "icatcare_hydration::005",
+        "cornell_hydration::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q08",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_hydration::005",
+        "cornell_hydration::007",
+        "icatcare_medication::002",
+        "cornell_anemia::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q09",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_hydration::006",
+        "icatcare_hydration::001",
+        "icatcare_hydration::003",
+        "icatcare_hydration::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q10",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::002",
+        "vca_subq_fluids::006",
+        "vca_subq_fluids::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q11",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "vca_subq_fluids::003",
+        "vca_subq_fluids::006",
+        "vca_subq_fluids::005",
+        "cornell_vomiting::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q12",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "icatcare_medication::003",
+        "icatcare_medication::002",
+        "icatcare_medication::007",
+        "icatcare_medication::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q13",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "icatcare_medication::003",
+        "icatcare_medication::004",
+        "icatcare_hydration::005",
+        "vca_subq_fluids::005"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q14",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_anorexia::001",
+        "cornell_vomiting::001",
+        "cornell_feeding::006",
+        "cornell_poisons::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q15",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_anorexia::003",
+        "cornell_hypertension::003",
+        "cornell_anemia::004",
+        "cornell_constipation::005"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 0.3333333333333333,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q16",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_feeding_frequency::002",
+        "icatcare_ckd::004",
+        "cornell_kidney_stones::005",
+        "cornell_feeding_frequency::003"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q17",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_feeding_frequency::001",
+        "cornell_feeding_frequency::000",
+        "cornell_feeding_frequency::003",
+        "cornell_hydration::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q18",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_feeding::008",
+        "cornell_feeding::007",
+        "cornell_feeding_frequency::005",
+        "cornell_feeding_frequency::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q19",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_vomiting::001",
+        "cornell_senior_cat::004",
+        "cornell_vomiting::000",
+        "cornell_slowing_down::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.5,
+      "first_relevant_rank": 2,
+      "qid": "q20",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_poisons::000",
+        "cornell_vomiting::003",
+        "cornell_kidney_stones::002",
+        "cornell_vomiting::001"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 0.0,
+      "recall4": 0.0,
+      "mrr": 0.07692307692307693,
+      "first_relevant_rank": 13,
+      "qid": "q21",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_hyperthyroidism::004",
+        "cornell_hyperthyroidism::003",
+        "cornell_anorexia::001",
+        "cornell_slowing_down::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q22",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_poisons::004",
+        "cornell_poisons::003",
+        "cornell_poisons::000",
+        "cornell_poisons::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q23",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_kidney_stones::001",
+        "cornell_kidney_stones::000",
+        "cornell_kidney_stones::002",
+        "cornell_kidney_stones::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q24",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_pkd::000",
+        "icatcare_ckd::002",
+        "cornell_pkd::006",
+        "cornell_pkd::003"
+      ]
+    },
+    {
+      "hit1": 0.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 0.25,
+      "first_relevant_rank": 4,
+      "qid": "q25",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_feeding::007",
+        "icatcare_ckd::001",
+        "vca_ckd::002",
+        "cornell_hyperthyroidism::001"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q26",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "cornell_hyperthyroidism::003",
+        "cornell_hyperthyroidism::004",
+        "cornell_hyperthyroidism::005",
+        "cornell_anemia::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q27",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_slowing_down::000",
+        "cornell_anorexia::001",
+        "cornell_senior_cat::001",
+        "cornell_senior_cat::000"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q28",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_dental::006",
+        "cornell_senior_cat::005",
+        "cornell_dental::002",
+        "cornell_senior_cat::004"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q29",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_quality_of_life::003",
+        "cornell_quality_of_life::000",
+        "cornell_quality_of_life::001",
+        "cornell_quality_of_life::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q30",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "cornell_senior_cat::003",
+        "cornell_senior_cat::001",
+        "cornell_senior_cat::006",
+        "cornell_senior_cat::002"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 0.6666666666666666,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q31",
+      "type": "paraphrase",
+      "mode": "rerank",
+      "top4": [
+        "icatcare_ckd::005",
+        "icatcare_ckd::000",
+        "icatcare_ckd::006",
+        "vca_ckd::007"
+      ]
+    },
+    {
+      "hit1": 1.0,
+      "hit4": 1.0,
+      "recall4": 1.0,
+      "mrr": 1.0,
+      "first_relevant_rank": 1,
+      "qid": "q32",
+      "type": "keyword",
+      "mode": "rerank",
+      "top4": [
+        "iris_staging::004",
+        "vca_ckd::005",
+        "iris_staging::001",
+        "cornell_ckd::002"
+      ]
+    }
+  ]
+}

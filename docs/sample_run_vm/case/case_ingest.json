@@ -1,0 +1,123 @@
+{
+  "step": "case-ingest",
+  "case": "fckd_case01",
+  "snapshot_id": "case-f112152f5b18",
+  "files": 19,
+  "storage_backend": "local",
+  "transcripts": "gold",
+  "messages": [
+    {
+      "message_id": "m01",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m01.wav",
+      "status": "done",
+      "decisions": [
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m02",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m02.wav",
+      "status": "done",
+      "decisions": [
+        "new",
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m03",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m03.wav",
+      "status": "done",
+      "decisions": [
+        "correction"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m04",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m04.wav",
+      "status": "done",
+      "decisions": [
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m05",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m05.wav",
+      "status": "needs_clarification",
+      "decisions": [
+        "clarify"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m06",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m06.wav",
+      "status": "done",
+      "decisions": [
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m07",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m07.wav",
+      "status": "done",
+      "decisions": [
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m08",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m08.wav",
+      "status": "done",
+      "decisions": [
+        "duplicate"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m09",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m09.wav",
+      "status": "done",
+      "decisions": [
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m10",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m10.wav",
+      "status": "done",
+      "decisions": [
+        "conflict"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m11",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/09/m11.wav",
+      "status": "done",
+      "decisions": [
+        "new"
+      ],
+      "answer": null
+    },
+    {
+      "message_id": "m12",
+      "audio": "file:///var/betterpaws/storage/ac215-project-betterpaws/audio/pets/p_mimi/2026/10/m12.wav",
+      "status": "query",
+      "decisions": [
+        "query"
+      ],
+      "answer": "2 vomiting episode(s) logged since Sep 20.\n- Mon Sep 21, ~8 PM: count 1, content undigested food; white foam, context after dinner\n- Tue Sep 22, 6-7:30 AM: amount small, content clear liquid\nMost recent: Tue Sep 22, 6-7:30 AM."
+    }
+  ],
+  "events_in_db": 8,
+  "report_id": "rp_56e826b2",
+  "report_pdf": "file:///var/betterpaws/storage/ac215-project-betterpaws/reports/pets/p_mimi/rp_56e826b2.pdf",
+  "seconds": 0.4
+}

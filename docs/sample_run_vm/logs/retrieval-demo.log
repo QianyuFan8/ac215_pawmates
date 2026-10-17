@@ -1,0 +1,5 @@
+2026-10-17T23:19:41 [retrieval-demo] INFO collection=care_kb count=157 kb_snapshot=kb-db1ee2a637b0 embed_model=all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)
+2026-10-17T23:19:44 [retrieval-demo] INFO query='How can I get my cat with kidney disease to drink more water?' -> [('icatcare_hydration::000', 0.757, 5.92), ('cornell_kidney_stones::005', 0.696, 3.148), ('icatcare_ckd::004', 0.747, 2.112)]
+2026-10-17T23:19:45 [retrieval-demo] INFO query='What are the signs that chronic kidney disease is getting worse in a cat?' -> [('icatcare_ckd::001', 0.827, 9.04), ('vca_ckd::002', 0.838, 8.196), ('cornell_ckd::001', 0.768, 7.101)]
+2026-10-17T23:19:47 [retrieval-demo] INFO query='How do I give subcutaneous fluids to my cat at home?' -> [('vca_subq_fluids::003', 0.744, 8.435), ('vca_subq_fluids::002', 0.759, 6.392), ('vca_subq_fluids::005', 0.765, 5.812)]
+2026-10-17T23:19:47 [retrieval-demo] INFO wrote 3 retrieval examples -> /artifacts/retrieval

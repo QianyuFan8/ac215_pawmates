@@ -1,0 +1,2 @@
+2026-10-17T23:19:20 [data-collector] INFO sources=/srv/knowledge_base/sources.csv rows=23 mode=curated
+2026-10-17T23:19:20 [data-collector] INFO collected 23 files (10456 words) -> /artifacts/raw/kb  snapshot=kb-db1ee2a637b0  invalid=0

@@ -1,0 +1,6 @@
+2026-10-17T23:19:41 [retrieval-eval] INFO questions=32 eval_snapshot=eval-27ff27104b69 kb_snapshot=kb-db1ee2a637b0 modes=['vector', 'bm25', 'hybrid', 'rerank']
+2026-10-17T23:19:45 [retrieval-eval] INFO vector  {'hit1': 0.781, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.868, 'n': 32}  (132 ms/query)
+2026-10-17T23:19:49 [retrieval-eval] INFO bm25    {'hit1': 0.594, 'hit4': 0.812, 'recall4': 0.75, 'mrr': 0.718, 'n': 32}  (131 ms/query)
+2026-10-17T23:19:56 [retrieval-eval] INFO hybrid  {'hit1': 0.719, 'hit4': 0.906, 'recall4': 0.865, 'mrr': 0.808, 'n': 32}  (207 ms/query)
+2026-10-17T23:20:31 [retrieval-eval] INFO rerank  {'hit1': 0.812, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.885, 'n': 32}  (1081 ms/query)
+2026-10-17T23:20:31 [retrieval-eval] INFO wrote /artifacts/retrieval/eval.md
