@@ -1,0 +1,108 @@
+"""Step 5A: decide how a candidate relates to confirmed history.
+
+Pure function (no DB) so it can be unit-tested against data/observations/*/events_gold.jsonl.
+decision ∈ new | duplicate | supplement | correction | conflict | clarify
+"""
+from datetime import datetime, timedelta
+
+WINDOW = timedelta(hours=72)        # history pulled from SQL around the candidate time
+SAME_EPISODE = timedelta(hours=2)   # times closer than this (with window slack) = same episode
+CORRECTION_SPAN = timedelta(hours=14)
+ADDITIVE_TEXT = {"content", "context", "basis"}   # free-text attrs merged, not overwritten
+
+
+def _dt(x):
+    if x is None:
+        return None
+    return x if isinstance(x, datetime) else datetime.fromisoformat(str(x))
+
+
+def _span(e):
+    s = _dt(e.get("occurred_start"))
+    en = _dt(e.get("occurred_end")) or s
+    return s, en
+
+
+def _overlap(a, b, slack=timedelta(0)):
+    (as_, ae), (bs, be) = _span(a), _span(b)
+    if not as_ or not bs:
+        return False
+    return as_ - slack <= be and bs - slack <= ae
+
+
+def _distance(a, b):
+    (as_, ae), (bs, be) = _span(a), _span(b)
+    ma, mb = as_ + (ae - as_) / 2, bs + (be - bs) / 2
+    return abs(ma - mb)
+
+
+def _attr_diff(cand_attrs: dict, ev_attrs: dict):
+    added, changed = {}, {}
+    for k, v in cand_attrs.items():
+        if k not in ev_attrs or ev_attrs[k] in (None, ""):
+            added[k] = v
+        elif k in ADDITIVE_TEXT:
+            old_parts = [p.strip() for p in str(ev_attrs[k]).split(";")]
+            new_parts = [p.strip() for p in str(v).split(";") if p.strip() and not any(p.strip() in o or o in p.strip() for o in old_parts)]
+            if new_parts:
+                added[k] = "; ".join(old_parts + new_parts)
+        elif k == "stated_previous":
+            continue
+        elif ev_attrs[k] != v:
+            changed[k] = [ev_attrs[k], v]
+    return added, changed
+
+
+def decide(cand: dict, history: list[dict], cues: dict) -> dict:
+    """history: confirmed events of the same pet (any type), dicts with event fields."""
+    same = [e for e in history if e["event_type"] == cand["event_type"] and e.get("status", "confirmed") == "confirmed"]
+
+    if cand.get("time_certainty") == "ambiguous":
+        near = [e for e in same if _overlap(cand, e, slack=timedelta(hours=24))]
+        q = "Which day did this happen"
+        if near:
+            e = near[0]
+            q += f", and is it the same {e['event_type']} you logged for {_dt(e['occurred_start']):%a %b %-d} or a different one?"
+        else:
+            q += "?"
+        return {"decision": "clarify", "target_event_id": near[0]["event_id"] if near else None,
+                "reason": ["ambiguous_time"] + ([f"possible_duplicate_of:{near[0]['event_id']}"] if near else []),
+                "question": q}
+
+    if cues.get("correction"):
+        pool = [e for e in same if _distance(cand, e) <= CORRECTION_SPAN]
+        if pool:
+            e = min(pool, key=lambda x: _distance(cand, x))
+            added, changed = _attr_diff(cand.get("attributes", {}), e.get("attributes", {}))
+            time_changed = _dt(cand.get("occurred_start")) != _dt(e.get("occurred_start"))
+            changes = {f"attributes.{k}": v for k, v in changed.items()}
+            changes.update({f"attributes.{k}": [e["attributes"].get(k), v] for k, v in added.items()})
+            if time_changed:
+                changes["occurred_start"] = [str(e.get("occurred_start")), cand.get("occurred_start")]
+                changes["time_text"] = [e.get("time_text"), cand.get("time_text")]
+            return {"decision": "correction", "target_event_id": e["event_id"], "changes": changes}
+
+    matches = [e for e in same if _overlap(cand, e, slack=SAME_EPISODE)]
+    if cues.get("different") and not cues.get("maybe_logged"):
+        matches = [e for e in matches if _distance(cand, e) < SAME_EPISODE] if cand.get("time_certainty") in ("exact", "approx") else []
+    if not matches:
+        return {"decision": "new", "target_event_id": None}
+
+    e = min(matches, key=lambda x: _distance(cand, x))
+    added, changed = _attr_diff(cand.get("attributes", {}), e.get("attributes", {}))
+    if changed:
+        return {"decision": "conflict", "target_event_id": e["event_id"],
+                "conflicting_values": {f"attributes.{k}": v for k, v in changed.items()},
+                "reporter": cues.get("reporter", "self"),
+                "question": _conflict_q(e, changed, cues)}
+    if added:
+        return {"decision": "supplement", "target_event_id": e["event_id"],
+                "changes": {f"attributes.{k}": [e["attributes"].get(k), v] for k, v in added.items()}}
+    return {"decision": "duplicate", "target_event_id": e["event_id"]}
+
+
+def _conflict_q(e, changed, cues):
+    k, (old, new) = next(iter(changed.items()))
+    who = "your " + cues["reporter"] if cues.get("hearsay") else "this note"
+    return (f"On {_dt(e['occurred_start']):%b %-d} you logged {k.replace('_', ' ')} = {old}; {who} says {new}. "
+            "Which should I keep, or should I mark it as uncertain?")

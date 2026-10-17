@@ -1,0 +1,258 @@
+{
+  "generated": "2026-10-17",
+  "algorithm": "sha256(relpath + sha256(file)), 12 hex",
+  "datasets": {
+    "care_kb": {
+      "path": "knowledge_base/docs",
+      "snapshot_id": "kb-db1ee2a637b0",
+      "files": 23,
+      "bytes": 73562,
+      "consumed_by": [
+        "data-collector (validates, uploads to gs://.../snapshots/<id>/)",
+        "data-processor: kb-preprocess -> kb-embed-load (stamps kb_snapshot into ChromaDB)",
+        "rag-service: rag, retrieval-demo, retrieval-eval (read the collection)"
+      ],
+      "files_detail": [
+        {
+          "path": "cornell_anemia.md",
+          "sha256": "a60b177600ca35f7",
+          "bytes": 2803
+        },
+        {
+          "path": "cornell_anorexia.md",
+          "sha256": "8cb27c5757d83993",
+          "bytes": 2519
+        },
+        {
+          "path": "cornell_ckd.md",
+          "sha256": "55a77bec00533389",
+          "bytes": 3110
+        },
+        {
+          "path": "cornell_constipation.md",
+          "sha256": "c07f8a030bd88111",
+          "bytes": 2815
+        },
+        {
+          "path": "cornell_dental.md",
+          "sha256": "40c0a534854cac12",
+          "bytes": 4651
+        },
+        {
+          "path": "cornell_feeding.md",
+          "sha256": "f0ac5c5c0e3f296e",
+          "bytes": 5328
+        },
+        {
+          "path": "cornell_feeding_frequency.md",
+          "sha256": "e9203c18a9dbf95f",
+          "bytes": 3647
+        },
+        {
+          "path": "cornell_hydration.md",
+          "sha256": "f9466a8d0ee64798",
+          "bytes": 2869
+        },
+        {
+          "path": "cornell_hypertension.md",
+          "sha256": "d02383018ca403ba",
+          "bytes": 3544
+        },
+        {
+          "path": "cornell_hyperthyroidism.md",
+          "sha256": "276ae78da5ea0a21",
+          "bytes": 3808
+        },
+        {
+          "path": "cornell_kidney_stones.md",
+          "sha256": "63a3dd80e5b0ac73",
+          "bytes": 2579
+        },
+        {
+          "path": "cornell_pkd.md",
+          "sha256": "0fd1427922b4e7b7",
+          "bytes": 2608
+        },
+        {
+          "path": "cornell_poisons.md",
+          "sha256": "a0f0bbb15130ea88",
+          "bytes": 3671
+        },
+        {
+          "path": "cornell_quality_of_life.md",
+          "sha256": "b8081897307d0885",
+          "bytes": 2364
+        },
+        {
+          "path": "cornell_senior_cat.md",
+          "sha256": "b27c76b4717a2a7a",
+          "bytes": 5435
+        },
+        {
+          "path": "cornell_slowing_down.md",
+          "sha256": "77237453f4eec4a4",
+          "bytes": 3740
+        },
+        {
+          "path": "cornell_vomiting.md",
+          "sha256": "0057a9b5cf8546ec",
+          "bytes": 2882
+        },
+        {
+          "path": "icatcare_ckd.md",
+          "sha256": "00299920d3d71e87",
+          "bytes": 2610
+        },
+        {
+          "path": "icatcare_hydration.md",
+          "sha256": "2107947084c70087",
+          "bytes": 2018
+        },
+        {
+          "path": "icatcare_medication.md",
+          "sha256": "9c448893a640aadb",
+          "bytes": 2765
+        },
+        {
+          "path": "iris_staging.md",
+          "sha256": "9b8d16bc605d4e37",
+          "bytes": 2299
+        },
+        {
+          "path": "vca_ckd.md",
+          "sha256": "fc6b88a8a71cbb20",
+          "bytes": 3147
+        },
+        {
+          "path": "vca_subq_fluids.md",
+          "sha256": "a75b894f7e7bab24",
+          "bytes": 2350
+        }
+      ]
+    },
+    "rag_eval": {
+      "path": "knowledge_base/eval",
+      "snapshot_id": "eval-27ff27104b69",
+      "files": 1,
+      "bytes": 4640,
+      "consumed_by": [
+        "rag-service: retrieval-eval"
+      ],
+      "files_detail": [
+        {
+          "path": "retrieval_gold.jsonl",
+          "sha256": "09a0231e67707c7c",
+          "bytes": 4640
+        }
+      ]
+    },
+    "fckd_case01": {
+      "path": "data/observations/fckd_case01",
+      "snapshot_id": "case-f112152f5b18",
+      "files": 19,
+      "bytes": 2833837,
+      "consumed_by": [
+        "api-service: case-ingest",
+        "tools/evaluate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "cc3881643cd6d0c4",
+          "bytes": 324866
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "90875aac2aa80060",
+          "bytes": 333058
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "4181deb583bd1d6c",
+          "bytes": 319404
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "64b22588700ed4f4",
+          "bytes": 257964
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "9842bd6c5d578e00",
+          "bytes": 217004
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "109c5681abde97ce",
+          "bytes": 186966
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "8eae550edcda9aae",
+          "bytes": 246358
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "a8069985dd5a6967",
+          "bytes": 211542
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "b34d9740f40e6eaf",
+          "bytes": 201986
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "de4da1d2b8dfd882",
+          "bytes": 153516
+        },
+        {
+          "path": "audio/m11.wav",
+          "sha256": "a7c5ca55d9591ed7",
+          "bytes": 182188
+        },
+        {
+          "path": "audio/m12.wav",
+          "sha256": "6853e8c16949e43d",
+          "bytes": 158978
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "38d4c9b9f8fd0aaa",
+          "bytes": 3324
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "124c56311064a4cb",
+          "bytes": 744
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "b9fb89fa72f09bff",
+          "bytes": 5293
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "9564d5cdf3ed1abf",
+          "bytes": 4523
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "98385654cd85b1e5",
+          "bytes": 1156
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "240a7015dbe58ddc",
+          "bytes": 404
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "a4b2f556a4e292e1",
+          "bytes": 24563
+        }
+      ]
+    }
+  }
+}

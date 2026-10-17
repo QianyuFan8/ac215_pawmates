@@ -1,0 +1,46 @@
+{
+  "step": "kb-preprocess",
+  "created_at": "2026-10-17T21:19:19+00:00",
+  "snapshot_id": "kb-db1ee2a637b0",
+  "files": 23,
+  "bytes": 73562,
+  "chunker": {
+    "split": "## headings, then sentences",
+    "max_chars": 900,
+    "overlap_chars": 150,
+    "overlap": "trailing whole sentences, at most overlap_chars",
+    "dedupe": "sha1 of passage"
+  },
+  "chunks": 157,
+  "docs": 23,
+  "chunk_chars": {
+    "min": 93,
+    "median": 363,
+    "max": 952
+  },
+  "chunks_per_doc": {
+    "cornell_anemia": 6,
+    "cornell_anorexia": 5,
+    "cornell_ckd": 6,
+    "cornell_constipation": 8,
+    "cornell_dental": 7,
+    "cornell_feeding": 9,
+    "cornell_feeding_frequency": 6,
+    "cornell_hydration": 8,
+    "cornell_hypertension": 5,
+    "cornell_hyperthyroidism": 8,
+    "cornell_kidney_stones": 6,
+    "cornell_pkd": 7,
+    "cornell_poisons": 8,
+    "cornell_quality_of_life": 4,
+    "cornell_senior_cat": 10,
+    "cornell_slowing_down": 5,
+    "cornell_vomiting": 6,
+    "icatcare_ckd": 7,
+    "icatcare_hydration": 7,
+    "icatcare_medication": 8,
+    "iris_staging": 6,
+    "vca_ckd": 8,
+    "vca_subq_fluids": 7
+  }
+}

@@ -1,0 +1,14 @@
+2026-10-17T21:19:56 [case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=local stt=gold transcripts
+2026-10-17T21:19:56 [case-ingest] INFO m01 done                 ['new']
+2026-10-17T21:19:56 [case-ingest] INFO m02 done                 ['new', 'new']
+2026-10-17T21:19:56 [case-ingest] INFO m03 done                 ['correction']
+2026-10-17T21:19:56 [case-ingest] INFO m04 done                 ['new']
+2026-10-17T21:19:56 [case-ingest] INFO m05 needs_clarification  ['clarify']
+2026-10-17T21:19:56 [case-ingest] INFO m06 done                 ['new']
+2026-10-17T21:19:56 [case-ingest] INFO m07 done                 ['new']
+2026-10-17T21:19:56 [case-ingest] INFO m08 done                 ['duplicate']
+2026-10-17T21:19:56 [case-ingest] INFO m09 done                 ['new']
+2026-10-17T21:19:56 [case-ingest] INFO m10 done                 ['conflict']
+2026-10-17T21:19:56 [case-ingest] INFO m11 done                 ['new']
+2026-10-17T21:19:56 [case-ingest] INFO m12 query                ['query']
+2026-10-17T21:19:56 [case-ingest] INFO events in DB=8  visit report -> file:///var/betterpaws/storage/betterpaws-local/reports/pets/p_mimi/rp_cadf65bd.pdf (+ artifacts/case/visit_report.pdf)

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Static checks for the nginx frontend (no build step, no Python):  bash src/frontend-app/tests/check_static.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+grep -q 'src="app.js"' public/index.html
+grep -q 'href="style.css"' public/index.html
+grep -q 'location /api/' default.conf.template
+grep -q 'proxy_pass ${API_URL}' default.conf.template
+# every fetch goes through the /api proxy
+! grep -nE 'api\("/[^a]' public/app.js
+echo "frontend static checks passed"

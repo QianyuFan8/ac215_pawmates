@@ -1,0 +1,15 @@
+[project]
+name = "betterpaws-deployment"
+version = "0.1.0"
+description = "BetterPaws deployment toolbox: gcloud + ssh for team VM setup and Cloud Run deploys (scripts are bash)"
+requires-python = ">=3.11,<3.12"
+dependencies = []   # bash + gcloud only; pytest (dev) checks the scripts
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest==8.3.4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

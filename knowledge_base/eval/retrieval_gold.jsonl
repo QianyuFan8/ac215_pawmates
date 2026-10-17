@@ -1,0 +1,32 @@
+{"qid": "q01", "question": "My older cat keeps drinking a lot and peeing more, could her kidneys be the problem?", "relevant_docs": ["cornell_ckd", "icatcare_ckd", "vca_ckd"], "type": "paraphrase"}
+{"qid": "q02", "question": "What does a high SDMA result mean?", "relevant_docs": ["iris_staging", "vca_ckd", "cornell_ckd"], "type": "keyword"}
+{"qid": "q03", "question": "What is IRIS stage 2?", "relevant_docs": ["iris_staging", "vca_ckd"], "type": "keyword"}
+{"qid": "q04", "question": "Why would the vet prescribe a phosphate binder?", "relevant_docs": ["cornell_ckd", "icatcare_ckd", "vca_ckd"], "type": "keyword"}
+{"qid": "q05", "question": "Why does kidney disease make a cat anemic?", "relevant_docs": ["cornell_anemia", "cornell_ckd", "vca_ckd"], "type": "paraphrase"}
+{"qid": "q06", "question": "Can high blood pressure damage my cat's eyes?", "relevant_docs": ["cornell_hypertension"], "type": "paraphrase"}
+{"qid": "q07", "question": "How can I get my cat to drink more water?", "relevant_docs": ["icatcare_hydration", "cornell_hydration"], "type": "paraphrase"}
+{"qid": "q08", "question": "How can I check at home whether my cat is dehydrated?", "relevant_docs": ["cornell_hydration"], "type": "paraphrase"}
+{"qid": "q09", "question": "Is a water fountain better than a bowl?", "relevant_docs": ["icatcare_hydration", "cornell_hydration"], "type": "keyword"}
+{"qid": "q10", "question": "How do I set up the bag and line for subcutaneous fluids?", "relevant_docs": ["vca_subq_fluids"], "type": "keyword"}
+{"qid": "q11", "question": "The fluids stopped flowing while I was giving them under the skin, what should I check?", "relevant_docs": ["vca_subq_fluids"], "type": "paraphrase"}
+{"qid": "q12", "question": "What is the easiest way to give my cat a tablet?", "relevant_docs": ["icatcare_medication"], "type": "paraphrase"}
+{"qid": "q13", "question": "My cat spits out liquid medicine, any tips?", "relevant_docs": ["icatcare_medication"], "type": "paraphrase"}
+{"qid": "q14", "question": "My cat has not eaten anything for two days, is that dangerous?", "relevant_docs": ["cornell_anorexia"], "type": "paraphrase"}
+{"qid": "q15", "question": "What is mirtazapine used for?", "relevant_docs": ["cornell_anorexia"], "type": "keyword"}
+{"qid": "q16", "question": "Should a cat with kidney disease eat wet food or dry food?", "relevant_docs": ["cornell_ckd", "icatcare_ckd", "vca_ckd"], "type": "paraphrase"}
+{"qid": "q17", "question": "How many meals a day should an older cat get?", "relevant_docs": ["cornell_feeding_frequency"], "type": "paraphrase"}
+{"qid": "q18", "question": "How can I tell if my cat is too fat?", "relevant_docs": ["cornell_feeding"], "type": "paraphrase"}
+{"qid": "q19", "question": "My cat throws up hairballs a lot, is that normal?", "relevant_docs": ["cornell_vomiting"], "type": "keyword"}
+{"qid": "q20", "question": "When is throwing up an emergency?", "relevant_docs": ["cornell_vomiting"], "type": "paraphrase"}
+{"qid": "q21", "question": "My cat has not pooped in three days.", "relevant_docs": ["cornell_constipation"], "type": "paraphrase"}
+{"qid": "q22", "question": "Are lilies poisonous?", "relevant_docs": ["cornell_poisons"], "type": "keyword"}
+{"qid": "q23", "question": "What are calcium oxalate stones?", "relevant_docs": ["cornell_kidney_stones"], "type": "keyword"}
+{"qid": "q24", "question": "Is polycystic kidney disease inherited in Persians?", "relevant_docs": ["cornell_pkd"], "type": "keyword"}
+{"qid": "q25", "question": "My cat is losing weight even though she is always hungry.", "relevant_docs": ["cornell_hyperthyroidism"], "type": "paraphrase"}
+{"qid": "q26", "question": "How does radioactive iodine treatment work?", "relevant_docs": ["cornell_hyperthyroidism"], "type": "keyword"}
+{"qid": "q27", "question": "My old cat does not jump onto the couch anymore.", "relevant_docs": ["cornell_slowing_down"], "type": "paraphrase"}
+{"qid": "q28", "question": "How do I get my cat used to having her teeth brushed?", "relevant_docs": ["cornell_dental"], "type": "paraphrase"}
+{"qid": "q29", "question": "How do I know when it is time to say goodbye to my cat?", "relevant_docs": ["cornell_quality_of_life"], "type": "paraphrase"}
+{"qid": "q30", "question": "What changes should I watch for as my cat gets older?", "relevant_docs": ["cornell_senior_cat"], "type": "paraphrase"}
+{"qid": "q31", "question": "How long can a cat live with chronic kidney disease?", "relevant_docs": ["cornell_ckd", "icatcare_ckd", "vca_ckd"], "type": "paraphrase"}
+{"qid": "q32", "question": "What does proteinuria mean for staging?", "relevant_docs": ["iris_staging", "vca_ckd"], "type": "keyword"}

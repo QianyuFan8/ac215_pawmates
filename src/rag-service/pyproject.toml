@@ -1,0 +1,26 @@
+[project]
+name = "betterpaws-rag"
+version = "0.2.0"
+description = "BetterPaws RAG service: hybrid retrieval (vector + BM25, RRF) + ONNX reranker, /answer API, retrieval-demo, retrieval-eval"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "chromadb==0.6.3",         # same version as data-processor: same embedding model for queries and documents
+    "onnxruntime==1.20.1",
+    "openai==1.59.7",
+    "rank-bm25==0.2.2",
+    "numpy==2.4.6",          # used directly by retrieval.py (also a chromadb dependency)
+    "tokenizers==0.23.3",    # reranker tokenizer (also a chromadb dependency)
+    "google-auth==2.37.0",
+    "requests==2.32.3",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest==8.3.4"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

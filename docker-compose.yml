@@ -1,0 +1,212 @@
+# BetterPaws Lite - the whole pipeline with ONE command:
+#
+#     docker compose up
+#
+# Our 5 images have `pull_policy: build`, so `up` always rebuilds them from the current code (Docker layer cache
+# keeps this fast). Add -d to run in the background; `docker compose ps -a` then shows the jobs and services.
+#
+# Startup order (enforced with depends_on conditions); folder = src/<folder>:
+#   postgres, chromadb                                                     (official images)
+#   -> data-collector     (job, data-collector)  sources.csv + pages -> validated raw snapshot artifacts/raw/kb
+#   -> kb-preprocess      (job, data-processor)  raw markdown -> chunks.jsonl + manifest (KB snapshot id)
+#   -> kb-embed-load      (job, data-processor)  chunks -> MiniLM embeddings -> ChromaDB `care_kb`
+#   -> rag                (service, rag-service) hybrid retrieval + rerank + cited answers :8002
+#   -> retrieval-demo     (job, rag-service)  example queries -> retrieved context -> artifacts/retrieval/
+#   -> retrieval-eval     (job, rag-service)  32 labelled questions: vector vs BM25 vs hybrid vs rerank
+#   -> api                (service, api-service) agent, reports, groups, newsletter  :8000
+#   -> case-ingest        (job, api-service)  FCKD voice notes -> storage -> agent -> Postgres -> visit report PDF
+#   -> frontend           (service, frontend-app) mobile web UI                       :8080
+# Not part of `up`:  deployment (profile "deploy", gcloud toolbox):  docker compose run --rm --service-ports deployment
+# Jobs write outputs + logs to ./artifacts. Settings come from .env (optional; see .env.example).
+# Defaults run fully offline: STORAGE_BACKEND=local, gold transcripts. Team VMs set STORAGE_BACKEND=gcs.
+
+name: betterpaws
+
+x-collector-image: &collector-image
+  build: {context: ., dockerfile: src/data-collector/Dockerfile, args: {GIT_SHA: "${GIT_SHA:-dev}"}}
+  image: betterpaws-data-collector:${TAG:-local}
+  pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
+
+x-processor-image: &processor-image
+  build: {context: ., dockerfile: src/data-processor/Dockerfile, args: {GIT_SHA: "${GIT_SHA:-dev}"}}
+  image: betterpaws-data-processor:${TAG:-local}
+  pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
+
+x-rag-image: &rag-image
+  build: {context: ., dockerfile: src/rag-service/Dockerfile, args: {GIT_SHA: "${GIT_SHA:-dev}"}}
+  image: betterpaws-rag:${TAG:-local}
+  pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
+
+x-api-image: &api-image
+  build: {context: ., dockerfile: src/api-service/Dockerfile, args: {GIT_SHA: "${GIT_SHA:-dev}"}}
+  image: betterpaws-api:${TAG:-local}
+  pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
+
+x-rag-env: &rag-env
+  CHROMA_URL: http://chromadb:8000
+  RAG_COLLECTION: ${RAG_COLLECTION:-care_kb}
+  EMBED_BACKEND: ${EMBED_BACKEND:-default}
+  ANONYMIZED_TELEMETRY: "FALSE"
+  ARTIFACTS_DIR: /artifacts
+
+x-api-env: &api-env
+  DATABASE_URL: postgresql://betterpaws:${POSTGRES_PASSWORD:-betterpaws}@postgres:5432/betterpaws
+  RAG_URL: http://rag:8002
+  GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+  GCS_BUCKET: ${GCS_BUCKET:-betterpaws-local}
+  LOCAL_STORAGE_DIR: /var/betterpaws/storage
+  STT_BACKEND: ${STT_BACKEND:-none}
+  STT_MODEL: ${STT_MODEL:-long}
+  LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+  APP_TZ: America/New_York
+  ARTIFACTS_DIR: /artifacts
+
+services:
+  # ---------------- data stores ----------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: betterpaws
+      POSTGRES_USER: betterpaws
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-betterpaws}
+    ports: ["5432:5432"]
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U betterpaws"]
+      interval: 5s
+      retries: 30
+
+  chromadb:
+    image: chromadb/chroma:0.6.3
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+    ports: ["8001:8000"]          # host 8001 (template convention); containers use http://chromadb:8000
+    volumes:
+      - chroma-data:/chroma/chroma
+
+  # ---------------- data pipeline (one-shot jobs) ----------------
+  data-collector:
+    <<: *collector-image
+    environment:
+      ARTIFACTS_DIR: /artifacts
+      COLLECT_MODE: ${COLLECT_MODE:-curated}
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      GCS_BUCKET: ${GCS_BUCKET:-betterpaws-local}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-}
+    volumes: ["./artifacts:/artifacts"]
+    restart: "no"
+
+  kb-preprocess:
+    <<: *processor-image
+    command: ["python", "-m", "pipeline.chunk"]
+    environment:
+      <<: *rag-env
+      KB_DIR: /artifacts/raw/kb                  # output of data-collector
+    volumes: ["./artifacts:/artifacts"]
+    restart: "no"
+    depends_on:
+      data-collector: {condition: service_completed_successfully}
+
+  kb-embed-load:
+    <<: *processor-image
+    command: ["python", "-m", "pipeline.embed_load"]
+    environment: *rag-env
+    volumes: ["./artifacts:/artifacts"]
+    restart: "no"
+    depends_on:
+      kb-preprocess: {condition: service_completed_successfully}
+      chromadb: {condition: service_started}
+
+  retrieval-demo:
+    <<: *rag-image
+    command: ["python", "-m", "pipeline.retrieve_demo"]
+    environment: *rag-env
+    volumes: ["./artifacts:/artifacts"]
+    restart: "no"
+    depends_on:
+      kb-embed-load: {condition: service_completed_successfully}
+
+  retrieval-eval:
+    <<: *rag-image
+    command: ["python", "-m", "pipeline.eval_retrieval"]
+    environment: *rag-env
+    volumes: ["./artifacts:/artifacts"]
+    restart: "no"
+    depends_on:
+      kb-embed-load: {condition: service_completed_successfully}
+
+  # ---------------- application services ----------------
+  rag:
+    <<: *rag-image
+    ports: ["8002:8002"]
+    environment:
+      <<: *rag-env
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
+      RAG_MODE: ${RAG_MODE:-rerank}
+    depends_on:
+      kb-embed-load: {condition: service_completed_successfully}
+
+  api:
+    <<: *api-image
+    ports: ["8000:8000"]
+    environment: *api-env
+    volumes:
+      - local-storage:/var/betterpaws/storage      # used only when STORAGE_BACKEND=local
+    depends_on:
+      postgres: {condition: service_healthy}
+      rag: {condition: service_healthy}
+
+  # ---------------- case pipeline (one-shot job, api image) ----------------
+  case-ingest:
+    <<: *api-image
+    command: ["python", "-m", "app.scripts.seed"]
+    environment:
+      <<: *api-env
+      SEED_USE_ASR: ${SEED_USE_ASR:-0}
+    volumes:
+      - ./artifacts:/artifacts
+      - local-storage:/var/betterpaws/storage
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+      rag: {condition: service_healthy}
+
+  frontend:
+    build: {context: ., dockerfile: src/frontend-app/Dockerfile}
+    image: betterpaws-frontend:${TAG:-local}
+    pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
+    ports: ["8080:8080"]
+    environment:
+      API_URL: http://api:8000
+    depends_on:
+      api: {condition: service_healthy}
+
+  # ---------------- tools (not started by `docker compose up`) ----------------
+  deployment:
+    profiles: ["deploy"]
+    build: {context: ., dockerfile: src/deployment/Dockerfile, args: {GIT_SHA: "${GIT_SHA:-dev}"}}
+    image: betterpaws-deployment:${TAG:-local}
+    pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
+    environment:
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-ac215-project}
+    volumes:
+      - ./:/app                                        # justfile + scripts
+      - ${HOME}/.config/gcloud:/root/.config/gcloud    # your gcloud login stays on your laptop, outside the repo
+      - ${HOME}/.ssh:/root/.ssh                        # gcloud compute ssh keys
+    ports: ["8080:8080", "8000:8000"]                 # only with `run --service-ports`: ssh tunnel to the VM's app
+    stdin_open: true
+    tty: true
+
+volumes:
+  pg-data:
+  chroma-data:
+  local-storage:

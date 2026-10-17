@@ -1,0 +1,16 @@
+# Build context is the repo root; send only what the Dockerfiles COPY.
+.git
+.github
+.env
+.env.*
+!.env.example
+**/.DS_Store
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.pytest_cache
+**/tests
+artifacts
+docs
+tools
+/*.md

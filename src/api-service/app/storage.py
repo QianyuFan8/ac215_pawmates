@@ -1,0 +1,61 @@
+"""Object storage for raw audio, report PDFs and source care files.
+
+STORAGE_BACKEND=gcs   -> Google Cloud Storage (Cloud Run + local dev with ADC)
+STORAGE_BACKEND=local -> files under LOCAL_STORAGE_DIR (offline dev / tests, no GCP needed)
+
+Key layout (same in both backends; one bucket gs://{GCS_BUCKET} by default)
+  audio/pets/{pet_id}/{yyyy}/{mm}/{message_id}.{wav|webm|ogg}     raw voice notes (write-once)
+  reports/pets/{pet_id}/{report_id}.pdf                          visit reports
+  kb/docs/{doc_id}.md, snapshots/{id}/                           care sources (written by data-collector)
+  dvc/                                                           DVC remote (dataset snapshots)
+"""
+import hashlib
+import json
+from pathlib import Path
+
+from . import config
+
+_client = None
+
+
+def _gcs():
+    global _client
+    if _client is None:
+        from google.cloud import storage as gcs
+        _client = gcs.Client(project=config.GCP_PROJECT or None)
+    return _client
+
+
+def ensure_buckets():
+    """Buckets are created by src/deployment/setup_gcp.sh on GCP; only the local backend creates folders."""
+    if config.STORAGE_BACKEND == "local":
+        for b in (config.GCS_BUCKET_AUDIO, config.GCS_BUCKET_FILES):
+            (Path(config.LOCAL_STORAGE_DIR) / b).mkdir(parents=True, exist_ok=True)
+
+
+def audio_key(pet_id: str, message_id: str, submitted_at, ext: str = "wav") -> str:
+    return f"audio/pets/{pet_id}/{submitted_at:%Y}/{submitted_at:%m}/{message_id}.{ext}"
+
+
+def uri(bucket: str, key: str) -> str:
+    return f"gs://{bucket}/{key}" if config.STORAGE_BACKEND == "gcs" else f"file://{Path(config.LOCAL_STORAGE_DIR) / bucket / key}"
+
+
+def put_bytes(bucket: str, key: str, data: bytes, content_type: str, metadata: dict | None = None) -> str:
+    sha = hashlib.sha256(data).hexdigest()
+    if config.STORAGE_BACKEND == "gcs":
+        blob = _gcs().bucket(bucket).blob(key)
+        blob.metadata = {"sha256": sha, **(metadata or {})}
+        blob.upload_from_string(data, content_type=content_type, if_generation_match=0)  # never overwrite raw audio
+    else:
+        p = Path(config.LOCAL_STORAGE_DIR) / bucket / key
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        p.with_suffix(p.suffix + ".meta.json").write_text(json.dumps({"content_type": content_type, "sha256": sha, **(metadata or {})}))
+    return sha
+
+
+def get_bytes(bucket: str, key: str) -> bytes:
+    if config.STORAGE_BACKEND == "gcs":
+        return _gcs().bucket(bucket).blob(key).download_as_bytes()
+    return (Path(config.LOCAL_STORAGE_DIR) / bucket / key).read_bytes()

@@ -1,0 +1,156 @@
+{
+  "created_at": "2026-10-17T21:19:51+00:00",
+  "collection": "care_kb",
+  "collection_metadata": {
+    "chunker": "900/150",
+    "embed_model": "all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)",
+    "hnsw:space": "cosine",
+    "kb_snapshot": "kb-db1ee2a637b0"
+  },
+  "results": [
+    {
+      "query": "How can I get my cat with kidney disease to drink more water?",
+      "k": 3,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.757,
+          "vector_rank": 1,
+          "bm25_rank": 2,
+          "rrf": 0.03252,
+          "rerank": 5.92,
+          "chunk_id": "icatcare_hydration::000",
+          "title": "How to encourage your cat to drink",
+          "publisher": "International Cat Care",
+          "section": "Which cats may benefit from drinking more",
+          "source_url": "https://icatcare.org/articles/how-to-encourage-your-cat-to-drink",
+          "text": "How to encourage your cat to drink - Which cats may benefit from drinking more\nExtra water intake can help cats with kidney disease, feline idiopathic cystitis, urinary stones or diabetes, and cats taking NSAIDs or certain other medications."
+        },
+        {
+          "rank": 2,
+          "score": 0.696,
+          "vector_rank": 6,
+          "bm25_rank": 11,
+          "rrf": 0.02924,
+          "rerank": 3.148,
+          "chunk_id": "cornell_kidney_stones::005",
+          "title": "Bladder and Kidney Stones",
+          "publisher": "Cornell Feline Health Center, Cornell University College of Veterinary Medicine",
+          "section": "Prevention",
+          "source_url": "https://www.vet.cornell.edu/node/4057",
+          "text": "Bladder and Kidney Stones - Prevention\n- Ensure constant access to fresh water and encourage drinking. Cats prefer fresh water, so it should be replaced regularly.\n- Feed at least 50 percent wet food.\n- Encourage regular exercise.\n- Keep the litter box clean to encourage more frequent urination."
+        },
+        {
+          "rank": 3,
+          "score": 0.747,
+          "vector_rank": 2,
+          "bm25_rank": 20,
+          "rrf": 0.02863,
+          "rerank": 2.112,
+          "chunk_id": "icatcare_ckd::004",
+          "title": "Chronic kidney disease (CKD) in cats",
+          "publisher": "International Cat Care",
+          "section": "Treatment",
+          "source_url": "https://icatcare.org/articles/chronic-kidney-disease-ckd-in-cats",
+          "text": "Chronic kidney disease (CKD) in cats - Treatment\nTreatment aims to manage symptoms, prevent complications and support the remaining kidney function.\n- **Diet:** Wet food is preferred over dry. Phosphate should be reduced and protein moderately reduced, usually by feeding a veterinary therapeutic kidney diet.\n- **Hydration:** Offer fresh water sources, flavoured water and water fountains. Some cats need subcutaneous fluids given at home, or a drip in hospital.\n- **Additional options:** Phosphate binders, potassium supplements, blood pressure medication, treatment for anaemia and nausea, and ACE inhibitors or ARBs for protein loss in the urine. Kidney transplants are available in some countries, but their benefit is limited and they raise ethical concerns."
+        }
+      ]
+    },
+    {
+      "query": "What are the signs that chronic kidney disease is getting worse in a cat?",
+      "k": 3,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.827,
+          "vector_rank": 2,
+          "bm25_rank": 2,
+          "rrf": 0.03226,
+          "rerank": 9.04,
+          "chunk_id": "icatcare_ckd::001",
+          "title": "Chronic kidney disease (CKD) in cats",
+          "publisher": "International Cat Care",
+          "section": "Signs",
+          "source_url": "https://icatcare.org/articles/chronic-kidney-disease-ckd-in-cats",
+          "text": "Chronic kidney disease (CKD) in cats - Signs\nThe most common signs are weight loss, reduced appetite, tiredness, and increased thirst and urination. Other signs include poor coat condition, high blood pressure, vomiting and bad breath."
+        },
+        {
+          "rank": 2,
+          "score": 0.838,
+          "vector_rank": 1,
+          "bm25_rank": 3,
+          "rrf": 0.03227,
+          "rerank": 8.196,
+          "chunk_id": "vca_ckd::002",
+          "title": "Chronic Kidney Disease in Cats",
+          "publisher": "VCA Animal Hospitals (content by LifeLearn Animal Health)",
+          "section": "Clinical signs",
+          "source_url": "https://vcahospitals.com/know-your-pet/kidney-failure-chronic-in-cats",
+          "text": "Chronic Kidney Disease in Cats - Clinical signs\n- **Early signs** are often mistaken for normal aging: weight loss, poor coat, changes in appetite, and increased drinking and urination.\n- **Advanced signs** include poor appetite, lethargy, depression, vomiting, diarrhea, anemia, and bad breath, sometimes with mouth ulcers."
+        },
+        {
+          "rank": 3,
+          "score": 0.768,
+          "vector_rank": 3,
+          "bm25_rank": 7,
+          "rrf": 0.0308,
+          "rerank": 7.101,
+          "chunk_id": "cornell_ckd::001",
+          "title": "Chronic Kidney Disease",
+          "publisher": "Cornell Feline Health Center, Cornell University College of Veterinary Medicine",
+          "section": "Clinical Signs",
+          "source_url": "https://www.vet.cornell.edu/node/4058",
+          "text": "Chronic Kidney Disease - Clinical Signs\nEarly CKD often causes no visible symptoms. As the disease advances, cats may drink and urinate more, lose appetite, lose weight, and appear lethargic and unkempt. CKD also raises the risk of high blood pressure and anemia, which can affect vision, neurologic function, the heart, and energy levels."
+        }
+      ]
+    },
+    {
+      "query": "How do I give subcutaneous fluids to my cat at home?",
+      "k": 3,
+      "hits": [
+        {
+          "rank": 1,
+          "score": 0.744,
+          "vector_rank": 4,
+          "bm25_rank": 5,
+          "rrf": 0.03101,
+          "rerank": 8.435,
+          "chunk_id": "vca_subq_fluids::003",
+          "title": "Subcutaneous Fluid Administration in Cats: Bag Method",
+          "publisher": "VCA Animal Hospitals (content by LifeLearn Animal Health)",
+          "section": "Giving the fluids",
+          "source_url": "https://vcahospitals.com/know-your-pet/subcutaneous-fluid-administration-in-cats",
+          "text": "Subcutaneous Fluid Administration in Cats: Bag Method - Giving the fluids\n1. Lift (\"tent\") a fold of loose skin over the shoulder blades or the hips.\n2. Slide the needle in horizontally under the skin.\n3. Let go of the skin and open the line so the prescribed volume runs in.\n4. If the volume is split between two sites, divide it evenly."
+        },
+        {
+          "rank": 2,
+          "score": 0.759,
+          "vector_rank": 2,
+          "bm25_rank": 15,
+          "rrf": 0.02946,
+          "rerank": 6.392,
+          "chunk_id": "vca_subq_fluids::002",
+          "title": "Subcutaneous Fluid Administration in Cats: Bag Method",
+          "publisher": "VCA Animal Hospitals (content by LifeLearn Animal Health)",
+          "section": "Setting up",
+          "source_url": "https://vcahospitals.com/know-your-pet/subcutaneous-fluid-administration-in-cats",
+          "text": "Subcutaneous Fluid Administration in Cats: Bag Method - Setting up\nPrime the tubing, hang the bag about one meter (roughly 3 feet) above the cat's head, and attach a new sterile needle."
+        },
+        {
+          "rank": 3,
+          "score": 0.765,
+          "vector_rank": 1,
+          "bm25_rank": 7,
+          "rrf": 0.03132,
+          "rerank": 5.812,
+          "chunk_id": "vca_subq_fluids::005",
+          "title": "Subcutaneous Fluid Administration in Cats: Bag Method",
+          "publisher": "VCA Animal Hospitals (content by LifeLearn Animal Health)",
+          "section": "Practical tips",
+          "source_url": "https://vcahospitals.com/know-your-pet/subcutaneous-fluid-administration-in-cats",
+          "text": "Subcutaneous Fluid Administration in Cats: Bag Method - Practical tips\n- Cleaning the skin with alcohol is usually unnecessary.\n- Warm the fluids to roughly body temperature.\n- A lump under the skin afterward is normal and is absorbed over a few hours.\n- A few air bubbles in the line are harmless.\n- Treats or gentle petting can help distract the cat.\n- Practising the routine without a needle can help the cat settle.\n- For needle-sensitive cats, ask your vet about a numbing cream."
+        }
+      ]
+    }
+  ]
+}

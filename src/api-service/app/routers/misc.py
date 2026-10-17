@@ -1,0 +1,171 @@
+"""Profile, visit report, Ask (RAG proxy), groups, newsletter."""
+import time
+import xml.etree.ElementTree as ET
+from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote_plus
+
+import httpx
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from .. import config, report, storage
+from ..auth import id_token_headers
+from ..db import J, q
+
+router = APIRouter(prefix="/api")
+
+
+# ---------------- profile ----------------
+@router.get("/me", tags=["profile"])
+def me():
+    u = q("SELECT * FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
+    p = q("SELECT * FROM pets WHERE pet_id=%s", (config.DEMO_PET_ID,), one=True)
+    b = q("SELECT * FROM baseline_measurements WHERE pet_id=%s ORDER BY measured_on", (config.DEMO_PET_ID,))
+    return {"user": u, "pet": p, "baselines": b}
+
+
+# ---------------- visit report ----------------
+class ReportIn(BaseModel):
+    start: date
+    end: date
+
+
+@router.post("/reports", tags=["report"])
+def make_report(body: ReportIn):
+    return report.build(config.DEMO_PET_ID, body.start, body.end)
+
+
+@router.get("/reports/{report_id}.pdf", tags=["report"])
+def report_pdf(report_id: str):
+    r = q("SELECT pdf_bucket, pdf_key FROM reports WHERE report_id=%s", (report_id,), one=True)
+    if not r:
+        raise HTTPException(404)
+    return Response(storage.get_bytes(r["pdf_bucket"], r["pdf_key"]), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{report_id}.pdf"'})
+
+
+# ---------------- Ask BetterPaws (RAG) ----------------
+class AskIn(BaseModel):
+    question: str
+
+
+@router.post("/ask", tags=["ask"])
+def ask(body: AskIn):
+    t0 = time.time()
+    r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
+                   headers=id_token_headers(config.RAG_URL), timeout=90)
+    r.raise_for_status()
+    a = r.json()
+    q("""INSERT INTO chat_turns(user_id, question, answer, citations, sufficient, latency_ms)
+         VALUES (%s,%s,%s,%s,%s,%s)""", (config.DEMO_USER_ID, body.question, a["answer"], J(a.get("citations", [])),
+                                         a.get("sufficient"), int((time.time() - t0) * 1000)))
+    return a
+
+
+# ---------------- groups ----------------
+@router.get("/groups", tags=["groups"])
+def groups(search: str = ""):
+    return q("""SELECT g.*, EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.group_id AND m.is_self) AS joined,
+                (SELECT count(*) FROM group_members m WHERE m.group_id=g.group_id) AS members
+                FROM groups g WHERE g.name ILIKE %s OR g.description ILIKE %s OR %s = ANY(g.tags)
+                ORDER BY g.name""", (f"%{search}%", f"%{search}%", search.lower()))
+
+
+@router.get("/groups/recommended", tags=["groups"])
+def recommended(k: int = 3):
+    """Rule-based: Jaccard overlap between group tags and the pet's profile tags; species must match."""
+    pet = q("SELECT * FROM pets WHERE pet_id=%s", (config.DEMO_PET_ID,), one=True)
+    user = q("SELECT * FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
+    tags = set(user.get("interests") or [])
+    for c in pet["conditions"]:
+        if "kidney" in c["name"]:
+            tags |= {"ckd", "kidney", "renal_diet", "subq_fluids"}
+    if pet["birth_date"] and (date.today() - pet["birth_date"]).days > 365 * 10:
+        tags.add("senior")
+    rows = q("""SELECT g.*, EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.group_id AND m.is_self) AS joined
+                FROM groups g WHERE g.species IS NULL OR g.species=%s""", (pet["species"],))
+    scored = []
+    for g in rows:
+        gt = set(g["tags"])
+        s = len(gt & tags) / len(gt | tags) if gt | tags else 0
+        if s > 0 and not g["joined"]:
+            scored.append({**g, "score": round(s, 2), "why": sorted(gt & tags)})
+    return sorted(scored, key=lambda x: -x["score"])[:k]
+
+
+@router.post("/groups/{group_id}/join", tags=["groups"])
+def join(group_id: str):
+    u = q("SELECT display_name FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
+    q("INSERT INTO group_members(group_id, member_name, is_self) VALUES (%s,%s,true) ON CONFLICT DO NOTHING",
+      (group_id, u["display_name"]))
+    return {"ok": True}
+
+
+@router.post("/groups/{group_id}/leave", tags=["groups"])
+def leave(group_id: str):
+    q("DELETE FROM group_members WHERE group_id=%s AND is_self", (group_id,))
+    return {"ok": True}
+
+
+@router.get("/groups/{group_id}/messages", tags=["groups"])
+def group_messages(group_id: str, limit: int = 50, before_id: int | None = None):
+    return q("""SELECT * FROM group_messages WHERE group_id=%s AND NOT reported AND (%s::bigint IS NULL OR id < %s)
+                ORDER BY id DESC LIMIT %s""", (group_id, before_id, before_id, limit))
+
+
+class Post(BaseModel):
+    body: str
+
+
+@router.post("/groups/{group_id}/messages", tags=["groups"])
+def post_group(group_id: str, p: Post):
+    u = q("SELECT display_name FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
+    return q("INSERT INTO group_messages(group_id, author, body) VALUES (%s,%s,%s) RETURNING *",
+             (group_id, u["display_name"], p.body[:2000]), one=True)
+
+
+@router.post("/groups/messages/{msg_id}/report", tags=["groups"])
+def report_msg(msg_id: int):
+    q("UPDATE group_messages SET reported=true WHERE id=%s", (msg_id,))
+    return {"ok": True}
+
+
+# ---------------- newsletter ----------------
+def _fetch_news(zip_code: str, radius: int) -> list[dict]:
+    z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=10).json()
+    place = z["places"][0]
+    city, state = place["place name"], place["state abbreviation"]
+    items = []
+    for query in (f"pet adoption event {city} {state}", f"animal shelter {city} {state}", f"cats {city} {state}"):
+        url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
+        root = ET.fromstring(httpx.get(url, timeout=10).text)
+        for it in root.iter("item"):
+            items.append({"title": it.findtext("title"), "link": it.findtext("link"),
+                          "published": it.findtext("pubDate"), "source": it.findtext("source"),
+                          "query": query, "area": f"{city}, {state}"})
+    seen, out = set(), []
+    for it in items:  # dedupe by normalized title
+        key = (it["title"] or "").split(" - ")[0].lower()
+        if key not in seen:
+            seen.add(key); out.append(it)
+    return out[:30]
+
+
+@router.get("/newsletter", tags=["newsletter"])
+def newsletter(zip: str | None = None, radius: int = 10):
+    zip_code = zip or q("SELECT zip_code FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)["zip_code"]
+    c = q("SELECT * FROM newsletter_cache WHERE zip_code=%s AND radius_mi=%s", (zip_code, radius), one=True)
+    if c and c["fetched_at"] > datetime.now(timezone.utc) - timedelta(hours=6):
+        return {"zip": zip_code, "cached": True, "items": c["items"]}
+    try:
+        items = _fetch_news(zip_code, radius)
+    except Exception as e:  # offline / API down -> fallback file
+        import json, os
+        fp = os.path.join(config.DATA_DIR, "newsletter_fallback.json")
+        items = json.load(open(fp)) if os.path.exists(fp) else []
+        return {"zip": zip_code, "cached": False, "fallback": True, "error": str(e), "items": items}
+    q("""INSERT INTO newsletter_cache(zip_code, radius_mi, items) VALUES (%s,%s,%s)
+         ON CONFLICT (zip_code, radius_mi) DO UPDATE SET items=EXCLUDED.items, fetched_at=now()""",
+      (zip_code, radius, J(items)))
+    return {"zip": zip_code, "cached": False, "items": items}

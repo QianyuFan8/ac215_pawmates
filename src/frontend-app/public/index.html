@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BetterPaws Lite</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><span class="logo">BetterPaws</span><span id="petname" class="muted"></span></header>
+
+<main>
+  <!-- 01 Home -->
+  <section id="home" class="tab active">
+    <div class="card" id="profile"></div>
+    <h3>Recent timeline</h3>
+    <div id="timeline"></div>
+  </section>
+
+  <!-- 02 Record & Confirm -->
+  <section id="record" class="tab">
+    <div class="card center">
+      <button id="mic" class="mic" title="Hold to record">●</button>
+      <div class="muted" id="micstate">Hold to record</div>
+      <div class="row"><input id="typed" placeholder="...or type a note"><button id="sendtext">Send</button></div>
+    </div>
+    <div id="agentout"></div>
+    <h3>Waiting for you</h3>
+    <div id="pending"></div>
+  </section>
+
+  <!-- 03 Visit report -->
+  <section id="report" class="tab">
+    <div class="card row">
+      <label>From <input type="date" id="rfrom" value="2026-09-21"></label>
+      <label>To <input type="date" id="rto" value="2026-10-01"></label>
+      <button id="mkreport">Preview</button>
+    </div>
+    <div id="reportout" class="card md"></div>
+  </section>
+
+  <!-- 04 Ask -->
+  <section id="ask" class="tab">
+    <div id="chat"></div>
+    <div class="row sticky"><input id="question" placeholder="Ask a care question"><button id="askbtn">Ask</button></div>
+    <p class="muted small">General information from curated veterinary resources. Not a diagnosis.</p>
+  </section>
+
+  <!-- 05 Groups / Newsletter -->
+  <section id="groups" class="tab">
+    <div class="seg"><button data-sub="grp" class="on">Group</button><button data-sub="news">Newsletter</button></div>
+    <div id="grp">
+      <input id="gsearch" placeholder="Search groups">
+      <h4>Recommended for you</h4><div id="grec"></div>
+      <h4>All groups</h4><div id="glist"></div>
+      <div id="gchat" class="card hidden"></div>
+    </div>
+    <div id="news" class="hidden">
+      <div class="row"><input id="zip" value="02115" size="6"><select id="radius"><option>5</option><option selected>10</option><option>25</option></select><button id="loadnews">Load</button></div>
+      <div id="newslist"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="home" class="on">Home</button>
+  <button data-tab="record">Record</button>
+  <button data-tab="report">Report</button>
+  <button data-tab="ask">Ask</button>
+  <button data-tab="groups">Groups</button>
+</nav>
+<script src="app.js"></script>
+</body>
+</html>
