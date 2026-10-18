@@ -129,7 +129,7 @@ docker compose run --rm --service-ports deployment     # on the laptop, in the r
 ```Shell
 gcloud auth login --no-launch-browser # sign in to gcloud cli and copy the verification code back to the terminal
 gcloud config set project ac215-project
-gcloud compute ssh google-username@instance-20261017-2241 --zone us-central1-a -- -L 0.0.0.0:8080:localhost:8080 -L 0.0.0.0:8000:localhost:8000
+gcloud compute ssh google-username@instance-20261017-224131 --zone us-central1-a -- -L 0.0.0.0:8080:localhost:8080 -L 0.0.0.0:8000:localhost:8000
 ```
 
 Open http://localhost:8080 while that SSH session is open.
