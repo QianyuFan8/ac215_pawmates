@@ -1,3 +1,4 @@
+
 # BetterPaws Lite
 
 Single-user, voice + text prototype of BetterPaws (no images, no roles) for a cat with chronic kidney disease,
@@ -10,18 +11,18 @@ RAG "Ask BetterPaws", support groups, local newsletter.
 
 ## Milestone 2 deliverables: where to find them
 
-| Requirement | Where |
-|---|---|
-| 1. Virtual environment: running instance + setup docs | VM screenshot (submitted separately), [SETUP.md](SETUP.md), [docs/sample_run_vm/README.md](docs/sample_run_vm/README.md) |
-| 2. Dockerfiles + build instructions | `src/<service>/Dockerfile`, [PIPELINE.md §2](PIPELINE.md#2-images-dependencies-and-build) |
-| 2. `pyproject.toml` (uv) per container | `src/<service>/pyproject.toml` + `uv.lock` |
-| 2. `docker-compose.yml`, one command | [docker-compose.yml](docker-compose.yml): `docker compose up` |
-| 2. Pipeline docs + exact run instructions | [PIPELINE.md §1–3](PIPELINE.md) |
-| 2. Data / version tracking | [PIPELINE.md §4](PIPELINE.md#4-data-versioning), [data/VERSIONS.json](data/VERSIONS.json) |
-| 2. Evidence: logs + sample input → output | [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/), [case/visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf) |
-| 3. RAG: chunking, vectorization, DB integration | `src/data-processor`, `src/rag-service`, [PIPELINE.md §5](PIPELINE.md#5-rag-pipeline) |
-| 3. End-to-end retrieval example | [docs/sample_run_vm/retrieval/retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md), [PIPELINE.md §5](PIPELINE.md#end-to-end-retrieval-example) |
-| 5. Mock-up + app skeleton (UI ↔ backend) | `src/frontend-app` + `src/api-service`, [PIPELINE.md §7](PIPELINE.md#7-app-skeleton-mock-up) |
+| Requirement                                           | Where                                                                                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Virtual environment: running instance + setup docs | VM screenshot (submitted separately), [SETUP.md](SETUP.md), [docs/sample_run_vm/README.md](docs/sample_run_vm/README.md)                                              |
+| 2. Dockerfiles + build instructions                   | `src/<service>/Dockerfile`, [PIPELINE.md §2](PIPELINE.md#2-images-dependencies-and-build)                                                                         |
+| 2. `pyproject.toml` (uv) per container              | `src/<service>/pyproject.toml` + `uv.lock`                                                                                                                      |
+| 2. `docker-compose.yml`, one command                | [docker-compose.yml](docker-compose.yml): `docker compose up`                                                                                                      |
+| 2. Pipeline docs + exact run instructions             | [PIPELINE.md §1–3](PIPELINE.md)                                                                                                                                    |
+| 2. Data / version tracking                            | [PIPELINE.md §4](PIPELINE.md#4-data-versioning), [data/VERSIONS.json](data/VERSIONS.json)                                                                            |
+| 2. Evidence: logs + sample input → output            | [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/), [case/visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf)                                               |
+| 3. RAG: chunking, vectorization, DB integration       | `src/data-processor`, `src/rag-service`, [PIPELINE.md §5](PIPELINE.md#5-rag-pipeline)                                                                           |
+| 3. End-to-end retrieval example                       | [docs/sample_run_vm/retrieval/retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md), [PIPELINE.md §5](PIPELINE.md#end-to-end-retrieval-example) |
+| 5. Mock-up + app skeleton (UI ↔ backend)             | `src/frontend-app` + `src/api-service`, [PIPELINE.md §7](PIPELINE.md#7-app-skeleton-mock-up)                                                                    |
 
 ## Quick start
 
@@ -34,13 +35,13 @@ docker compose up                       # ONE command: builds the images, runs t
 docker compose ps -a                    # (2nd terminal) 6 jobs Exited (0), 5 services Up
 ```
 
-| Service | Address |
-|---|---|
-| Web app (frontend-app) | http://localhost:8080 |
+| Service                              | Address               |
+| ------------------------------------ | --------------------- |
+| Web app (frontend-app)               | http://localhost:8080 |
 | API (api-service), docs at `/docs` | http://localhost:8000 |
-| RAG (rag-service) | http://localhost:8002 |
-| PostgreSQL | localhost:5432 |
-| ChromaDB | http://localhost:8001 |
+| RAG (rag-service)                    | http://localhost:8002 |
+| PostgreSQL                           | localhost:5432        |
+| ChromaDB                             | http://localhost:8001 |
 
 Common commands: `docker compose logs -f <service>` · `docker compose down` · `docker compose down -v`
 (also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
@@ -51,35 +52,35 @@ the current code. Every job writes its output and log to `artifacts/`.
 The repo follows the course MLOps template: one folder per service under `src/`, each with `Dockerfile`,
 `pyproject.toml` (uv), `README.md`, source code and `tests/`.
 
-| Template folder | Ours | Status | Containers (compose services) |
-|---|---|---|---|
-| `api-service/` | `src/api-service` | ✅ | `api` :8000, `case-ingest` job |
-| `data-collector/` | `src/data-collector` | ✅ | `data-collector` job |
-| `data-processor/` | `src/data-processor` | ✅ | `kb-preprocess`, `kb-embed-load` jobs |
-| `model-deploy/` | `src/rag-service` | ✅ (named for what it serves) | `rag` :8002, `retrieval-demo`, `retrieval-eval` jobs |
-| `frontend-app/` | `src/frontend-app` | ✅ (no `pyproject.toml`: nginx + static JS, no Python) | `frontend` :8080 |
-| `deployment/` | `src/deployment` | ✅ | `deployment` toolbox (profile `deploy`) |
-| `mcp-service/` | – | not needed yet: no external agent calls our tools in this milestone | |
-| `model-training/` | – | not needed: we use pre-trained MiniLM + cross-encoder, no fine-tuning | |
-| `ml-workflow/` | – | orchestration is `docker-compose.yml` (`depends_on`) for now; Vertex AI Pipelines later | |
-| PostgreSQL, ChromaDB | official images | ✅ | `postgres` :5432, `chromadb` :8001 |
+| Template folder      | Ours                   | Status                                                                                      | Containers (compose services)                              |
+| -------------------- | ---------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `api-service/`     | `src/api-service`    | ✅                                                                                          | `api` :8000, `case-ingest` job                         |
+| `data-collector/`  | `src/data-collector` | ✅                                                                                          | `data-collector` job                                     |
+| `data-processor/`  | `src/data-processor` | ✅                                                                                          | `kb-preprocess`, `kb-embed-load` jobs                  |
+| `model-deploy/`    | `src/rag-service`    | ✅ (named for what it serves)                                                               | `rag` :8002, `retrieval-demo`, `retrieval-eval` jobs |
+| `frontend-app/`    | `src/frontend-app`   | ✅ (no `pyproject.toml`: nginx + static JS, no Python)                                    | `frontend` :8080                                         |
+| `deployment/`      | `src/deployment`     | ✅                                                                                          | `deployment` toolbox (profile `deploy`)                |
+| `mcp-service/`     | –                     | not needed yet: no external agent calls our tools in this milestone                         |                                                            |
+| `model-training/`  | –                     | not needed: we use pre-trained MiniLM + cross-encoder, no fine-tuning                       |                                                            |
+| `ml-workflow/`     | –                     | orchestration is `docker-compose.yml` (`depends_on`) for now; Vertex AI Pipelines later |                                                            |
+| PostgreSQL, ChromaDB | official images        | ✅                                                                                          | `postgres` :5432, `chromadb` :8001                     |
 
 ## Containers
 
-| Service | Image | Kind | Role |
-|---|---|---|---|
-| postgres | postgres:16-alpine | store | messages, events, versions, evidence, reports, groups (Cloud SQL in production) |
-| chromadb | chromadb/chroma:0.6.3 | store | vector DB, collection `care_kb` |
-| data-collector | betterpaws-data-collector | job | sources.csv + pages → validated raw snapshot (`artifacts/raw/kb`) |
-| kb-preprocess | betterpaws-data-processor | job | raw markdown → chunks (snapshot-stamped) |
-| kb-embed-load | betterpaws-data-processor | job | chunks → MiniLM embeddings → ChromaDB |
-| retrieval-demo | betterpaws-rag | job | example queries → hybrid retrieval + rerank → retrieved context (evidence) |
-| retrieval-eval | betterpaws-rag | job | 32 labelled questions → vector vs BM25 vs hybrid vs rerank metrics |
-| rag | betterpaws-rag | service :8002 | hybrid retrieval (vector + BM25, RRF) + ONNX reranker + cited answer (Gemini, or extractive) |
-| case-ingest | betterpaws-api | job | FCKD voice notes → storage → agent → Postgres → visit report PDF |
-| api | betterpaws-api | service :8000 | agent, reports, groups, newsletter; Speech-to-Text + Cloud Storage |
-| frontend | betterpaws-frontend | service :8080 | mobile web UI |
-| deployment | betterpaws-deployment | tool | gcloud + ssh for VMs and deploys (`docker compose run --rm --service-ports deployment`) |
+| Service        | Image                     | Kind          | Role                                                                                         |
+| -------------- | ------------------------- | ------------- | -------------------------------------------------------------------------------------------- |
+| postgres       | postgres:16-alpine        | store         | messages, events, versions, evidence, reports, groups (Cloud SQL in production)              |
+| chromadb       | chromadb/chroma:0.6.3     | store         | vector DB, collection `care_kb`                                                            |
+| data-collector | betterpaws-data-collector | job           | sources.csv + pages → validated raw snapshot (`artifacts/raw/kb`)                         |
+| kb-preprocess  | betterpaws-data-processor | job           | raw markdown → chunks (snapshot-stamped)                                                    |
+| kb-embed-load  | betterpaws-data-processor | job           | chunks → MiniLM embeddings → ChromaDB                                                      |
+| retrieval-demo | betterpaws-rag            | job           | example queries → hybrid retrieval + rerank → retrieved context (evidence)                 |
+| retrieval-eval | betterpaws-rag            | job           | 32 labelled questions → vector vs BM25 vs hybrid vs rerank metrics                          |
+| rag            | betterpaws-rag            | service :8002 | hybrid retrieval (vector + BM25, RRF) + ONNX reranker + cited answer (Gemini, or extractive) |
+| case-ingest    | betterpaws-api            | job           | FCKD voice notes → storage → agent → Postgres → visit report PDF                         |
+| api            | betterpaws-api            | service :8000 | agent, reports, groups, newsletter; Speech-to-Text + Cloud Storage                           |
+| frontend       | betterpaws-frontend       | service :8080 | mobile web UI                                                                                |
+| deployment     | betterpaws-deployment     | tool          | gcloud + ssh for VMs and deploys (`docker compose run --rm --service-ports deployment`)    |
 
 Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). Cloud deployment (Cloud Run + Cloud SQL via
 GitHub Actions): `src/deployment/setup_gcp.sh` and `.github/workflows/deploy.yml`.
@@ -100,13 +101,13 @@ of 2–4 from our run are in [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/
 
 ## Where data lives
 
-| What | Where |
-|---|---|
-| Source data (care pages, demo case, labelled questions) | git: `knowledge_base/`, `data/observations/` |
-| Outputs of each run (raw snapshot, chunks, retrieval results, report, logs) | `artifacts/` on the machine (not in git); our VM run is copied to `docs/sample_run_vm/` |
-| Database rows, vectors | Docker volumes `pg-data` (PostgreSQL), `chroma-data` (ChromaDB); `docker compose down -v` deletes them |
-| Voice notes, report PDFs, KB copies | `STORAGE_BACKEND=local` (default, used in our VM run): Docker volume `local-storage`. `gcs`: private, versioned bucket `gs://ac215-project-betterpaws` (`audio/`, `reports/`, `kb/docs/`, `snapshots/<id>/`) |
-| Dataset versions | `data/VERSIONS.json` (see PIPELINE.md §4) |
+| What                                                                        | Where                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source data (care pages, demo case, labelled questions)                     | git: `knowledge_base/`, `data/observations/`                                                                                                                                                                             |
+| Outputs of each run (raw snapshot, chunks, retrieval results, report, logs) | `artifacts/` on the machine (not in git); our VM run is copied to `docs/sample_run_vm/`                                                                                                                                  |
+| Database rows, vectors                                                      | Docker volumes `pg-data` (PostgreSQL), `chroma-data` (ChromaDB); `docker compose down -v` deletes them                                                                                                                 |
+| Voice notes, report PDFs, KB copies                                         | `STORAGE_BACKEND=local` (default, used in our VM run): Docker volume `local-storage`. `gcs`: private, versioned bucket `gs://ac215-project-betterpaws` (`audio/`, `reports/`, `kb/docs/`, `snapshots/<id>/`) |
+| Dataset versions                                                            | `data/VERSIONS.json` (see PIPELINE.md §4)                                                                                                                                                                                 |
 
 Postgres stores only the location + sha256 of each audio file and report, not the file itself.
 

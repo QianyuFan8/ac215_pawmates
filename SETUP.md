@@ -2,12 +2,12 @@
 
 What we use (Google Cloud project `ac215-project`):
 
-| | |
-|---|---|
-| VM | Compute Engine, e2-standard-4 (4 vCPU, 16 GB), Debian 13 (Ubuntu 24.04 works the same), **50 GB** boot disk, zone us-central1-a |
-| Identity | the VM's default service account (`<project-number>-compute@developer.gserviceaccount.com`); no JSON keys anywhere |
-| On the VM | Docker Engine + Compose v2, git, GitHub CLI; the repo (branch `milestone2`) and a `.env` |
-| Optional | Gemini on Vertex AI (Agent Platform API) for event extraction and RAG answers |
+|           |                                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| VM        | Compute Engine, e2-standard-4 (4 vCPU, 16 GB), Debian 13 (Ubuntu 24.04 works the same), **50 GB** boot disk, zone us-central1-a |
+| Identity  | the VM's default service account (`<project-number>-compute@developer.gserviceaccount.com`); no JSON keys anywhere                  |
+| On the VM | Docker Engine + Compose v2, git, GitHub CLI; the repo (branch `milestone2`) and a `.env`                                          |
+| Optional  | Gemini on Vertex AI (Agent Platform API) for event extraction and RAG answers                                                         |
 
 Our run: VM `instance-20261017-224131`, Docker 29.9.1, Compose v5.6.0. Its logs and outputs are in
 [docs/sample_run_vm/](docs/sample_run_vm/).
@@ -16,12 +16,12 @@ Our run: VM `instance-20261017-224131`, Docker 29.9.1, Compose v5.6.0. Its logs 
 
 Console › **Compute Engine › VM instances › Create instance**:
 
-| Setting | Value | Why |
-|---|---|---|
-| Region / zone | us-central1 / us-central1-a (any is fine) | |
-| Machine configuration | Series **E2**, machine type **e2-standard-4** | building the images and running the reranker need ~8 GB+ RAM; e2-standard-2 (8 GB) works but is slow. Not an Arm series (C4A, N4A, T2A) |
-| Boot disk | Debian 13 or Ubuntu 24.04 LTS (**x86/64**), size **50 GB** | the default 10 GB fills up: our images alone are ~6 GB |
-| Access scopes | **Allow full access to all Cloud APIs** | needed for Vertex AI (§6); what the VM may actually do is still decided by IAM roles |
+| Setting                                 | Value                                                                  | Why                                                                                                                                     |
+| --------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Machine configuration › Region / zone | us-central1 / us-central1-a (any is fine)                              |                                                                                                                                         |
+| Machine configuration › Machine type  | Series **E2**, machine type **e2-standard-4**              | building the images and running the reranker need ~8 GB+ RAM; e2-standard-2 (8 GB) works but is slow. Not an Arm series (C4A, N4A, T2A) |
+| OS and storage › Boot disk           | Debian 13 or Ubuntu 24.04 LTS (**x86/64**), size **50 GB** | the default 10 GB fills up: our images alone are ~6 GB                                                                                  |
+| Security › Access scopes              | **Allow full access to all Cloud APIs**                          | needed for Vertex AI (§6); what the VM may actually do is still decided by IAM roles                                                   |
 
 Click **Create**, then **SSH** in the VM list (opens a terminal in the browser). Check the machine:
 
@@ -94,14 +94,16 @@ curl -s localhost:8080/api/ask -H 'content-type: application/json' \
 Our Google Cloud organization disallows API keys, so Gemini is reached with the VM's own identity
 (Application Default Credentials): the code gets a short-lived token from the VM and refreshes it.
 
-1. Console: **Agent Platform API** (`aiplatform.googleapis.com`, formerly Vertex AI API) is **Enabled**.
+1. Console › APIs & Services › Enabled APIs & Services: **Agent Platform API** (`aiplatform.googleapis.com`, formerly Vertex AI API) is **Enabled**.
    (The separate "Gemini API", `generativelanguage.googleapis.com`, is the API-key route; we don't use it.)
 2. Find the VM's service account and scopes (on the VM):
    ```bash
    curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/email; echo
+   # -> <project-number>-compute@developer.gserviceaccount.com   
    curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/scopes
+   # -> https://www.googleapis.com/auth/cloud-platform
    ```
-3. Console › **IAM & Admin › IAM › Grant access**: that email, role **Vertex AI User**.
+3. Console › **IAM & Admin › IAM › Grant access**: email returned in previous step (`<project-number>-compute@developer.gserviceaccount.com`), role **Agent Platform User**.
 4. If the scopes list is not `https://www.googleapis.com/auth/cloud-platform`: VM › **Stop** › **Edit** ›
    Access scopes › **Allow full access to all Cloud APIs** › Save › **Start**, then `docker compose up -d` again.
 5. Switch the `.env` to Gemini and restart (check the project ID first:
@@ -109,6 +111,7 @@ Our Google Cloud organization disallows API keys, so Gemini is reached with the 
    ```bash
    sed -i 's#^LLM_BASE_URL=.*#LLM_BASE_URL=https://aiplatform.googleapis.com/v1/projects/ac215-project/locations/global/endpoints/openapi#; s#^LLM_API_KEY=.*#LLM_API_KEY=adc#; s#^LLM_MODEL=.*#LLM_MODEL=google/gemini-3.5-flash#' .env
    docker compose up -d
+   docker compose restart frontend
    ```
 6. Repeat §5: `generator` should now be `google/gemini-3.5-flash`. If it says `extractive`, the `llm_error`
    field names the problem (403 = IAM role or scopes missing; new roles can take 1–2 minutes).
