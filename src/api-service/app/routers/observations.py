@@ -108,6 +108,19 @@ def messages(limit: int = 50):
                 ORDER BY m.submitted_at DESC LIMIT %s""", (config.DEMO_PET_ID, limit))
 
 
+@router.get("/messages/{message_id}")
+def message(message_id: str):
+    """One message for the evidence view: what the caregiver said, when, and whether there is audio to play."""
+    r = q("""SELECT message_id, submitted_at, modality, transcript, status, reply_to, audio_id IS NOT NULL AS has_audio
+             FROM messages WHERE message_id=%s AND pet_id=%s""", (message_id, config.DEMO_PET_ID), one=True)
+    if not r:
+        raise HTTPException(404, "message not found")
+    if r["reply_to"]:
+        prev = q("SELECT transcript FROM messages WHERE message_id=%s", (r["reply_to"],), one=True)
+        r["reply_to_transcript"] = prev["transcript"] if prev else None
+    return r
+
+
 @router.get("/messages/{message_id}/audio")
 def message_audio(message_id: str):
     """Streams the raw note from Cloud Storage through the API (buckets stay private, no signed URLs needed)."""

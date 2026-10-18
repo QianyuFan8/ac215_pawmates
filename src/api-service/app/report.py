@@ -138,7 +138,7 @@ def render_pdf(md: str) -> bytes:
         if not line.strip():
             flow.append(Spacer(1, 6)); continue
         html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", line)
-        html = re.sub(r"_(.+?)_", r"<i>\1</i>", html)
+        html = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"<i>\1</i>", html)   # not the _ inside ids like [msg_80292e28]
         html = re.sub(r"(\[m[\w-]+\])", r'<font color="#2a7f62" size="8">\1</font>', html)
         if line.startswith("# "):
             flow.append(Paragraph(html[2:], ss["Title"]))

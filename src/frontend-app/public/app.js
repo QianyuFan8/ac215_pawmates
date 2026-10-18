@@ -31,13 +31,31 @@ async function loadHome() {
   $("#timeline").innerHTML = tl.map((e) => `<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
     <b>${esc(e.event_type)}</b> <span class="muted small">${e.time_certainty === "day" ? new Date(e.occurred_start).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : fmt(e.occurred_start)} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
     ${attrs(e.attributes)} ${e.uncertain_fields.length ? '<span class="tag">uncertain: ' + esc(e.uncertain_fields.join(",")) + "</span>" : ""}
-    <div class="small muted">evidence: ${e.evidence.map((x) => `<a class="cite" data-mid="${x.message_id}">${x.message_id}</a> (${x.relation})`).join(", ")}</div></div>`).join("") || "<p class='muted'>No events yet.</p>";
+    <div class="small muted">evidence: ${e.evidence.map((x) => `<a class="cite" data-mid="${x.message_id}" data-rel="${x.relation}">${x.message_id}</a> (${x.relation})`).join(", ")}</div></div>`).join("") || "<p class='muted'>No events yet.</p>";
   bindCites();
 }
 function bindCites() {
-  document.querySelectorAll("[data-mid]").forEach((a) => a.onclick = async () => {
-    new Audio(`/api/messages/${a.dataset.mid}/audio`).play().catch(() => alert("No audio for this message"));
-  });
+  document.querySelectorAll("[data-mid]").forEach((a) => a.onclick = () => showEvidence(a.dataset.mid, a.dataset.rel));
+}
+// evidence dialog: the transcript behind a citation; audio only when the note was recorded
+const evidence = $("#evidence");
+let evAudio = null;
+evidence.onclose = () => { evAudio?.pause(); evAudio = null; };
+async function showEvidence(mid, relation) {
+  let m;
+  try { m = await api(`/api/messages/${encodeURIComponent(mid)}`); } catch { m = null; }
+  evidence.innerHTML = !m ? `<p>Message ${esc(mid)} not found.</p><div class="row"><button id="evclose">Close</button></div>` : `
+    <b>${esc(m.message_id)}</b> <span class="muted small">${fmt(m.submitted_at)} · ${m.modality === "audio" ? "voice note" : "typed note"}${relation ? " · " + esc(relation) : ""}</span>
+    ${m.reply_to ? `<div class="small muted">answering ${esc(m.reply_to)}: "${esc(m.reply_to_transcript)}"</div>` : ""}
+    <blockquote>${esc(m.transcript)}</blockquote>
+    <div class="row">${m.has_audio ? '<button id="evplay" class="ghost">Play voice note</button>' : ""}<button id="evclose">Close</button></div>`;
+  $("#evclose").onclick = () => evidence.close();
+  if (m?.has_audio) $("#evplay").onclick = () => {
+    evAudio?.pause();
+    evAudio = new Audio(`/api/messages/${encodeURIComponent(mid)}/audio`);
+    evAudio.play().catch(() => alert("Could not play this voice note"));
+  };
+  evidence.showModal();
 }
 
 // ---------- 02 record ----------
@@ -98,7 +116,7 @@ $("#mkreport").onclick = async () => {
   const r = await api("/api/reports", { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }) });
   const html = esc(r.markdown)
     .replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>")
-    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>").replace(/^- (.*)$/gm, "&bull; $1")
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(?<!\w)_(.+?)_(?!\w)/g, "<i>$1</i>").replace(/^- (.*)$/gm, "&bull; $1")
     .replace(/\[(m[\w-]+)\]/g, '<a class="cite" data-mid="$1">[$1]</a>').replace(/\n/g, "<br>");
   $("#reportout").innerHTML = html + `<div class="row"><a href="/api/reports/${r.report_id}.pdf"><button>Export PDF</button></a></div>`;
   bindCites();
