@@ -1,0 +1,52 @@
+"""/answer without ChromaDB: retrieval is stubbed, the LLM call fails or is absent."""
+from fastapi.testclient import TestClient
+
+import app
+
+HITS = [
+    {"id": "a::000", "doc_id": "a", "title": "Hydration", "publisher": "X", "source_url": "https://x/a", "section": "Tips",
+     "score": 0.75, "rerank": 5.0, "text": "Hydration - Tips\nOffer fresh water daily. Water fountains help cats drink more."},
+    {"id": "b::001", "doc_id": "b", "title": "CKD", "publisher": "Y", "source_url": "https://y/b", "section": "Treatment",
+     "score": 0.70, "rerank": 3.0, "text": "CKD - Treatment\nWet food adds water to the diet. Kidney diets reduce phosphate."},
+    {"id": "c::002", "doc_id": "c", "title": "Stones", "publisher": "Z", "source_url": "https://z/c", "section": "Prevention",
+     "score": 0.60, "rerank": 2.0, "text": "Stones - Prevention\nMore water dilutes urine."},
+    {"id": "d::003", "doc_id": "d", "title": "Senior", "publisher": "W", "source_url": "https://w/d", "section": "Care",
+     "score": 0.50, "rerank": 1.0, "text": "Senior - Care\nOlder cats need more vet visits."},
+]
+
+
+def _client(monkeypatch, key):
+    monkeypatch.setattr(app, "ensure_ready", lambda: None)
+    monkeypatch.setattr(app, "retrieve", lambda q, species, topic: [dict(h) for h in HITS])
+    monkeypatch.setattr(app, "LLM_KEY", key)
+    return TestClient(app.app)
+
+
+def test_extractive_answer_lists_only_cited_sources(monkeypatch):
+    r = _client(monkeypatch, "").post("/answer", json={"question": "How can my cat drink more water?"}).json()
+    assert r["generator"] == "extractive" and r["sufficient"]
+    assert [c["n"] for c in r["citations"]] == [1, 2, 3]            # passage 4 is not cited -> not listed
+
+
+def test_llm_failure_falls_back_to_extractive(monkeypatch):
+    def boom():
+        raise RuntimeError("PermissionDenied: aiplatform.endpoints.predict")
+    monkeypatch.setattr(app, "llm_api_key", boom)
+    r = _client(monkeypatch, "adc").post("/answer", json={"question": "How can my cat drink more water?"}).json()
+    assert r["generator"] == "extractive" and "PermissionDenied" in r["llm_error"]
+    assert "[1]" in r["answer"] and r["citations"]
+
+
+def test_adc_mode_uses_google_token(monkeypatch):
+    class Creds:
+        valid, token = False, "ya29.test-token"
+
+        def refresh(self, request):
+            self.valid = True
+    import google.auth
+    monkeypatch.setattr(app, "LLM_KEY", "adc")
+    monkeypatch.setattr(app, "_creds", None)
+    monkeypatch.setattr(google.auth, "default", lambda scopes: (Creds(), "ac215-project"))
+    assert app.llm_api_key() == "ya29.test-token"
+    monkeypatch.setattr(app, "LLM_KEY", "static-key")
+    assert app.llm_api_key() == "static-key"

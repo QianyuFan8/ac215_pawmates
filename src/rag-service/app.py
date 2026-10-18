@@ -15,8 +15,35 @@ import vectordb
 RAG_MODE = os.getenv("RAG_MODE", "rerank")                          # vector | bm25 | hybrid | rerank
 MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.35"))
 LLM_KEY = "" if os.getenv("LLM_API_KEY", "") in ("", "none") else os.getenv("LLM_API_KEY")
+_creds = None
 
 app = FastAPI(title="BetterPaws RAG")
+
+
+def llm_api_key() -> str:
+    """The static key, or (LLM_API_KEY=adc) a Google access token from Application Default Credentials
+    (the VM's service account), for Gemini on Vertex AI's OpenAI-compatible endpoint. Refreshed before expiry."""
+    global _creds
+    if LLM_KEY != "adc":
+        return LLM_KEY
+    import google.auth
+    import google.auth.transport.requests
+    if _creds is None:
+        _creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    if not _creds.valid:
+        _creds.refresh(google.auth.transport.requests.Request())
+    return _creds.token
+
+
+def extractive_answer(question: str, passages: list[dict]) -> str:
+    """No LLM (or the LLM failed): the 2 sentences sharing most words with the question, from each top passage."""
+    parts = []
+    qw = set(re.findall(r"[a-z]{4,}", question.lower()))
+    for i, h in enumerate(passages[:3]):
+        sents = re.split(r"(?<=[.!?])\s+", h["text"].split("\n", 1)[-1])
+        sents.sort(key=lambda x: -len(qw & set(re.findall(r"[a-z]{4,}", x.lower()))))
+        parts.append(" ".join(sents[:2]) + f" [{i + 1}]")
+    return " ".join(parts)
 
 
 def ensure_ready():
@@ -99,24 +126,24 @@ def answer(body: AskIn):
                 "retrieved": hits[:5], "latency_ms": int((time.time() - t0) * 1000)}
     ctx = "\n\n".join(f"[{i + 1}] ({h['title']}, {h['publisher']})\n{h['text']}" for i, h in enumerate(good))
     prefix = (refusal + " - please ask your veterinarian. Here is general information that may help: ") if refusal else ""
+    generator, llm_error = "extractive", None
     if LLM_KEY:
-        from openai import OpenAI
-        cli = OpenAI(base_url=os.getenv("LLM_BASE_URL"), api_key=LLM_KEY)
-        r = cli.chat.completions.create(model=os.getenv("LLM_MODEL", "gpt-4o-mini"), temperature=0.1,
-                                        messages=[{"role": "system", "content": SYS},
-                                                  {"role": "user", "content": f"QUESTION: {body.question}\n\nPASSAGES:\n{ctx}"}])
-        text = r.choices[0].message.content
-    else:  # extractive fallback: best 2 sentences per top passage, cited
-        parts = []
-        for i, h in enumerate(good[:3]):
-            body_txt = h["text"].split("\n", 1)[-1]
-            sents = re.split(r"(?<=[.!?])\s+", body_txt)
-            qw = set(re.findall(r"[a-z]{4,}", body.question.lower()))
-            sents.sort(key=lambda x: -len(qw & set(re.findall(r"[a-z]{4,}", x.lower()))))
-            parts.append(" ".join(sents[:2]) + f" [{i + 1}]")
-        text = " ".join(parts)
+        try:
+            from openai import OpenAI
+            cli = OpenAI(base_url=os.getenv("LLM_BASE_URL"), api_key=llm_api_key())
+            r = cli.chat.completions.create(model=os.getenv("LLM_MODEL", "gpt-4o-mini"), temperature=0.1,
+                                            messages=[{"role": "system", "content": SYS},
+                                                      {"role": "user", "content": f"QUESTION: {body.question}\n\nPASSAGES:\n{ctx}"}])
+            text, generator = r.choices[0].message.content, os.getenv("LLM_MODEL")
+        except Exception as e:   # auth / network / model error -> still answer, from the passages
+            llm_error = f"{type(e).__name__}: {str(e)[:200]}"
+            text = extractive_answer(body.question, good)
+    else:
+        text = extractive_answer(body.question, good)
+    # list only the passages the answer actually cites (all of them if it cites none)
+    used = {int(n) for n in re.findall(r"\[(\d+)\]", text)} or set(range(1, len(good) + 1))
     cites = [{"n": i + 1, "title": h["title"], "publisher": h["publisher"], "url": h["source_url"],
               "section": h["section"], "score": h["score"], "rerank": h.get("rerank"), "chunk_id": h["id"]}
-             for i, h in enumerate(good)]
-    return {"answer": prefix + text, "citations": cites, "sufficient": True, "scope": s,
-            "latency_ms": int((time.time() - t0) * 1000)}
+             for i, h in enumerate(good) if i + 1 in used]
+    return {"answer": prefix + text, "citations": cites, "sufficient": True, "scope": s, "generator": generator,
+            **({"llm_error": llm_error} if llm_error else {}), "latency_ms": int((time.time() - t0) * 1000)}

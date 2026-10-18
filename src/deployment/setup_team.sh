@@ -6,7 +6,7 @@ set -euo pipefail
 PROJECT="${1:-ac215-project}"; REGION="${2:-us-east1}"; BUCKET="${3:-${PROJECT}-betterpaws}"
 gcloud config set project "$PROJECT"
 
-gcloud services enable compute.googleapis.com storage.googleapis.com speech.googleapis.com \
+gcloud services enable compute.googleapis.com storage.googleapis.com speech.googleapis.com aiplatform.googleapis.com \
   artifactregistry.googleapis.com iam.googleapis.com
 
 # one bucket, private, versioned (raw audio is evidence; old generations are kept)
@@ -19,7 +19,7 @@ gcloud artifacts repositories create betterpaws --repository-format=docker --loc
 
 SA="bp-vm@${PROJECT}.iam.gserviceaccount.com"
 gcloud iam service-accounts create bp-vm --display-name="BetterPaws dev VMs" 2>/dev/null || echo "SA exists"
-for R in roles/speech.client roles/artifactregistry.reader roles/logging.logWriter; do
+for R in roles/speech.client roles/aiplatform.user roles/artifactregistry.reader roles/logging.logWriter; do   # aiplatform.user: Gemini on Vertex AI (LLM_API_KEY=adc)
   gcloud projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$SA" --role="$R" --condition=None >/dev/null
 done
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$SA" --role=roles/storage.objectAdmin >/dev/null

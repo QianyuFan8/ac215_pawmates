@@ -1,22 +1,43 @@
 """OpenAI-compatible chat client. `available()` is False when no key is set,
-and every caller then uses its rule-based fallback."""
+and every caller then uses its rule-based fallback.
+
+LLM_API_KEY=adc -> no key at all: a short-lived Google OAuth token from Application Default Credentials
+(the VM's service account on GCP) is used, for Gemini on Vertex AI's OpenAI-compatible endpoint
+(LLM_BASE_URL=https://aiplatform.googleapis.com/v1/projects/<project>/locations/global/endpoints/openapi)."""
 import json
 import time
 
 from . import config
 
 _client = None
+_client_key = None
+_creds = None
 
 
 def available() -> bool:
     return config.LLM_API_KEY not in ("", "none")
 
 
+def _api_key() -> str:
+    """The static key, or (LLM_API_KEY=adc) a Google access token, refreshed before it expires (~1 h)."""
+    global _creds
+    if config.LLM_API_KEY != "adc":
+        return config.LLM_API_KEY
+    import google.auth
+    import google.auth.transport.requests
+    if _creds is None:
+        _creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    if not _creds.valid:
+        _creds.refresh(google.auth.transport.requests.Request())
+    return _creds.token
+
+
 def _c():
-    global _client
-    if _client is None:
+    global _client, _client_key
+    key = _api_key()
+    if _client is None or key != _client_key:     # new token -> new client
         from openai import OpenAI
-        _client = OpenAI(base_url=config.LLM_BASE_URL, api_key=config.LLM_API_KEY)
+        _client, _client_key = OpenAI(base_url=config.LLM_BASE_URL, api_key=key), key
     return _client
 
 

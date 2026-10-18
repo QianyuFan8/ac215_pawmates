@@ -1,3 +1,0 @@
-2026-10-17T21:19:19 [kb-preprocess] INFO input /artifacts/raw/kb  snapshot=kb-db1ee2a637b0 files=23 bytes=73562
-2026-10-17T21:19:19 [kb-preprocess] INFO input matches data-collector snapshot kb-db1ee2a637b0
-2026-10-17T21:19:19 [kb-preprocess] INFO wrote 157 chunks from 23 docs -> /artifacts/kb/chunks.jsonl (median 363 chars)

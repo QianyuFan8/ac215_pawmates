@@ -60,14 +60,14 @@ current code; unchanged layers come from the cache.
   Build a single image: `docker build -f src/data-processor/Dockerfile -t betterpaws-data-processor .`
 * data-processor and rag-service both pin `chromadb==0.6.3`, so documents and queries use the same
   all-MiniLM-L6-v2 model; rag refuses to answer if the collection's `embed_model` differs from its own.
-* Each image is labelled with the git commit (`GIT_SHA` build arg → `org.opencontainers.image.revision`).
+* Images can be labelled with the git commit: `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d` (→ `org.opencontainers.image.revision`; default `dev`).
 * `docker images` lists the images (screenshot for the milestone).
 
 ## 3. Run instructions
 
 ```bash
-git clone <repo> && cd betterpaws
-cp .env.example .env        # optional; without it everything runs offline (local storage, gold transcripts)
+git clone -b milestone2 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+cp .env.example .env        # defaults run everything offline (local storage, gold transcripts, no LLM)
 docker compose up           # ONE command: build images + whole pipeline, then the app stays up (Ctrl-C stops it)
 ```
 
@@ -86,8 +86,9 @@ own log to `artifacts/logs/<job>.log`; to save one file with everything:
 | unit tests (same as CI) | `cd src/<service> && uv run pytest` |
 
 `.env` switches: `STORAGE_BACKEND=gcs` (shared bucket) or `local`; `SEED_USE_ASR=1` makes case-ingest
-transcribe the 12 WAVs with Google Speech-to-Text instead of using gold transcripts; `LLM_API_KEY` turns on
-LLM extraction and LLM answers (empty = rule-based extractor + extractive answers).
+transcribe the 12 WAVs with Google Speech-to-Text instead of using gold transcripts; `LLM_API_KEY=adc` turns on
+Gemini (Vertex AI, using the VM's service account, no API key) for event extraction and RAG answers
+(empty = rule-based extractor + extractive answers). Our milestone run on the VM used the defaults.
 
 ## 4. Data versioning
 
@@ -109,7 +110,9 @@ files. The same files give the same ID on every machine, and any edit gives a ne
   the ChromaDB collection metadata (`kb_snapshot`, `embed_model`, `chunker`), and `artifacts/case/case_ingest.json`.
   So `GET /stats` on rag shows exactly which KB version the vector DB holds.
 * On GCP (`STORAGE_BACKEND=gcs`) data-collector freezes the KB in `gs://ac215-project-betterpaws/snapshots/<snapshot-id>/`.
-* Code version: the image label and the `run_*.log` header carry the git commit.
+* Code version: the evidence in `docs/sample_run_vm/` is committed to the `milestone2` branch, so git history
+  ties each run to its code. To also stamp images with the commit:
+  `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d` (label `org.opencontainers.image.revision`; default `dev`).
 * Why not DVC yet: the data is 2.9 MB and lives in git. Once the team records real audio (hundreds of MB),
   move `data/observations` to DVC with remote `gs://ac215-project-betterpaws/dvc`; the snapshot IDs stay as
   the cross-check.
@@ -125,13 +128,15 @@ files. The same files give the same ID on every machine, and any edit gives a ne
 | Keyword search | `src/rag-service/retrieval.py` | BM25 (Okapi, `rank-bm25`) over the same chunks, index built from ChromaDB so both retrievers see one KB snapshot |
 | Fusion | `retrieval.py` | Reciprocal Rank Fusion of dense top-20 + BM25 top-20, k=60 |
 | Reranking | `retrieval.py` | cross-encoder `ms-marco-MiniLM-L6-v2`, ONNX (no PyTorch; baked into the image, pinned commit + sha256) rescores the 20 fused candidates |
-| Answer | rag `/answer` | keep passages with cosine ≥ 0.35 (sufficiency gate, same meaning in every mode), max 4 to the LLM in reranked order; scope rules refuse dosing/diagnosis; emergency short-circuit. `RAG_MODE=vector\|bm25\|hybrid\|rerank` (default rerank) |
+| Context selection | rag `/answer` | keep passages with cosine ≥ 0.35 (sufficiency gate, same meaning in every mode), max 4, in reranked order; none left → "the knowledge base doesn't have enough information"; scope rules refuse dosing/diagnosis; emergency short-circuit. `RAG_MODE=vector\|bm25\|hybrid\|rerank` (default rerank) |
+| Generation | rag `/answer` | **Gemini** (`google/gemini-3.5-flash`) through Vertex AI's OpenAI-compatible endpoint, authenticated with Application Default Credentials (`LLM_API_KEY=adc`: the VM's service account, short-lived token, no API key; our Google Cloud org disallows keys). Prompt: answer only from the numbered passages, cite `[n]` after each claim, no diagnosis or doses, max 150 words. No LLM configured, or the call fails → extractive answer (best 2 sentences per passage), with the reason in `llm_error`. Only the passages the answer cites are returned as `citations` |
 
 ### End-to-end retrieval example
 
 Input query: **"How can I get my cat with kidney disease to drink more water?"**
 
-Retrieved context (top-3 after hybrid retrieval + rerank, from `docs/sample_run_local/retrieval/retrieval_examples.md`):
+**Step 1, retrieved context** (top-3 after hybrid retrieval + rerank, from the VM run:
+[docs/sample_run_vm/retrieval/retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md)):
 
 | Rank | Cosine | Dense rank | BM25 rank | Rerank | Chunk | Source · section |
 |---|---|---|---|---|---|---|
@@ -139,26 +144,42 @@ Retrieved context (top-3 after hybrid retrieval + rerank, from `docs/sample_run_
 | 2 | 0.696 | 6 | 11 | 3.15 | `cornell_kidney_stones::005` | Cornell FHC, *Bladder and Kidney Stones* · Prevention (more water intake) |
 | 3 | 0.747 | 2 | 20 | 2.11 | `icatcare_ckd::004` | International Cat Care, *Chronic kidney disease (CKD) in cats* · Treatment (hydration, fountains) |
 
-The rag service turns the passages above score 0.35 into a cited answer (`POST localhost:8002/answer`). Without an LLM key it
-is extractive, e.g. "Extra water intake can help cats with kidney disease… [1] Treatment aims to manage
-symptoms… [2] … [3]", with `citations` listing title, publisher, URL, section, score and chunk id.
-Two more queries (CKD warning signs, giving subcutaneous fluids) are in the same file.
+**Step 2, answer to the user**, same question through the app (`POST localhost:8080/api/ask` → api → rag),
+on the VM with the default settings (no LLM, so the answer is extractive):
+
+> Extra water intake can help cats with kidney disease, feline idiopathic cystitis, urinary stones or diabetes,
+> and cats taking NSAIDs or certain other medications. **[1]** - Ensure constant access to fresh water and
+> encourage drinking. Cats prefer fresh water, so it should be replaced regularly. **[2]** Treatment aims to manage
+> symptoms, prevent complications and support the remaining kidney function. Phosphate should be reduced and
+> protein moderately reduced, usually by feeding a veterinary therapeutic kidney diet. **[3]**
+>
+> [1] How to encourage your cat to drink, International Cat Care · [2] Bladder and Kidney Stones, Cornell FHC ·
+> [3] Chronic kidney disease (CKD) in cats, International Cat Care
+
+`sufficient: true`, `scope: null` (not dosing/diagnosis/emergency), 2.9 s (first question after start-up, which
+also loads the reranker and builds the BM25 index). Two more queries (CKD warning signs, giving subcutaneous fluids)
+are in the same retrieval file.
+
+**What this example shows us:** retrieval is right (all three passages are about hydration in kidney disease),
+but the extractive answer is weak: for [3] it picks the phosphate/protein sentences although the same passage
+says "Offer fresh water sources, flavoured water and water fountains", because it ranks sentences only by
+words shared with the question. This is why generation moves to Gemini (above); the retrieval stays the same.
 
 ### Retrieval experiments (step `retrieval-eval`)
 
 32 questions labelled with the documents that answer them (`knowledge_base/eval/retrieval_gold.jsonl`): 20 in
 owner wording ("paraphrase") and 12 with exact clinical terms ("keyword": SDMA, IRIS, mirtazapine, lilies…).
-A hit counts when the chunk comes from a relevant document. Full per-question ranks: `artifacts/retrieval/eval.md`.
+A hit counts when the chunk comes from a relevant document. Full per-question ranks:
+[docs/sample_run_vm/retrieval/eval.md](docs/sample_run_vm/retrieval/eval.md).
 
-| Mode | Hit@1 | Hit@4 | Recall@4 | MRR@20 | Hit@1 paraphrase | Hit@1 keyword | ms/query (laptop Docker) |
+| Mode | Hit@1 | Hit@4 | Recall@4 | MRR@20 | Hit@1 paraphrase | Hit@1 keyword | ms/query (VM, CPU) |
 |---|---|---|---|---|---|---|---|
-| vector (MiniLM) | 0.781 | 0.969 | 0.891 | 0.868 | 0.70 | 0.917 | 93–200 |
-| BM25 | 0.594 | 0.812 | 0.750 | 0.718 | 0.60 | 0.583 | 130–150 |
-| hybrid (BM25 + vector, RRF) | 0.719 | 0.906 | 0.865 | 0.808 | 0.55 | **1.00** | 150–340 |
-| **hybrid + rerank (default)** | **0.812** | **0.969** | **0.891** | **0.885** | 0.70 | **1.00** | 470–1530 |
+| vector (MiniLM) | 0.781 | 0.969 | 0.891 | 0.868 | 0.70 | 0.917 | 132 |
+| BM25 | 0.594 | 0.812 | 0.750 | 0.718 | 0.60 | 0.583 | 131 |
+| hybrid (BM25 + vector, RRF) | 0.719 | 0.906 | 0.865 | 0.808 | 0.55 | **1.00** | 207 |
+| **hybrid + rerank (default)** | **0.812** | **0.969** | **0.891** | **0.885** | 0.70 | **1.00** | 1081 |
 
-The quality numbers are identical across 4 runs. Latency is a range because Docker Desktop on the laptop is
-noisy (the same 20 reranker pairs took 0.3–0.7 s between runs); measure again on the e2-standard-4 VM.
+Measured on the e2-standard-4 VM (4 vCPU, no GPU). The quality numbers were identical in every run we made.
 
 What we learned and what we do next:
 
@@ -167,21 +188,24 @@ What we learned and what we do next:
 * Plain RRF helps keyword questions (every keyword question gets a relevant top hit) but hurts paraphrases,
   because equal-weight fusion lets weak BM25 matches outrank good dense matches.
 * The cross-encoder recovers the paraphrase losses and keeps the keyword gains: best on every metric, but it is
-  the slowest step (about 0.5–1.5 s per query on CPU). We keep it as the default and set `RAG_MODE=vector`
-  if latency matters more.
+  the slowest step (about 1.1 s per query on the VM's CPU, 8× vector search). We keep it as the default;
+  `RAG_MODE=vector` is the switch if latency matters more.
 * The test set is small: one question = 3 points of Hit@1, so the rerank vs vector difference is a trend, not proof.
 * Known failure: "My cat has not pooped in three days" (q21) is rank 1 with vectors but rank 13 after reranking;
   the MS MARCO cross-encoder does not link casual wording to clinical terms. Hyperthyroidism (q25) is weak in
   every mode.
 * Next iteration: grow the test set to ~100 questions written by the team, try weighted RRF (dense weight > BM25)
-  and a larger reranker (e.g. bge-reranker-base, ONNX), and add owner-language synonyms to section text.
+  and a larger reranker (e.g. bge-reranker-base, ONNX), add owner-language synonyms to section text, and
+  evaluate the generated answers (faithfulness to the cited passages), not only retrieval.
 
 ## 6. Sample input → output artifact (case pipeline)
 
 Input: 12 voice notes `data/observations/fckd_case01/audio/m01–m12.wav` + `pet_profile.json`.
 Output: `artifacts/case/visit_report.pdf` (evidence-linked visit report, Sep 21 – Oct 1), plus
 `case_ingest.json` with the agent's decision for every note (new / correction / clarify / duplicate /
-conflict / query) and where each raw audio file was stored. Log excerpt from `docs/sample_run_local/logs/case-ingest.log`:
+conflict / query) and where each raw audio file was stored. Files from the VM run:
+[visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf), [case_ingest.json](docs/sample_run_vm/case/case_ingest.json).
+Log excerpt from [docs/sample_run_vm/logs/case-ingest.log](docs/sample_run_vm/logs/case-ingest.log):
 
 ```
 [case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=local stt=gold transcripts
@@ -201,15 +225,19 @@ Ask (cited RAG answers), Groups / Newsletter.
 
 **Changes since Milestone 1:** single user and no photos (roles and image evidence moved to later
 milestones). Speech-to-text runs on Google Speech-to-Text instead of a self-hosted model; Whisper is kept
-as an offline WER baseline. Audio, PDFs and KB sources live in one Cloud Storage bucket. The
+as an offline WER baseline. Audio, PDFs and KB sources live in one Cloud Storage bucket (`STORAGE_BACKEND=gcs`;
+the milestone run used the local Docker volume). The LLM is Gemini on Vertex AI, reached with the VM's own
+identity instead of an API key, because our Google Cloud organization does not allow API keys. The
 reconciliation decisions are now explicit and testable (new / duplicate / supplement / correction /
 conflict / clarify), and every report sentence must cite a message id.
 
 ## 8. Evidence checklist for the submission
 
-- [ ] Screenshot: Console > Compute Engine > VM instances with `bp-dev-*` running (or `gcloud compute instances list`)
-- [ ] Screenshot: `docker images` on the VM: the 5 `betterpaws-*` images we build + postgres:16-alpine, chromadb/chroma:0.6.3
-- [ ] Screenshot: `docker compose ps -a` on the VM: postgres, chromadb, rag, api, frontend `Up`, and the 6 jobs `Exited (0)`
-- [ ] `artifacts/logs/` from `docker compose up` on a VM (add next to `docs/sample_run_local`)
-- [ ] `artifacts/retrieval/retrieval_examples.md` (real MiniLM scores) and `artifacts/case/visit_report.pdf`
-- [ ] Screenshot of the app: Record tab clarification, Report tab with citations, Ask tab with sources
+- [x] Logs, container status, image list and outputs of `docker compose up` on the GCP VM: [docs/sample_run_vm/](docs/sample_run_vm/)
+- [x] End-to-end retrieval example: [retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md) + §5 above
+- [x] Sample input → output artifact: [visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf)
+- [ ] Screenshot: Console › Compute Engine › VM instances with the VM running
+- [ ] Screenshot: `docker images` on the VM (5 `betterpaws-*` images + postgres:16-alpine + chromadb/chroma:0.6.3)
+- [ ] Screenshot: `docker compose ps -a` on the VM (6 jobs `Exited (0)`, 5 services `Up`)
+- [ ] Screenshots of the app: Record tab clarification, Report tab with citations, Ask tab with sources
+- [ ] Milestone 1 wireframe image under `docs/` (referenced in §7)

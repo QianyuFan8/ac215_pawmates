@@ -4,16 +4,32 @@ Single-user, voice + text prototype of BetterPaws (no images, no roles) for a ca
 on Google Cloud (`ac215-project`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
 RAG "Ask BetterPaws", support groups, local newsletter.
 
-* **[SETUP.md](SETUP.md)**: team VMs on Google Cloud (one per person), shared bucket and registry, how teammates get the containers
-* **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG retrieval example, evidence checklist
+* **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it (and Gemini via Vertex AI)
+* **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
+* **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
+
+## Milestone 2 deliverables: where to find them
+
+| Requirement | Where |
+|---|---|
+| 1. Virtual environment: running instance + setup docs | VM screenshot (submitted separately), [SETUP.md](SETUP.md), [docs/sample_run_vm/README.md](docs/sample_run_vm/README.md) |
+| 2. Dockerfiles + build instructions | `src/<service>/Dockerfile`, [PIPELINE.md §2](PIPELINE.md#2-images-dependencies-and-build) |
+| 2. `pyproject.toml` (uv) per container | `src/<service>/pyproject.toml` + `uv.lock` |
+| 2. `docker-compose.yml`, one command | [docker-compose.yml](docker-compose.yml): `docker compose up` |
+| 2. Pipeline docs + exact run instructions | [PIPELINE.md §1–3](PIPELINE.md) |
+| 2. Data / version tracking | [PIPELINE.md §4](PIPELINE.md#4-data-versioning), [data/VERSIONS.json](data/VERSIONS.json) |
+| 2. Evidence: logs + sample input → output | [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/), [case/visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf) |
+| 3. RAG: chunking, vectorization, DB integration | `src/data-processor`, `src/rag-service`, [PIPELINE.md §5](PIPELINE.md#5-rag-pipeline) |
+| 3. End-to-end retrieval example | [docs/sample_run_vm/retrieval/retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md), [PIPELINE.md §5](PIPELINE.md#end-to-end-retrieval-example) |
+| 5. Mock-up + app skeleton (UI ↔ backend) | `src/frontend-app` + `src/api-service`, [PIPELINE.md §7](PIPELINE.md#7-app-skeleton-mock-up) |
 
 ## Quick start
 
 Prerequisites: Docker with Compose v2 (and Git). Nothing else.
 
 ```bash
-git clone <repo> && cd betterpaws
-cp .env.example .env                    # optional; the defaults run fully offline
+git clone -b milestone2 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+cp .env.example .env                    # the defaults run fully offline (no Google Cloud needed)
 docker compose up                       # ONE command: builds the images, runs the whole pipeline, keeps the app up
 docker compose ps -a                    # (2nd terminal) 6 jobs Exited (0), 5 services Up
 ```
@@ -59,7 +75,7 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 | kb-embed-load | betterpaws-data-processor | job | chunks → MiniLM embeddings → ChromaDB |
 | retrieval-demo | betterpaws-rag | job | example queries → hybrid retrieval + rerank → retrieved context (evidence) |
 | retrieval-eval | betterpaws-rag | job | 32 labelled questions → vector vs BM25 vs hybrid vs rerank metrics |
-| rag | betterpaws-rag | service :8002 | hybrid retrieval (vector + BM25, RRF) + ONNX reranker + cited answers |
+| rag | betterpaws-rag | service :8002 | hybrid retrieval (vector + BM25, RRF) + ONNX reranker + cited answer (Gemini, or extractive) |
 | case-ingest | betterpaws-api | job | FCKD voice notes → storage → agent → Postgres → visit report PDF |
 | api | betterpaws-api | service :8000 | agent, reports, groups, newsletter; Speech-to-Text + Cloud Storage |
 | frontend | betterpaws-frontend | service :8080 | mobile web UI |
@@ -70,27 +86,34 @@ GitHub Actions): `src/deployment/setup_gcp.sh` and `.github/workflows/deploy.yml
 
 ## Screenshots for the milestone (images and containers)
 
-Take these on your VM after `docker compose up -d` (background, so the terminal stays free):
+Take these on the VM after `docker compose up -d` (background, so the terminal stays free). The text versions
+of 2–4 from our run are in [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/).
 
-1. **VMs running**: Console › Compute Engine › VM instances, or `gcloud compute instances list` in the deployment container.
+1. **VM running**: Console › Compute Engine › VM instances.
 2. **Images**: `docker images | grep -E "betterpaws|postgres|chroma"`: the 5 `betterpaws-*`
    images we build (data-collector, data-processor, rag, api, frontend) + postgres:16-alpine + chromadb/chroma:0.6.3.
 3. **Containers**: `docker compose ps -a`: 6 jobs `Exited (0)` (data-collector, kb-preprocess,
    kb-embed-load, retrieval-demo, retrieval-eval, case-ingest) and 5 services `Up` (postgres, chromadb, rag, api, frontend).
 4. **Pipeline logs**: `artifacts/logs/<job>.log`, or all at once with `docker compose logs --no-color > artifacts/logs/run.log`.
-5. **App**: http://localhost:8080 through `bash src/deployment/ssh_vm.sh <name>`: Record, Report and Ask tabs.
+5. **App**: http://localhost:8080 on a laptop running the same `docker compose up`, or on the VM through an SSH
+   tunnel ([SETUP.md §7](SETUP.md)): Record, Report and Ask tabs.
 
 ## Where data lives
 
-One private, versioned bucket `gs://ac215-project-betterpaws` (or a local Docker volume with `STORAGE_BACKEND=local`):
-`audio/pets/{pet}/{yyyy}/{mm}/{msg}.wav` raw voice notes · `reports/pets/{pet}/{id}.pdf` · `kb/docs/*.md`
-original care files · `snapshots/<snapshot-id>/` frozen datasets. Postgres keeps bucket + key + sha256 per audio file.
-Dataset versions: `data/VERSIONS.json` (see PIPELINE.md §4).
+| What | Where |
+|---|---|
+| Source data (care pages, demo case, labelled questions) | git: `knowledge_base/`, `data/observations/` |
+| Outputs of each run (raw snapshot, chunks, retrieval results, report, logs) | `artifacts/` on the machine (not in git); our VM run is copied to `docs/sample_run_vm/` |
+| Database rows, vectors | Docker volumes `pg-data` (PostgreSQL), `chroma-data` (ChromaDB); `docker compose down -v` deletes them |
+| Voice notes, report PDFs, KB copies | `STORAGE_BACKEND=local` (default, used in our VM run): Docker volume `local-storage`. `gcs`: private, versioned bucket `gs://ac215-project-betterpaws` (`audio/`, `reports/`, `kb/docs/`, `snapshots/<id>/`) |
+| Dataset versions | `data/VERSIONS.json` (see PIPELINE.md §4) |
+
+Postgres stores only the location + sha256 of each audio file and report, not the file itself.
 
 ## Repo layout
 
 ```
-docker-compose.yml  docker-compose.laptop.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md
+docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md
 .github/workflows/deploy.yml     CI/CD (test -> build -> Cloud Run)
 db/init/                         schema + seeded groups
 src/                             one folder per service (Dockerfile, pyproject.toml + uv.lock, README.md, tests/)
@@ -103,11 +126,13 @@ src/                             one folder per service (Dockerfile, pyproject.t
 data/observations/fckd_case01    12 voice notes + gold annotations;  data/VERSIONS.json
 knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold_case01.py
-docs/sample_run_local/           outputs + logs of a real local `docker compose up --build` run
+docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)
 ```
 
 ## Notes
 
 * `tools/evaluate_case.py`: the rule-based extractor was written against this case, so 13/13 is a smoke test, not a result.
-* Knowledge base files are paraphrased summaries with source URLs; ``COLLECT_MODE=full_text` (data-collector) can pull full text locally where each publisher's terms allow.
+* Knowledge base files are paraphrased summaries with source URLs; `COLLECT_MODE=full_text` (data-collector) can pull full text locally where each publisher's terms allow.
 * The system never diagnoses or gives doses; RAG answers cite sources or say the KB is insufficient.
+* LLM: Gemini on Vertex AI with the VM's service account (`LLM_API_KEY=adc`, no API key; our Google Cloud
+  org disallows keys). Without it, the agent uses its rule-based extractor and RAG gives extractive answers.
