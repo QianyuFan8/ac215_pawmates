@@ -12,16 +12,16 @@ RAG "Ask BetterPaws", support groups, local newsletter.
 
 | Requirement | Where |
 |---|---|
-| 1. Virtual environment: running instance + setup docs | VM screenshot (submitted separately), [SETUP.md](SETUP.md), [docs/sample_run_vm/README.md](docs/sample_run_vm/README.md) |
+| 1. Virtual environment: running instance + setup docs | [VM screenshot](docs/screenshots/01_vm_instances.png), [SETUP.md](SETUP.md), [docs/sample_run_vm/README.md](docs/sample_run_vm/README.md) |
 | 2. Dockerfiles + build instructions | `src/<service>/Dockerfile`, [PIPELINE.md §2](PIPELINE.md#2-images-dependencies-and-build) |
 | 2. `pyproject.toml` (uv) per container | `src/<service>/pyproject.toml` + `uv.lock` |
 | 2. `docker-compose.yml`, one command | [docker-compose.yml](docker-compose.yml): `docker compose up` |
 | 2. Pipeline docs + exact run instructions | [PIPELINE.md §1–3](PIPELINE.md) |
 | 2. Data / version tracking | [PIPELINE.md §4](PIPELINE.md#4-data-versioning), [data/VERSIONS.json](data/VERSIONS.json) |
-| 2. Evidence: logs + sample input → output | [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/), [case/visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf) |
+| 2. Evidence: logs + sample input → output | [containers](docs/screenshots/02_docker_compose_ps.png), [images](docs/screenshots/03_docker_images.png), [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/), [case/visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf) |
 | 3. RAG: chunking, vectorization, DB integration | `src/data-processor`, `src/rag-service`, [PIPELINE.md §5](PIPELINE.md#5-rag-pipeline) |
 | 3. End-to-end retrieval example | [docs/sample_run_vm/retrieval/retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md), [PIPELINE.md §5](PIPELINE.md#end-to-end-retrieval-example) |
-| 5. Mock-up + app skeleton (UI ↔ backend) | `src/frontend-app` + `src/api-service`, [PIPELINE.md §7](PIPELINE.md#7-app-skeleton-mock-up) |
+| 5. Mock-up + app skeleton (UI ↔ backend) | [mock-up](docs/screenshots/mockup.png), [app screenshots](#screenshots), `src/frontend-app` + `src/api-service`, [PIPELINE.md §7](PIPELINE.md#7-app-skeleton-mock-up) |
 
 ## Quick start
 
@@ -84,19 +84,26 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). Cloud deployment (Cloud Run + Cloud SQL via
 GitHub Actions): `src/deployment/setup_gcp.sh` and `.github/workflows/deploy.yml`.
 
-## Screenshots for the milestone (images and containers)
+## Screenshots
 
-Take these on the VM after `docker compose up -d` (background, so the terminal stays free). The text versions
-of 2–4 from our run are in [docs/sample_run_vm/logs/](docs/sample_run_vm/logs/).
+Files in [docs/screenshots/](docs/screenshots/). The first three are from the GCP VM run (`docker compose up -d`).
 
-1. **VM running**: Console › Compute Engine › VM instances.
-2. **Images**: `docker images | grep -E "betterpaws|postgres|chroma"`: the 5 `betterpaws-*`
-   images we build (data-collector, data-processor, rag, api, frontend) + postgres:16-alpine + chromadb/chroma:0.6.3.
-3. **Containers**: `docker compose ps -a`: 6 jobs `Exited (0)` (data-collector, kb-preprocess,
-   kb-embed-load, retrieval-demo, retrieval-eval, case-ingest) and 5 services `Up` (postgres, chromadb, rag, api, frontend).
-4. **Pipeline logs**: `artifacts/logs/<job>.log`, or all at once with `docker compose logs --no-color > artifacts/logs/run.log`.
-5. **App**: http://localhost:8080 on a laptop running the same `docker compose up`, or on the VM through an SSH
-   tunnel ([SETUP.md §7](SETUP.md)): Record, Report and Ask tabs.
+**VM, containers, images**
+
+| VM running (Compute Engine) | `docker compose ps -a`: 6 jobs `Exited (0)`, 5 services `Up` | `docker images`: 5 built + 2 official |
+|---|---|---|
+| <img src="docs/screenshots/01_vm_instances.png" width="300"> | <img src="docs/screenshots/02_docker_compose_ps.png" width="300"> | <img src="docs/screenshots/03_docker_images.png" width="300"> |
+
+**App skeleton: every screen calls the real back end**
+
+| Record → agent asks back | Report with evidence citations | Ask: cited RAG answer | Groups: recommendations | Newsletter: local news |
+|---|---|---|---|---|
+| <img src="docs/screenshots/04_app_record.png" width="160"> | <img src="docs/screenshots/05_app_report.png" width="160"> | <img src="docs/screenshots/06_app_ask.png" width="160"> | <img src="docs/screenshots/07_app_groups.png" width="160"> | <img src="docs/screenshots/08_app_newsletter.png" width="160"> |
+| "She threw up the other day" → *Which day did this happen?* | `[m01][m03][m08]` link each line to voice notes | answer with `[1]`–`[3]` + sources | scored by the pet's conditions | by ZIP code |
+
+**Mock-up (Milestone 1 design)**: [docs/screenshots/mockup.png](docs/screenshots/mockup.png). What changed since then: [PIPELINE.md §7](PIPELINE.md#7-app-skeleton-mock-up).
+
+<img src="docs/screenshots/mockup.png" width="900">
 
 ## Where data lives
 

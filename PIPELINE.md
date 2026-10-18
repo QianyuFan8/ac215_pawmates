@@ -218,10 +218,18 @@ Log excerpt from [docs/sample_run_vm/logs/case-ingest.log](docs/sample_run_vm/lo
 
 ## 7. App skeleton (mock-up)
 
-`http://localhost:8080`: five tabs that call the real back end, matching the Milestone 1 wireframe
-(Figure 2): Home (pet profile + versioned timeline), Record (hold-to-record or type, then
-confirm/clarify), Report (preview with `[m01]` citations that play the voice note, then export PDF),
-Ask (cited RAG answers), Groups / Newsletter.
+`http://localhost:8080`: five tabs that call the real back end, matching the Milestone 1 mock-up
+([docs/screenshots/mockup.png](docs/screenshots/mockup.png)): Home (pet profile + versioned timeline),
+Record (hold-to-record or type, then confirm/clarify), Report (preview with `[m01]` citations that play the
+voice note, then export PDF), Ask (cited RAG answers), Groups / Newsletter.
+
+| Screen | What the back end does | Screenshot |
+|---|---|---|
+| Record | agent extracts the event, finds the time is ambiguous, asks back | [04_app_record.png](docs/screenshots/04_app_record.png) |
+| Report | builds the visit report from Postgres; every line cites its voice notes | [05_app_report.png](docs/screenshots/05_app_report.png) |
+| Ask | rag: hybrid retrieval + rerank → cited answer | [06_app_ask.png](docs/screenshots/06_app_ask.png) |
+| Groups | recommends support groups from the pet's conditions | [07_app_groups.png](docs/screenshots/07_app_groups.png) |
+| Newsletter | local pet news by ZIP code | [08_app_newsletter.png](docs/screenshots/08_app_newsletter.png) |
 
 **Changes since Milestone 1:** single user and no photos (roles and image evidence moved to later
 milestones). Speech-to-text runs on Google Speech-to-Text instead of a self-hosted model; Whisper is kept
@@ -233,11 +241,10 @@ conflict / clarify), and every report sentence must cite a message id.
 
 ## 8. Evidence checklist for the submission
 
-- [x] Logs, container status, image list and outputs of `docker compose up` on the GCP VM: [docs/sample_run_vm/](docs/sample_run_vm/)
+- [x] Screenshot: VM running in Compute Engine: [01_vm_instances.png](docs/screenshots/01_vm_instances.png)
+- [x] Screenshot: `docker compose ps -a` (6 jobs `Exited (0)`, 5 services `Up`): [02_docker_compose_ps.png](docs/screenshots/02_docker_compose_ps.png)
+- [x] Screenshot: `docker images` (5 built + 2 official): [03_docker_images.png](docs/screenshots/03_docker_images.png)
+- [x] Logs, container status, image list and outputs of the VM run: [docs/sample_run_vm/](docs/sample_run_vm/)
 - [x] End-to-end retrieval example: [retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md) + §5 above
 - [x] Sample input → output artifact: [visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf)
-- [ ] Screenshot: Console › Compute Engine › VM instances with the VM running
-- [ ] Screenshot: `docker images` on the VM (5 `betterpaws-*` images + postgres:16-alpine + chromadb/chroma:0.6.3)
-- [ ] Screenshot: `docker compose ps -a` on the VM (6 jobs `Exited (0)`, 5 services `Up`)
-- [ ] Screenshots of the app: Record tab clarification, Report tab with citations, Ask tab with sources
-- [ ] Milestone 1 wireframe image under `docs/` (referenced in §7)
+- [x] Mock-up: [mockup.png](docs/screenshots/mockup.png); app skeleton screenshots: §7 above
