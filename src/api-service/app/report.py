@@ -89,15 +89,21 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
 
 
 SYS = """You write a concise pre-visit summary for a veterinarian from caregiver observations of a cat.
-Use ONLY the facts given. Every sentence must end with the bracketed message ids that support it, e.g. [m01][m03].
+Use ONLY the facts given. Every sentence must cite the bracketed message ids that support it, placed before the
+final period, e.g. "She vomited twice [m01][m03]." Plain sentences only: no Markdown, no bullet lists.
 Do not diagnose, interpret lab values, or recommend treatment. Keep uncertainties explicit. 4-7 sentences."""
+
+CITE = r"\[(m[\w-]+)\]"
 
 
 def _check_citations(text: str, valid: set[str]) -> str:
+    """Keep only sentences that have words and cite ids that all exist; returns "" if nothing survives."""
+    # ids written after the period belong to the sentence before it: "text. [m01][m03]" -> "text [m01][m03]."
+    text = re.sub(r"([.!?])\s*((?:\[m[\w-]+\])+)", r" \2\1", text)
     keep = []
-    for s in re.split(r"(?<=[.!?\]])\s+", text):
-        ids = set(re.findall(r"\[(m[\w-]+)\]", s))
-        if ids and ids <= valid:
+    for s in re.split(r"(?<=[.!?\]])\s+", text.strip()):
+        ids = set(re.findall(CITE, s))
+        if ids and ids <= valid and re.sub(CITE, "", s).strip(" .!?"):
             keep.append(s)
     return " ".join(keep)
 
