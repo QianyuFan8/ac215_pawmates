@@ -107,7 +107,7 @@ Our Google Cloud organization disallows API keys, so Gemini is reached with the 
 4. If the scopes list is not `https://www.googleapis.com/auth/cloud-platform`: VM › **Stop** › **Edit** ›
    Access scopes › **Allow full access to all Cloud APIs** › Save › **Start**, then `docker compose up -d` again.
 5. Switch the `.env` to Gemini and restart (check the project ID first:
-   `curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id`):
+   `curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id` and replace `ac215-project` with the actual project id):
    ```bash
    sed -i 's#^LLM_BASE_URL=.*#LLM_BASE_URL=https://aiplatform.googleapis.com/v1/projects/ac215-project/locations/global/endpoints/openapi#; s#^LLM_API_KEY=.*#LLM_API_KEY=adc#; s#^LLM_MODEL=.*#LLM_MODEL=google/gemini-3.5-flash#' .env
    docker compose up -d
@@ -118,16 +118,21 @@ Our Google Cloud organization disallows API keys, so Gemini is reached with the 
 
 ## 7. See the app from your laptop
 
-The browser SSH window cannot forward ports. Either run the same `docker compose up` on your laptop and open
-http://localhost:8080, or open an SSH tunnel to the VM with the Google Cloud CLI (on the laptop, or inside our
-`deployment` container: `docker compose run --rm --service-ports deployment`, then `gcloud auth login`):
+The app runs on the VM, but its ports are not open to the internet.  Use our`deployment`container to open an SSH tunnel that forwards the laptop's `localhost:8080` to the VM's `localhost:8080`.
+
+Replace `google-username@instance-20261017-224131` with the actual username and instance name, `ac215-project` with the actual project id, `us-central1-a` with the actual instance zone.
 
 ```bash
-gcloud compute ssh instance-20261017-224131 --project ac215-project --zone us-central1-a -- -L 8080:localhost:8080
-# inside the deployment container use -L 0.0.0.0:8080:localhost:8080
+docker compose run --rm --service-ports deployment     # on the laptop, in the repo folder
 ```
 
-and open http://localhost:8080 while that SSH session is open.
+```Shell
+gcloud auth login --no-launch-browser # sign in to gcloud cli and copy the verification code back to the terminal
+gcloud config set project ac215-project
+gcloud compute ssh google-username@instance-20261017-2241 --zone us-central1-a -- -L 0.0.0.0:8080:localhost:8080 -L 0.0.0.0:8000:localhost:8000
+```
+
+Open http://localhost:8080 while that SSH session is open.
 
 ## 8. Save the evidence and stop paying
 
