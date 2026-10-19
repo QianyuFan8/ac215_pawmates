@@ -6,6 +6,9 @@ grep -q 'src="app.js"' public/index.html
 grep -q 'href="style.css"' public/index.html
 grep -q 'location /api/' default.conf.template
 grep -q 'proxy_pass ${API_URL}' default.conf.template
+# citations open the evidence dialog with the message text
+grep -q 'id="evidence"' public/index.html
+grep -q '/api/messages/${encodeURIComponent(mid)}`' public/app.js
 # every fetch goes through the /api proxy
 ! grep -nE 'api\("/[^a]' public/app.js
 echo "frontend static checks passed"
