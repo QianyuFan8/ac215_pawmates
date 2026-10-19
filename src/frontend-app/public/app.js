@@ -111,7 +111,9 @@ $("#askbtn").onclick = async () => {
   $("#chat").insertAdjacentHTML("beforeend", `<div class="bubble me">${esc(q)}</div>`);
   const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
   const src = (a.citations || []).map((c) => `<div class="small">[${c.n}] <a href="${esc(c.url)}" target="_blank">${esc(c.title)}</a> - ${esc(c.publisher)}</div>`).join("");
-  $("#chat").insertAdjacentHTML("beforeend", `<div class="bubble bot">${esc(a.answer)}${src ? "<hr>" + src : ""}</div>`);
+  // the model is asked for plain text; if it still sends bullets or bold, render them (after escaping)
+  const body = esc(a.answer).replace(/^\s*[*-] (.*)$/gm, "&bull; $1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+  $("#chat").insertAdjacentHTML("beforeend", `<div class="bubble bot">${body}${src ? "<hr>" + src : ""}</div>`);
 };
 
 // ---------- 05 groups + newsletter ----------

@@ -37,6 +37,22 @@ def test_llm_failure_falls_back_to_extractive(monkeypatch):
     assert "[1]" in r["answer"] and r["citations"]
 
 
+def test_llm_citations_renumbered_from_one(monkeypatch):
+    from types import SimpleNamespace as NS
+    import openai
+    reply = "Offer water fountains [3]. Wet food adds water [2][3]. See your vet [9]."   # skips [1], cites [3] first
+    completion = NS(choices=[NS(message=NS(content=reply))])
+    monkeypatch.setattr(openai, "OpenAI", lambda **kw: NS(chat=NS(completions=NS(create=lambda **k: completion))))
+    monkeypatch.setattr(app, "llm_api_key", lambda: "static-key")
+    r = _client(monkeypatch, "static-key").post("/answer", json={"question": "How can my cat drink more water?"}).json()
+    assert r["answer"] == "Offer water fountains [1]. Wet food adds water [2][1]. See your vet."
+    assert [(c["n"], c["chunk_id"]) for c in r["citations"]] == [(1, "c::002"), (2, "b::001")]
+
+
+def test_renumber_without_citations_keeps_text():
+    assert app.renumber_citations("No markers here.", 3) == ("No markers here.", [])
+
+
 def test_adc_mode_uses_google_token(monkeypatch):
     class Creds:
         valid, token = False, "ya29.test-token"

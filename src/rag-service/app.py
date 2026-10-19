@@ -98,7 +98,19 @@ class AskIn(BaseModel):
 
 SYS = """You answer general cat-care questions for a pet owner using ONLY the numbered passages.
 Cite passages inline like [1] or [2][3] after each claim. If the passages do not answer the question, say so plainly.
-Do not diagnose, do not give drug doses, and suggest asking the veterinarian for anything specific to the pet. Max 150 words."""
+Do not diagnose, do not give drug doses, and suggest asking the veterinarian for anything specific to the pet. Max 150 words.
+Write plain sentences: no Markdown, no bullet lists, no headings."""
+
+
+def renumber_citations(text: str, n_passages: int) -> tuple[str, list[int]]:
+    """Citations become [1]..[k] in order of first appearance, whichever passages the generator chose to cite.
+    Returns the new text and, for each new number, the 1-based passage it points to. Out-of-range numbers are dropped."""
+    order = []
+    for m in re.findall(r"\[(\d+)\]", text):
+        if 1 <= int(m) <= n_passages and int(m) not in order:
+            order.append(int(m))
+    new = {old: i + 1 for i, old in enumerate(order)}
+    return re.sub(r"(\s*)\[(\d+)\]", lambda m: f"{m[1]}[{new[int(m[2])]}]" if int(m[2]) in new else "", text), order
 
 
 def retrieve(question: str, species: str, topic: str | None):
@@ -140,10 +152,10 @@ def answer(body: AskIn):
             text = extractive_answer(body.question, good)
     else:
         text = extractive_answer(body.question, good)
-    # list only the passages the answer actually cites (all of them if it cites none)
-    used = {int(n) for n in re.findall(r"\[(\d+)\]", text)} or set(range(1, len(good) + 1))
+    # list only the passages the answer actually cites (all of them if it cites none), numbered as they appear
+    text, order = renumber_citations(text, len(good))
     cites = [{"n": i + 1, "title": h["title"], "publisher": h["publisher"], "url": h["source_url"],
               "section": h["section"], "score": h["score"], "rerank": h.get("rerank"), "chunk_id": h["id"]}
-             for i, h in enumerate(good) if i + 1 in used]
+             for i, h in enumerate(good[p - 1] for p in order or range(1, len(good) + 1))]
     return {"answer": prefix + text, "citations": cites, "sufficient": True, "scope": s, "generator": generator,
             **({"llm_error": llm_error} if llm_error else {}), "latency_ms": int((time.time() - t0) * 1000)}
