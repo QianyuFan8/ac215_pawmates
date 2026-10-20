@@ -1,4 +1,5 @@
 """Profile, visit report, Ask (RAG proxy), groups, newsletter."""
+import re
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -38,11 +39,15 @@ def make_report(body: ReportIn):
 
 @router.get("/reports/{report_id}.pdf", tags=["report"])
 def report_pdf(report_id: str):
-    r = q("SELECT pdf_bucket, pdf_key FROM reports WHERE report_id=%s", (report_id,), one=True)
+    r = q("""SELECT r.pdf_bucket, r.pdf_key, r.period_start, r.period_end, p.name
+             FROM reports r JOIN pets p USING (pet_id) WHERE r.report_id=%s""", (report_id,), one=True)
     if not r:
-        raise HTTPException(404)
+        raise HTTPException(404, "no such report")
+    # the file ends up in a vet's inbox or a downloads folder, so name it for a human, not for the database
+    pet = re.sub(r"[^A-Za-z0-9]+", "-", r["name"]).strip("-") or "pet"
+    filename = f"{pet}-visit-report-{r['period_start']:%Y-%m-%d}-to-{r['period_end']:%Y-%m-%d}.pdf"
     return Response(storage.get_bytes(r["pdf_bucket"], r["pdf_key"]), media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="{report_id}.pdf"'})
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
 # ---------------- Ask BetterPaws (RAG) ----------------

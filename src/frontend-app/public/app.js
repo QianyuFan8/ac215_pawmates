@@ -50,11 +50,21 @@ async function busy(btn, label, fn) {
 }
 
 // ---------- tabs ----------
-document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === b.dataset.tab));
-  ({ home: loadHome, record: loadPending, groups: loadGroups })[b.dataset.tab]?.();
-});
+// The open tab survives a refresh. localStorage can be unavailable (private window, blocked site data),
+// so every access is guarded and the app falls back to Home.
+const TAB_KEY = "betterpaws.tab";
+const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not worth telling the user */ } };
+const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+
+function openTab(name, { load = true } = {}) {
+  const btn = document.querySelector(`nav button[data-tab="${name}"]`);
+  if (!btn) return openTab("home", { load });
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === btn));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === name));
+  remember(TAB_KEY, name);
+  if (load) ({ home: loadHome, record: loadPending, groups: loadGroups })[name]?.();
+}
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => openTab(b.dataset.tab));
 
 // ---------- 01 home ----------
 function attrs(a) {
@@ -183,7 +193,27 @@ async function loadPending() {
 }
 
 // ---------- 03 report ----------
+// A report can only cover days that have happened, and the range has to run forwards.
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+function clampDates(changed) {
+  const from = $("#rfrom"), to = $("#rto"), max = today();
+  from.max = to.max = max;
+  if (from.value > max) from.value = max;
+  if (to.value > max) to.value = max;
+  // whichever field the user just touched is the one they meant; move the other one
+  if (from.value && to.value && from.value > to.value) {
+    if (changed === "to") from.value = to.value; else to.value = from.value;
+  }
+  from.max = to.value || max;          // the native picker greys out impossible days
+  to.min = from.value || "";
+}
+$("#rfrom").onchange = () => clampDates("from");
+$("#rto").onchange = () => clampDates("to");
+clampDates();
+
 $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
+  clampDates();
+  if (!$("#rfrom").value || !$("#rto").value) { toast("Pick both a start and an end date."); return; }
   $("#reportout").innerHTML = `<span class="spin"></span>Building the report...`;
   try {
     const r = await api("/api/reports", { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }), timeout: 60000 });
@@ -275,4 +305,4 @@ $("#loadnews").onclick = () => busy($("#loadnews"), "Loading", async () => {
   }
 });
 
-loadHome();
+openTab(recall(TAB_KEY) || "home");
