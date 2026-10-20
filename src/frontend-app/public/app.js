@@ -80,6 +80,7 @@ async function loadHome(attempt = 0) {
       <span class="muted">Condition:</span> ${p.conditions.map((c) => esc(c.name)).join(", ")}<br>
       <span class="muted">Care plan:</span> ${p.care_plan.map(esc).join("; ")}<br>
       <span class="muted">Signed in as</span> ${esc(me.user.display_name)} (owner)`;
+    setVoiceAvailable(me.capabilities?.voice !== false);
     const tl = await api("/api/timeline?limit=30");
     $("#timeline").innerHTML = tl.map((e) => `<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
       <b>${esc(e.event_type)}</b> <span class="muted small">${e.time_certainty === "day" ? new Date(e.occurred_start).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : fmt(e.occurred_start)} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
@@ -122,9 +123,19 @@ async function showEvidence(mid, relation) {
 }
 
 // ---------- 02 record ----------
-let rec, chunks = [], replyTo = null;
+let rec, chunks = [], replyTo = null, voiceOn = true;
 const mic = $("#mic");
+
+// STT_BACKEND=none is the default in .env.example, so a fresh deployment has no speech backend.
+// Showing a dead microphone makes that look broken; say it instead.
+function setVoiceAvailable(on) {
+  voiceOn = on;
+  mic.disabled = !on;
+  mic.title = on ? "Hold to record" : "Voice notes are off in this deployment";
+  $("#micstate").textContent = on ? "Hold to record" : "Voice notes are off here - type your note below";
+}
 async function startRec() {
+  if (!voiceOn) { toast("Voice notes are off in this deployment. Type the note instead."); return; }
   if (rec?.state === "recording") return;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");

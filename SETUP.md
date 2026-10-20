@@ -116,6 +116,45 @@ Our Google Cloud organization disallows API keys, so Gemini is reached with the 
 6. Repeat §5: `generator` should now be `google/gemini-3.5-flash`. If it says `extractive`, the `llm_error`
    field names the problem (403 = IAM role or scopes missing; new roles can take 1–2 minutes).
 
+## 6b. Optional: voice notes (Speech-to-Text)
+
+`.env.example` ships `STT_BACKEND=none`, so a fresh deployment has no speech backend and the Record tab
+says so instead of offering a microphone that cannot work. Typed notes exercise the same agent, so this
+step is genuinely optional. To turn voice on:
+
+1. Console › APIs & Services: enable **Cloud Speech-to-Text API** (`speech.googleapis.com`), or:
+   ```bash
+   gcloud services enable speech.googleapis.com
+   ```
+2. Give the VM's service account the **Cloud Speech Client** role (`roles/speech.client`), the same account
+   as §6:
+   ```bash
+   PROJECT=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)
+   NUM=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+   gcloud projects add-iam-policy-binding "$PROJECT" \
+     --member="serviceAccount:${NUM}-compute@developer.gserviceaccount.com" --role="roles/speech.client"
+   ```
+3. On the VM, switch it on **and make sure `GOOGLE_CLOUD_PROJECT` is your own project id** - every Google
+   API call is addressed to it, and the placeholder in `.env.example` points at a project you do not own:
+   ```bash
+   cd ~/betterpaws
+   sed -i "s/^STT_BACKEND=.*/STT_BACKEND=google/" .env
+   sed -i "s/^GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$(curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/project/project-id)/" .env
+   docker compose up -d api
+   ```
+4. Check it, without writing anything to the database:
+   ```bash
+   docker compose run --rm --entrypoint python api -c "
+   import glob; from app import stt
+   r = stt.transcribe(open(sorted(glob.glob('/srv/data/observations/fckd_case01/audio/*.wav'))[0],'rb').read())
+   print(r['text'][:120], '|', r['model'], r['confidence'])"
+   ```
+   Expect the first voice note of the demo case and a confidence around 0.95. A `PERMISSION_DENIED`
+   naming a project number you do not recognise means `GOOGLE_CLOUD_PROJECT` is still the placeholder.
+
+Then reload the app: the microphone is live, and the Record tab transcribes what you say before the agent
+sees it.
+
 ## 7. See the app from your laptop
 
 The app runs on the VM, but its ports are not open to the internet.  Use our`deployment`container to open an SSH tunnel that forwards the laptop's `localhost:8080` to the VM's `localhost:8080`.
