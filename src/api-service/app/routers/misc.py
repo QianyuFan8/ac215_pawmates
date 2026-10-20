@@ -53,9 +53,14 @@ class AskIn(BaseModel):
 @router.post("/ask", tags=["ask"])
 def ask(body: AskIn):
     t0 = time.time()
-    r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
-                   headers=id_token_headers(config.RAG_URL), timeout=90)
-    r.raise_for_status()
+    try:
+        r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
+                       headers=id_token_headers(config.RAG_URL), timeout=25)
+        r.raise_for_status()
+    except httpx.TimeoutException:
+        raise HTTPException(504, "The care library did not answer in time. Please try again.")
+    except httpx.HTTPError as e:
+        raise HTTPException(503, f"The care library is unavailable: {type(e).__name__}")
     a = r.json()
     q("""INSERT INTO chat_turns(user_id, question, answer, citations, sufficient, latency_ms)
          VALUES (%s,%s,%s,%s,%s,%s)""", (config.DEMO_USER_ID, body.question, a["answer"], J(a.get("citations", [])),
@@ -132,14 +137,24 @@ def report_msg(msg_id: int):
 
 
 # ---------------- newsletter ----------------
+NEWS_TIMEOUT_S = 5        # per request
+NEWS_BUDGET_S = 18        # total, so a slow network cannot hang the Newsletter tab
+
+
 def _fetch_news(zip_code: str, radius: int) -> list[dict]:
-    z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=10).json()
+    deadline = time.time() + NEWS_BUDGET_S
+    z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S).json()
     place = z["places"][0]
     city, state = place["place name"], place["state abbreviation"]
     items = []
     for query in (f"pet adoption event {city} {state}", f"animal shelter {city} {state}", f"cats {city} {state}"):
+        if time.time() > deadline:        # keep whatever we already have
+            break
         url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
-        root = ET.fromstring(httpx.get(url, timeout=10).text)
+        try:
+            root = ET.fromstring(httpx.get(url, timeout=NEWS_TIMEOUT_S).text)
+        except Exception:                 # one bad feed must not lose the others
+            continue
         for it in root.iter("item"):
             items.append({"title": it.findtext("title"), "link": it.findtext("link"),
                           "published": it.findtext("pubDate"), "source": it.findtext("source"),
