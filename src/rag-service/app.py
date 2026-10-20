@@ -2,8 +2,10 @@
 
 The collection holds ONLY curated public care passages - never pet records or group messages.
 """
+import logging
 import os
 import re
+import threading
 import time
 
 from fastapi import FastAPI, HTTPException
@@ -18,6 +20,29 @@ LLM_KEY = "" if os.getenv("LLM_API_KEY", "") in ("", "none") else os.getenv("LLM
 _creds = None
 
 app = FastAPI(title="BetterPaws RAG")
+log = logging.getLogger("uvicorn.error")   # uvicorn configures this one, so the lines actually appear
+
+WARMUP = os.getenv("RAG_WARMUP", "1") == "1"
+
+
+@app.on_event("startup")
+def warmup():
+    """The first query otherwise pays for three lazy loads at once - the MiniLM embedder, the BM25 index
+    built from the whole collection, and the ONNX cross-encoder. Do it in a background thread so the
+    container still passes its health check immediately."""
+    if not WARMUP:
+        return
+
+    def run():
+        t0 = time.time()
+        try:
+            retrieval.search("cat kidney disease drinking water", mode=RAG_MODE)
+            log.info("warm-up done in %.1fs (embedder, BM25 index, reranker=%s)",
+                     time.time() - t0, bool(retrieval.reranker()))
+        except Exception as e:   # an empty collection is normal before kb-embed-load has run
+            log.warning("warm-up skipped: %s: %s", type(e).__name__, e)
+
+    threading.Thread(target=run, daemon=True, name="warmup").start()
 
 
 def llm_api_key() -> str:
