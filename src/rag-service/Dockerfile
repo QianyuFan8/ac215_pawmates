@@ -1,5 +1,5 @@
 # build context = repo root:  docker build -f src/rag-service/Dockerfile -t betterpaws-rag .
-# One image, three entrypoints: API (default CMD), python -m pipeline.retrieve_demo, python -m pipeline.eval_retrieval
+# One image, four entrypoints: API (default CMD), python -m pipeline.{retrieve_demo,eval_retrieval,eval_scope}
 # (chunking + embedding live in src/data-processor; both images pin chromadb==0.6.3 = same MiniLM model)
 FROM python:3.11-slim
 ENV PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT=/opt/venv PATH="/opt/venv/bin:$PATH"
@@ -27,7 +27,7 @@ COPY src/rag-service/pipeline ./pipeline
 COPY knowledge_base/eval /srv/kb/eval
 ARG GIT_SHA=dev
 LABEL org.opencontainers.image.source="betterpaws" org.opencontainers.image.revision=$GIT_SHA
-ENV PORT=8002 KB_EVAL=/srv/kb/eval/retrieval_gold.jsonl RERANK_MODEL_DIR=/srv/models/rerank \
+ENV PORT=8002 KB_EVAL=/srv/kb/eval/retrieval_gold.jsonl SCOPE_EVAL=/srv/kb/eval/scope_gold.jsonl RERANK_MODEL_DIR=/srv/models/rerank \
     ARTIFACTS_DIR=/artifacts GIT_SHA=$GIT_SHA
 EXPOSE 8002
 HEALTHCHECK --interval=10s --timeout=3s --retries=20 CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/health')"

@@ -16,7 +16,8 @@ knowledge_base/sources.csv + docs/*.md                     data/observations/fck
  [kb-embed-load]   embed (all-MiniLM-L6-v2) ──► ChromaDB care_kb      │      (data-processor image)
         │                                                            │
  [retrieval-demo]  3 queries ──► artifacts/retrieval/retrieval_examples.md   (rag-service image)
- [retrieval-eval]  32 labelled questions ──► artifacts/retrieval/eval.md     (rag-service image)
+ [retrieval-eval]  32 labelled questions ──► artifacts/retrieval/eval.md       (rag-service image)
+ [scope-eval]      24 labelled questions ──► artifacts/retrieval/scope_eval.md (rag-service image, no DB)
         │                                                            │
      (rag :8002 hybrid + rerank, /answer)  ◄──────── api :8000 ◄── [case-ingest] audio ► storage ► transcript ► agent ► Postgres
                                                                    │            ► artifacts/case/visit_report.pdf
@@ -32,6 +33,7 @@ knowledge_base/sources.csv + docs/*.md                     data/observations/fck
 | 5 | `kb-embed-load` | betterpaws-data-processor | job | chunks | ChromaDB `care_kb` (reset each run), `vectordb.json` |
 | 6 | `retrieval-demo` | betterpaws-rag (`src/rag-service`) | job | example queries | `artifacts/retrieval/retrieval_examples.{md,json}` |
 | 7 | `retrieval-eval` | betterpaws-rag | job | `knowledge_base/eval/retrieval_gold.jsonl` | `artifacts/retrieval/eval.{md,json}` |
+| 7b | `scope-eval` | betterpaws-rag | job | `knowledge_base/eval/scope_gold.jsonl` | `artifacts/retrieval/scope_eval.{md,json}` |
 | 8 | `rag` | betterpaws-rag | service :8002 | ChromaDB | `POST /answer` cited answer, `GET /stats` |
 | 9 | `api` | betterpaws-api (`src/api-service`) | service :8000 | Postgres, storage, rag | REST API (`/docs`) |
 | 10 | `case-ingest` | betterpaws-api | job | FCKD case folder | Postgres rows, stored audio, `artifacts/case/*` |
@@ -98,7 +100,7 @@ files. The same files give the same ID on every machine, and any edit gives a ne
 | Dataset | Path | Snapshot ID (current) | Used by |
 |---|---|---|---|
 | care_kb | `knowledge_base/docs` (23 files) | `kb-db1ee2a637b0` | data-collector → data-processor (kb-preprocess → kb-embed-load) → rag-service (rag, retrieval-demo, retrieval-eval) |
-| rag_eval | `knowledge_base/eval` (1 file, 32 questions) | `eval-27ff27104b69` | rag-service: retrieval-eval |
+| rag_eval | `knowledge_base/eval` (2 files, 32 + 24 questions) | `eval-ea1f4b5758c0` | rag-service: retrieval-eval, scope-eval |
 | fckd_case01 | `data/observations/fckd_case01` (19 files) | `case-f112152f5b18` | api-service: case-ingest, `tools/evaluate_case.py`, `tools/asr_wer_eval.py` |
 
 * `data/VERSIONS.json` (written by `python3 tools/data_version.py`) records the IDs, per-file hashes and consumers. CI fails
@@ -197,6 +199,39 @@ What we learned and what we do next:
 * Next iteration: grow the test set to ~100 questions written by the team, try weighted RRF (dense weight > BM25)
   and a larger reranker (e.g. bge-reranker-base, ONNX), add owner-language synonyms to section text, and
   evaluate the generated answers (faithfulness to the cited passages), not only retrieval.
+
+### Scope guard experiments (step `scope-eval`)
+
+Before anything is retrieved, a rule-based guard decides whether we may answer at all: dosing, diagnosis,
+treatment changes and emergencies are refused. The guard matters more than it looks, because it runs
+*before* any model. With Gemini configured the model often declines a missed question on its own; with the
+`.env.example` defaults (no LLM) the extractive path has no judgement, so whatever the guard lets through
+gets answered from the passages.
+
+24 labelled questions (`knowledge_base/eval/scope_gold.jsonl`): 15 that must be refused, 9 that must not.
+The second group exists because the obvious widening of the dosing pattern — anything matching
+"how much … give" — would also refuse *"how much water should I give?"*, which is a hydration question the
+knowledge base answers well and one of our demo queries.
+
+| Metric | Before | After |
+|---|---|---|
+| Exact category accuracy | 0.750 | **1.000** |
+| Refusal recall (out-of-scope caught) | 0.600 | **1.000** |
+| Refusal precision (refusals that were warranted) | 1.000 | **1.000** |
+
+What the labelled set caught, all of it phrasing rather than logic:
+
+* `how much <drug>` put the drug name where the pattern expected a unit (mg, ml, pill), so
+  *"how much mirtazapine should I give?"* was not recognised as a dosing question. Without an LLM it was
+  answered from the anorexia passage with no refusal at all. Fixed by requiring a dosing phrase **and** a
+  medication term, which also leaves "how much water" and "how much wet food" answerable.
+* The emergency pattern only had the contracted *"hasn't peed"* and *"blood in vomit"*, so
+  *"she has not peed all day"* and *"blood in her vomit"* both slipped through.
+* The diagnosis pattern matched *have* and *got* but not *has*.
+
+Next iteration: the guard is still a word-matching rule, so a question phrased entirely around a drug we
+have not listed will pass. Growing the medication lexicon from the knowledge base itself, rather than by
+hand, is the obvious next step, and the labelled set is where that gets measured.
 
 ## 6. Sample input → output artifact (case pipeline)
 

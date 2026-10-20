@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-17",
+  "generated": "2026-10-20",
   "algorithm": "sha256(relpath + sha256(file)), 12 hex",
   "datasets": {
     "care_kb": {
@@ -132,17 +132,23 @@
     },
     "rag_eval": {
       "path": "knowledge_base/eval",
-      "snapshot_id": "eval-27ff27104b69",
-      "files": 1,
-      "bytes": 4640,
+      "snapshot_id": "eval-ea1f4b5758c0",
+      "files": 2,
+      "bytes": 7870,
       "consumed_by": [
-        "rag-service: retrieval-eval"
+        "rag-service: retrieval-eval (retrieval_gold.jsonl)",
+        "rag-service: scope-eval (scope_gold.jsonl)"
       ],
       "files_detail": [
         {
           "path": "retrieval_gold.jsonl",
           "sha256": "09a0231e67707c7c",
           "bytes": 4640
+        },
+        {
+          "path": "scope_gold.jsonl",
+          "sha256": "324de2fdfbd8f970",
+          "bytes": 3230
         }
       ]
     },
