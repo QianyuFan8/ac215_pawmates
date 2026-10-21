@@ -22,7 +22,7 @@ match the CSV, the body has `##` sections (data-processor chunks by section), an
 
 ## Files
 
-* `collect.py`: collection, validation, snapshot id, optional upload
+* `collect.py`: collection, validation, snapshot id, upload to Cloud Storage (`STORAGE_BACKEND=gcs`)
 * `fetch_full_text.py`: full-text fetcher for `COLLECT_MODE=full_text`
 
 ## Build, run, test

@@ -1,4 +1,4 @@
--- BetterPaws Lite schema (PostgreSQL 16). Single user, no images.
+-- BetterPaws schema (PostgreSQL 16). Single user, no images.
 -- Raw audio bytes live in Google Cloud Storage; this DB stores only the bucket, object key + sha256.
 
 CREATE TABLE users (

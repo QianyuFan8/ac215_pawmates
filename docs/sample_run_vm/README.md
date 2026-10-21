@@ -12,7 +12,7 @@ One `docker compose up -d` on the team VM, 2026-10-17 (UTC 23:19):
 
 | Path | What it shows |
 |---|---|
-| `logs/ps.txt` | `docker compose ps -a`: 6 jobs `Exited (0)`, 5 services `Up` |
+| `logs/ps.txt` | `docker compose ps -a`: 7 jobs `Exited (0)`, 5 services `Up` |
 | `logs/images.txt` | `docker images`: 5 images we build + postgres:16-alpine + chromadb/chroma:0.6.3 |
 | `logs/run.log` | all container logs of the run (health-check lines removed) |
 | `logs/<job>.log` | one log per pipeline job |

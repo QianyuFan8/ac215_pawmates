@@ -1,10 +1,10 @@
-# BetterPaws Lite
+# BetterPaws
 
 Single-user, voice + text prototype of BetterPaws (no images, no roles) for a cat with chronic kidney disease,
 on Google Cloud (`ac215-project-509923`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
 RAG "Ask BetterPaws", support groups, local newsletter.
 
-* **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it (and Gemini via Vertex AI)
+* **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
 
@@ -31,7 +31,7 @@ Prerequisites: Docker with Compose v2 (and Git). Nothing else.
 git clone -b milestone2 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
 cp .env.example .env                    # the defaults run fully offline (no Google Cloud needed)
 docker compose up                       # ONE command: builds the images, runs the whole pipeline, keeps the app up
-docker compose ps -a                    # (2nd terminal) 6 jobs Exited (0), 5 services Up
+docker compose ps -a                    # (2nd terminal) 7 jobs Exited (0), 5 services Up
 ```
 
 | Service | Address |
@@ -91,7 +91,7 @@ Files in [docs/screenshots/](docs/screenshots/). The first three are from the GC
 
 **VM, containers, images**
 
-| VM running (Compute Engine) | `docker compose ps -a`: 6 jobs `Exited (0)`, 5 services `Up` | `docker images`: 5 built + 2 official |
+| VM running (Compute Engine) | `docker compose ps -a`: 7 jobs `Exited (0)`, 5 services `Up` | `docker images`: 5 built + 2 official |
 |---|---|---|
 | <img src="docs/screenshots/01_vm_instances.png" width="300"> | <img src="docs/screenshots/02_docker_compose_ps.png" width="300"> | <img src="docs/screenshots/03_docker_images.png" width="300"> |
 

@@ -1,4 +1,4 @@
-// BetterPaws Lite - vanilla JS client (single user, no images)
+// BetterPaws - vanilla JS client (single user, no images)
 const $ = (s) => document.querySelector(s);
 
 // ---------- network ----------

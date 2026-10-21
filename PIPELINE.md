@@ -1,7 +1,7 @@
-# BetterPaws Lite: containerized pipeline (Milestone 2)
+# BetterPaws: containerized pipeline (Milestone 2)
 
 **One command:** `docker compose up`. It builds 5 images (one per `src/` service),
-pulls 2 official images for the data stores, runs 6 pipeline jobs in order, and leaves 3 app services running.
+pulls 2 official images for the data stores, runs 7 pipeline jobs in order, and leaves 3 app services running.
 Every job writes its outputs and a log to `./artifacts/`. A 6th image, `deployment`, is a gcloud toolbox that
 `up` does not start (profile `deploy`).
 
@@ -73,7 +73,7 @@ cp .env.example .env        # defaults run everything offline (local storage, go
 docker compose up           # ONE command: build images + whole pipeline, then the app stays up (Ctrl-C stops it)
 ```
 
-The pipeline is finished when the 6 jobs have exited with code 0 (`docker compose ps -a`). Each job writes its
+The pipeline is finished when the 7 jobs have exited with code 0 (`docker compose ps -a`). Each job writes its
 own log to `artifacts/logs/<job>.log`; to save one file with everything:
 `docker compose ps -a > artifacts/logs/run.log && docker compose logs --no-color --timestamps >> artifacts/logs/run.log`.
 
@@ -277,7 +277,7 @@ conflict / clarify), and every report sentence must cite a message id.
 ## 8. Evidence checklist for the submission
 
 - [x] Screenshot: VM running in Compute Engine: [01_vm_instances.png](docs/screenshots/01_vm_instances.png)
-- [x] Screenshot: `docker compose ps -a` (6 jobs `Exited (0)`, 5 services `Up`): [02_docker_compose_ps.png](docs/screenshots/02_docker_compose_ps.png)
+- [x] Screenshot: `docker compose ps -a` (7 jobs `Exited (0)`, 5 services `Up`): [02_docker_compose_ps.png](docs/screenshots/02_docker_compose_ps.png)
 - [x] Screenshot: `docker images` (5 built + 2 official): [03_docker_images.png](docs/screenshots/03_docker_images.png)
 - [x] Logs, container status, image list and outputs of the VM run: [docs/sample_run_vm/](docs/sample_run_vm/)
 - [x] End-to-end retrieval example: [retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md) + §5 above

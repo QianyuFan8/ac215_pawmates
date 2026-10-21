@@ -1,4 +1,4 @@
-# BetterPaws Lite - the whole pipeline with ONE command:
+# BetterPaws - the whole pipeline with ONE command:
 #
 #     docker compose up
 #
@@ -17,8 +17,9 @@
 #   -> case-ingest        (job, api-service)  FCKD voice notes -> storage -> agent -> Postgres -> visit report PDF
 #   -> frontend           (service, frontend-app) mobile web UI                       :8080
 # Not part of `up`:  deployment (profile "deploy", gcloud toolbox):  docker compose run --rm --service-ports deployment
-# Jobs write outputs + logs to ./artifacts. Settings come from .env (optional; see .env.example).
-# Defaults run fully offline: STORAGE_BACKEND=local, gold transcripts. Team VMs set STORAGE_BACKEND=gcs.
+# Jobs write outputs + logs to ./artifacts. Settings come from .env (see .env.example).
+# The team VM runs with Speech-to-Text, Cloud Storage and Gemini on (SETUP.md §6); without .env the
+# offline fallback applies (STORAGE_BACKEND=local, gold transcripts, no LLM).
 
 name: betterpaws
 

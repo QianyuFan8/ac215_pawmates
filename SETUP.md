@@ -7,7 +7,7 @@ What we use (Google Cloud project `ac215-project-509923`):
 | VM        | Compute Engine, e2-standard-4 (4 vCPU, 16 GB), Debian 13 (Ubuntu 24.04 works the same), **50 GB** boot disk, zone us-central1-a |
 | Identity  | the VM's default service account (`<project-number>-compute@developer.gserviceaccount.com`); no JSON keys anywhere                  |
 | On the VM | Docker Engine + Compose v2, git, GitHub CLI; the repo (branch `milestone2`) and a `.env`                                          |
-| Optional  | Speech-to-Text, Cloud Storage bucket, and Gemini on Vertex AI (Agent Platform API), all through the VM's service account (§6)         |
+| Google Cloud services | Speech-to-Text, Cloud Storage bucket, and Gemini on Vertex AI (Agent Platform API), all through the VM's service account (§6) |
 
 Our run: VM `instance-20261017-224131`, Docker 29.9.1, Compose v5.6.0. Its logs and outputs are in
 [docs/sample_run_vm/](docs/sample_run_vm/).
@@ -68,7 +68,7 @@ docker compose up -d     # -d = in the background, so a dropped SSH window does 
 The first run takes 10–20 minutes (base images, Python packages, the two ONNX models). Then:
 
 ```bash
-docker compose ps -a     # 6 jobs Exited (0), 5 services Up  → screenshot
+docker compose ps -a     # 7 jobs Exited (0), 5 services Up  → screenshot
 docker images | grep -E "REPOSITORY|betterpaws|postgres|chroma"   # 5 + 2 images → screenshot
 docker compose logs data-collector kb-preprocess kb-embed-load retrieval-demo retrieval-eval case-ingest | tail -40
 ```
@@ -89,11 +89,13 @@ curl -s localhost:8080/api/ask -H 'content-type: application/json' \
 `answer` has `[1]`, `[2]` markers, `citations` lists the sources, `generator` says what wrote the answer
 (`extractive` without an LLM, the Gemini model name with §6).
 
-## 6. Optional: Google Cloud services (Speech-to-Text, Cloud Storage, Gemini)
+## 6. Google Cloud services (Speech-to-Text, Cloud Storage, Gemini)
 
-The defaults in `.env.example` run fully offline. On the VM the pipeline can instead use Google Speech-to-Text
-(transcribe the voice notes), a Cloud Storage bucket (audio, reports, KB snapshots) and Gemini on Vertex AI
-(event extraction, report summary, RAG answers). Our Google Cloud organization disallows API keys, so every
+The deployment uses three Google Cloud services: Speech-to-Text (transcribes the voice notes), a Cloud
+Storage bucket (raw audio, report PDFs, KB snapshots) and Gemini on Vertex AI (event extraction, report
+summary, RAG answers). Our VM run uses all three. `.env.example` defaults to an offline fallback (local
+storage, gold transcripts, rule-based extractor, extractive answers) only so that the pipeline also runs on
+a machine without access to our project, e.g. a reviewer's laptop; steps 1–4 switch the VM to the services. Our Google Cloud organization disallows API keys, so every
 service is reached with the VM's own identity (Application Default Credentials): the code gets a short-lived
 token from the VM and refreshes it. No key or JSON file is involved.
 
@@ -149,9 +151,10 @@ else's project and gives `PERMISSION_DENIED`. Check the ID on the VM:
    ```
    New roles can take 1–2 minutes to apply.
 
-5. **Check each service:**
+5. **Check each service** (wait until `case-ingest` shows `Exited (0)`; earlier output files stay in
+   `artifacts/` and logs are appended, so read the newest lines):
    ```bash
-   head -3 artifacts/logs/case-ingest.log            # storage=gcs stt=google
+   grep "case=" artifacts/logs/case-ingest.log | tail -1   # storage=gcs stt=google
    curl -s localhost:8002/answer -H 'content-type: application/json' \
      -d '{"question": "how can I help my cat drink more?"}' | python3 -m json.tool | grep -E '"generator"|"llm_error"'
    sed -n '/## Summary/,/###/p' artifacts/case/visit_report.md   # Gemini-written summary with [mXX] citations
@@ -161,44 +164,17 @@ else's project and gives `PERMISSION_DENIED`. Check the ID on the VM:
    403 = role or scope missing (or not applied yet); 404 = wrong project ID in `LLM_BASE_URL`, or the model is
    not available to the project (check Vertex AI › Model Garden and change `LLM_MODEL`).
 
-## 6b. Optional: voice notes (Speech-to-Text)
-
-`.env.example` ships `STT_BACKEND=none`, so a fresh deployment has no speech backend and the Record tab
-says so instead of offering a microphone that cannot work. Typed notes exercise the same agent, so this
-step is genuinely optional. To turn voice on:
-
-1. Console › APIs & Services: enable **Cloud Speech-to-Text API** (`speech.googleapis.com`), or:
-   ```bash
-   gcloud services enable speech.googleapis.com
-   ```
-2. Give the VM's service account the **Cloud Speech Client** role (`roles/speech.client`), the same account
-   as §6:
-   ```bash
-   PROJECT=$(curl -s -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)
-   NUM=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
-   gcloud projects add-iam-policy-binding "$PROJECT" \
-     --member="serviceAccount:${NUM}-compute@developer.gserviceaccount.com" --role="roles/speech.client"
-   ```
-3. On the VM, switch it on **and make sure `GOOGLE_CLOUD_PROJECT` is your own project id** - every Google
-   API call is addressed to it, and the placeholder in `.env.example` points at a project you do not own:
-   ```bash
-   cd ~/betterpaws
-   sed -i "s/^STT_BACKEND=.*/STT_BACKEND=google/" .env
-   sed -i "s/^GOOGLE_CLOUD_PROJECT=.*/GOOGLE_CLOUD_PROJECT=$(curl -s -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/project/project-id)/" .env
-   docker compose up -d api
-   ```
-4. Check it, without writing anything to the database:
+   To test Speech-to-Text on its own, without writing anything to the database:
    ```bash
    docker compose run --rm --entrypoint python api -c "
    import glob; from app import stt
    r = stt.transcribe(open(sorted(glob.glob('/srv/data/observations/fckd_case01/audio/*.wav'))[0],'rb').read())
    print(r['text'][:120], '|', r['model'], r['confidence'])"
    ```
-   Expect the first voice note of the demo case and a confidence around 0.95. A `PERMISSION_DENIED`
-   naming a project number you do not recognise means `GOOGLE_CLOUD_PROJECT` is still the placeholder.
-
-Then reload the app: the microphone is live, and the Record tab transcribes what you say before the agent
-sees it.
+   Expect the first voice note of the demo case and a confidence around 0.95. `PERMISSION_DENIED` with a
+   project number you do not recognise means `GOOGLE_CLOUD_PROJECT` in `.env` is not your project's ID.
+   With `STT_BACKEND=google` the app's Record tab also offers a live microphone; with `none` it says that no
+   speech backend is configured, and typed notes still reach the same agent.
 
 ## 7. See the app from your laptop
 
@@ -220,14 +196,31 @@ Open http://localhost:8080 while that SSH session is open.
 
 ## 8. Save the evidence and stop paying
 
+Start from a clean run, so the evidence holds only this run (`artifacts/` survives `down -v` and job logs are
+appended to, so old lines would otherwise stay in them). `artifacts/` is created by the containers as root:
+
 ```bash
-mkdir -p docs/sample_run_vm && cp -r artifacts/* docs/sample_run_vm/
+cd ~/betterpaws && git pull origin milestone2
+sudo rm -rf artifacts && docker compose down -v && docker compose up -d
+docker compose ps -a        # wait: 7 jobs Exited (0), 5 services Up
+```
+
+Then copy the outputs and add the container list, images, all logs, one Gemini answer and the bucket listing
+(the `README.md` in `docs/sample_run_vm/` is kept):
+
+```bash
+find docs/sample_run_vm -mindepth 1 ! -name README.md -delete && cp -r artifacts/* docs/sample_run_vm/
 docker compose ps -a > docs/sample_run_vm/logs/ps.txt
 docker images | grep -E "REPOSITORY|betterpaws|postgres|chroma" > docs/sample_run_vm/logs/images.txt
 docker compose logs --no-color --timestamps | grep -v "GET /health" > docs/sample_run_vm/logs/run.log
-git add docs/sample_run_vm && git commit -m "VM run evidence" && git push
+curl -s localhost:8002/answer -H 'content-type: application/json' \
+  -d '{"question": "How can I get my cat with kidney disease to drink more water?"}' \
+  | python3 -m json.tool > docs/sample_run_vm/retrieval/ask_gemini.json
+gcloud storage ls -r gs://ac215-project-509923-betterpaws/ > docs/sample_run_vm/logs/gcs_bucket.txt
+git add docs/sample_run_vm && git commit -m "VM run evidence"
+git pull --rebase origin milestone2 && git push origin milestone2
 ```
 
-(`artifacts/` is created by the containers and owned by root, so new files go to `docs/`.) When you are done,
+Update `docs/sample_run_vm/README.md` (date, `.env` settings, data versions) to match the run. When you are done,
 Console › VM instances › **Stop**: a running e2-standard-4 costs about $0.13/hour; a stopped VM only pays for
 its disk. After **Start**, run `cd ~/betterpaws && docker compose up -d` again (data volumes are kept).

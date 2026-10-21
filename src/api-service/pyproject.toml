@@ -1,7 +1,7 @@
 [project]
 name = "betterpaws-api"
 version = "0.2.0"
-description = "BetterPaws Lite API: Record & Reconcile agent, reports, groups, newsletter; case-ingest pipeline step"
+description = "BetterPaws API: Record & Reconcile agent, reports, groups, newsletter; case-ingest pipeline step"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "fastapi==0.115.6",
