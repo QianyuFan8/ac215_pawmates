@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import config, report, storage
+from .. import config, llm, report, storage
 from ..auth import id_token_headers
 from ..db import J, q
 
@@ -23,7 +23,9 @@ def me():
     u = q("SELECT * FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
     p = q("SELECT * FROM pets WHERE pet_id=%s", (config.DEMO_PET_ID,), one=True)
     b = q("SELECT * FROM baseline_measurements WHERE pet_id=%s ORDER BY measured_on", (config.DEMO_PET_ID,))
-    return {"user": u, "pet": p, "baselines": b}
+    # what this deployment can actually do, so the UI offers only what works
+    caps = {"voice": config.STT_BACKEND != "none", "llm": llm.available()}
+    return {"user": u, "pet": p, "baselines": b, "capabilities": caps}
 
 
 # ---------------- visit report ----------------
