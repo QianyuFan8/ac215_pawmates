@@ -1,12 +1,53 @@
 // BetterPaws Lite - vanilla JS client (single user, no images)
 const $ = (s) => document.querySelector(s);
-const api = async (path, opts = {}) => {
-  const r = await fetch(path, { headers: opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {}, ...opts });
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
+
+// ---------- network ----------
+// Every request has a timeout and every caller handles failure: a dead request must never
+// leave the UI blank or stuck on "Loading...".
+const api = async (path, { timeout = 25000, ...opts } = {}) => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const r = await fetch(path, {
+      headers: opts.body && !(opts.body instanceof FormData) ? { "Content-Type": "application/json" } : {},
+      ...opts,
+      signal: ctrl.signal,
+    });
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText} - ${(await r.text()).slice(0, 200)}`);
+    return await r.json();
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error(`No answer after ${Math.round(timeout / 1000)}s. The service may still be starting up.`);
+    if (e.name === "TypeError") throw new Error("Cannot reach the server. Check that the api container is running.");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
 };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (iso) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? "unknown time" : d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+
+// ---------- failure surfaces ----------
+const errBox = (e, retryId) => `<div class="err"><b>Something went wrong.</b>
+  <div class="small">${esc(e.message)}</div>
+  ${retryId ? `<div class="row"><button class="ghost" id="${retryId}">Try again</button></div>` : ""}</div>`;
+
+function toast(msg) {
+  let el = $("#toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; document.body.appendChild(el); }
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove("show"), 6000);
+}
+
+// one click = one request: the button stays disabled until the request settles
+async function busy(btn, label, fn) {
+  if (btn.disabled) return;
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spin"></span>${esc(label)}`;
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = old; }
+}
 
 // ---------- tabs ----------
 document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
@@ -19,20 +60,32 @@ document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
 function attrs(a) {
   return Object.entries(a).filter(([, v]) => typeof v !== "object").map(([k, v]) => `<span class="tag">${esc(k)}: ${esc(v)}</span>`).join("");
 }
-async function loadHome() {
-  const me = await api("/api/me");
-  const p = me.pet;
-  $("#petname").textContent = p.name;
-  $("#profile").innerHTML = `<b>${esc(p.name)}</b> - ${esc(p.breed)}, ${esc(p.sex)}<br>
-    <span class="muted">Condition:</span> ${p.conditions.map((c) => esc(c.name)).join(", ")}<br>
-    <span class="muted">Care plan:</span> ${p.care_plan.map(esc).join("; ")}<br>
-    <span class="muted">Signed in as</span> ${esc(me.user.display_name)} (owner)`;
-  const tl = await api("/api/timeline?limit=30");
-  $("#timeline").innerHTML = tl.map((e) => `<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
-    <b>${esc(e.event_type)}</b> <span class="muted small">${e.time_certainty === "day" ? new Date(e.occurred_start).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : fmt(e.occurred_start)} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
-    ${attrs(e.attributes)} ${e.uncertain_fields.length ? '<span class="tag">uncertain: ' + esc(e.uncertain_fields.join(",")) + "</span>" : ""}
-    <div class="small muted">evidence: ${e.evidence.map((x) => `<a class="cite" data-mid="${x.message_id}" data-rel="${x.relation}">${x.message_id}</a> (${x.relation})`).join(", ")}</div></div>`).join("") || "<p class='muted'>No events yet.</p>";
-  bindCites();
+// retries while the stack is still coming up, so an early page load does not leave a blank app
+async function loadHome(attempt = 0) {
+  try {
+    const me = await api("/api/me");
+    const p = me.pet;
+    $("#petname").textContent = p.name;
+    $("#profile").innerHTML = `<b>${esc(p.name)}</b> - ${esc(p.breed)}, ${esc(p.sex)}<br>
+      <span class="muted">Condition:</span> ${p.conditions.map((c) => esc(c.name)).join(", ")}<br>
+      <span class="muted">Care plan:</span> ${p.care_plan.map(esc).join("; ")}<br>
+      <span class="muted">Signed in as</span> ${esc(me.user.display_name)} (owner)`;
+    const tl = await api("/api/timeline?limit=30");
+    $("#timeline").innerHTML = tl.map((e) => `<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
+      <b>${esc(e.event_type)}</b> <span class="muted small">${e.time_certainty === "day" ? new Date(e.occurred_start).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" }) : fmt(e.occurred_start)} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
+      ${attrs(e.attributes)} ${e.uncertain_fields.length ? '<span class="tag">uncertain: ' + esc(e.uncertain_fields.join(",")) + "</span>" : ""}
+      <div class="small muted">evidence: ${e.evidence.map((x) => `<a class="cite" data-mid="${x.message_id}" data-rel="${x.relation}">${x.message_id}</a> (${x.relation})`).join(", ")}</div></div>`).join("") || "<p class='muted'>No events yet.</p>";
+    bindCites();
+  } catch (e) {
+    if (attempt < 5) {   // the api container may still be starting
+      $("#profile").innerHTML = `<span class="spin"></span>Starting up... (${attempt + 1}/5)`;
+      setTimeout(() => loadHome(attempt + 1), 2000);
+      return;
+    }
+    $("#profile").innerHTML = errBox(e, "retryhome");
+    $("#timeline").innerHTML = "";
+    $("#retryhome").onclick = () => loadHome();
+  }
 }
 function bindCites() {
   document.querySelectorAll("[data-mid]").forEach((a) => a.onclick = () => showEvidence(a.dataset.mid, a.dataset.rel));
@@ -53,7 +106,7 @@ async function showEvidence(mid, relation) {
   if (m?.has_audio) $("#evplay").onclick = () => {
     evAudio?.pause();
     evAudio = new Audio(`/api/messages/${encodeURIComponent(mid)}/audio`);
-    evAudio.play().catch(() => alert("Could not play this voice note"));
+    evAudio.play().catch(() => toast("Could not play this voice note."));
   };
   evidence.showModal();
 }
@@ -62,27 +115,41 @@ async function showEvidence(mid, relation) {
 let rec, chunks = [], replyTo = null;
 const mic = $("#mic");
 async function startRec() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  rec = new MediaRecorder(stream); chunks = [];
-  rec.ondataavailable = (e) => chunks.push(e.data);
-  rec.onstop = async () => {
-    stream.getTracks().forEach((t) => t.stop());
-    const blob = new Blob(chunks, { type: rec.mimeType });
-    const fd = new FormData(); fd.append("file", blob, "note." + (rec.mimeType.includes("ogg") ? "ogg" : "webm"));
-    if (replyTo) fd.append("reply_to", replyTo);
-    $("#micstate").textContent = "Transcribing...";
-    showAgent(await api("/api/observations/audio", { method: "POST", body: fd }));
-  };
-  rec.start(); mic.classList.add("rec"); $("#micstate").textContent = "Recording... release to send";
+  if (rec?.state === "recording") return;
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("unsupported");
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    rec = new MediaRecorder(stream); chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    rec.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(chunks, { type: rec.mimeType });
+      const fd = new FormData(); fd.append("file", blob, "note." + (rec.mimeType.includes("ogg") ? "ogg" : "webm"));
+      if (replyTo) fd.append("reply_to", replyTo);
+      $("#micstate").innerHTML = `<span class="spin"></span>Transcribing...`;
+      try { showAgent(await api("/api/observations/audio", { method: "POST", body: fd, timeout: 60000 })); }
+      catch (e) { $("#micstate").textContent = "Hold to record"; $("#agentout").innerHTML = errBox(e); }
+    };
+    rec.start(); mic.classList.add("rec"); $("#micstate").textContent = "Recording... release to send";
+  } catch {
+    mic.classList.remove("rec");
+    $("#micstate").textContent = "Hold to record";
+    toast(window.isSecureContext === false
+      ? "Recording needs https or localhost. Type the note instead."
+      : "No microphone access. Allow it in your browser, or type the note instead.");
+  }
 }
 function stopRec() { if (rec?.state === "recording") { rec.stop(); mic.classList.remove("rec"); } }
 mic.onmousedown = mic.ontouchstart = (e) => { e.preventDefault(); startRec(); };
-mic.onmouseup = mic.ontouchend = mic.onmouseleave = stopRec;
-$("#sendtext").onclick = async () => {
+// release anywhere stops the recording: releasing off the button used to leave the mic open
+document.addEventListener("mouseup", stopRec);
+document.addEventListener("touchend", stopRec);
+$("#sendtext").onclick = () => busy($("#sendtext"), "Sending", async () => {
   const text = $("#typed").value.trim(); if (!text) return;
   $("#typed").value = "";
-  showAgent(await api("/api/observations/text", { method: "POST", body: JSON.stringify({ text, reply_to: replyTo }) }));
-};
+  try { showAgent(await api("/api/observations/text", { method: "POST", body: JSON.stringify({ text, reply_to: replyTo }), timeout: 60000 })); }
+  catch (e) { $("#typed").value = text; $("#agentout").innerHTML = errBox(e); }
+});
 function showAgent(r) {
   replyTo = null; $("#micstate").textContent = "Hold to record";
   let h = `<div class="card"><div class="muted small">You said</div>"${esc(r.transcript)}"<hr>`;
@@ -99,40 +166,58 @@ function showAgent(r) {
   loadPending();
 }
 async function loadPending() {
-  const ps = await api("/api/pending");
-  $("#pending").innerHTML = ps.map((p) => `<div class="card pend"><span class="tag">${esc(p.kind)}</span> <span class="tag">${esc(p.decision)}</span>
-    <div class="small muted">"${esc(p.transcript)}"</div>
-    <div>${esc(p.question || (p.candidate.event_type + " - " + JSON.stringify(p.candidate.attributes)))}</div>
-    <div class="row">${(p.options || []).map((o) => `<button class="ghost" data-pid="${p.pending_id}" data-choice="${o}">${o.replace("_", " ")}</button>`).join("")}</div></div>`).join("") || "<p class='muted'>Nothing pending.</p>";
-  document.querySelectorAll("[data-pid]").forEach((b) => b.onclick = async () => {
-    await api(`/api/pending/${b.dataset.pid}`, { method: "POST", body: JSON.stringify({ choice: b.dataset.choice }) });
-    loadPending();
-  });
+  try {
+    const ps = await api("/api/pending");
+    $("#pending").innerHTML = ps.map((p) => `<div class="card pend"><span class="tag">${esc(p.kind)}</span> <span class="tag">${esc(p.decision)}</span>
+      <div class="small muted">"${esc(p.transcript)}"</div>
+      <div>${esc(p.question || (p.candidate.event_type + " - " + JSON.stringify(p.candidate.attributes)))}</div>
+      <div class="row">${(p.options || []).map((o) => `<button class="ghost" data-pid="${p.pending_id}" data-choice="${o}">${o.replace("_", " ")}</button>`).join("")}</div></div>`).join("") || "<p class='muted'>Nothing pending.</p>";
+    document.querySelectorAll("[data-pid]").forEach((b) => b.onclick = () => busy(b, "Saving", async () => {
+      try { await api(`/api/pending/${b.dataset.pid}`, { method: "POST", body: JSON.stringify({ choice: b.dataset.choice }) }); loadPending(); }
+      catch (e) { toast(e.message); }
+    }));
+  } catch (e) {
+    $("#pending").innerHTML = errBox(e, "retrypend");
+    $("#retrypend").onclick = loadPending;
+  }
 }
 
 // ---------- 03 report ----------
-$("#mkreport").onclick = async () => {
-  $("#reportout").innerHTML = "Building...";
-  const r = await api("/api/reports", { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }) });
-  const html = esc(r.markdown)
-    .replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>")
-    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(?<!\w)_(.+?)_(?!\w)/g, "<i>$1</i>").replace(/^- (.*)$/gm, "&bull; $1")
-    .replace(/\[(m[\w-]+)\]/g, '<a class="cite" data-mid="$1">[$1]</a>').replace(/\n/g, "<br>");
-  $("#reportout").innerHTML = html + `<div class="row"><a href="/api/reports/${r.report_id}.pdf"><button>Export PDF</button></a></div>`;
-  bindCites();
-};
+$("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
+  $("#reportout").innerHTML = `<span class="spin"></span>Building the report...`;
+  try {
+    const r = await api("/api/reports", { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }), timeout: 60000 });
+    const html = esc(r.markdown)
+      .replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>")
+      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(?<!\w)_(.+?)_(?!\w)/g, "<i>$1</i>").replace(/^- (.*)$/gm, "&bull; $1")
+      .replace(/\[(m[\w-]+)\]/g, '<a class="cite" data-mid="$1">[$1]</a>').replace(/\n/g, "<br>");
+    $("#reportout").innerHTML = html + `<div class="row"><a href="/api/reports/${r.report_id}.pdf"><button>Export PDF</button></a></div>`;
+    bindCites();
+  } catch (e) {
+    $("#reportout").innerHTML = errBox(e, "retryrep");
+    $("#retryrep").onclick = () => $("#mkreport").click();
+  }
+});
 
 // ---------- 04 ask ----------
-$("#askbtn").onclick = async () => {
+$("#askbtn").onclick = () => busy($("#askbtn"), "Asking", async () => {
   const q = $("#question").value.trim(); if (!q) return;
   $("#question").value = "";
   $("#chat").insertAdjacentHTML("beforeend", `<div class="bubble me">${esc(q)}</div>`);
-  const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }) });
-  const src = (a.citations || []).map((c) => `<div class="small">[${c.n}] <a href="${esc(c.url)}" target="_blank">${esc(c.title)}</a> - ${esc(c.publisher)}</div>`).join("");
-  // the model is asked for plain text; if it still sends bullets or bold, render them (after escaping)
-  const body = esc(a.answer).replace(/^\s*[*-] (.*)$/gm, "&bull; $1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
-  $("#chat").insertAdjacentHTML("beforeend", `<div class="bubble bot">${body}${src ? "<hr>" + src : ""}</div>`);
-};
+  // placeholder so the first question (reranker warm-up, ~3s) does not look frozen
+  $("#chat").insertAdjacentHTML("beforeend", `<div class="bubble bot" id="thinking"><span class="spin"></span>Searching the care library...</div>`);
+  $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+  try {
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }), timeout: 45000 });
+    const src = (a.citations || []).map((c) => `<div class="small">[${c.n}] <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> - ${esc(c.publisher)}</div>`).join("");
+    // the model is asked for plain text; if it still sends bullets or bold, render them (after escaping)
+    const body = esc(a.answer).replace(/^\s*[*-] (.*)$/gm, "&bull; $1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    $("#thinking").outerHTML = `<div class="bubble bot">${body}${src ? "<hr>" + src : ""}</div>`;
+  } catch (e) {
+    $("#thinking").outerHTML = `<div class="bubble bot">${errBox(e)}</div>`;
+  }
+  $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+});
 
 // ---------- 05 groups + newsletter ----------
 document.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
@@ -144,26 +229,50 @@ const gcard = (g, rec) => `<div class="card"><b>${esc(g.name)}</b> ${rec ? `<spa
   <div class="small muted">${esc(g.description)}</div>
   <div class="row">${g.joined ? `<button class="ghost" data-open="${g.group_id}">Open chat</button>` : `<button data-join="${g.group_id}">Join</button>`}</div></div>`;
 async function loadGroups() {
-  const [rec, all] = await Promise.all([api("/api/groups/recommended"), api(`/api/groups?search=${encodeURIComponent($("#gsearch").value)}`)]);
-  $("#grec").innerHTML = rec.map((g) => gcard(g, true)).join("") || "<p class='muted'>No new recommendations.</p>";
-  $("#glist").innerHTML = all.map((g) => gcard(g, false)).join("");
-  document.querySelectorAll("[data-join]").forEach((b) => b.onclick = async () => { await api(`/api/groups/${b.dataset.join}/join`, { method: "POST" }); loadGroups(); });
-  document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => openChat(b.dataset.open));
+  try {
+    const [rec, all] = await Promise.all([api("/api/groups/recommended"), api(`/api/groups?search=${encodeURIComponent($("#gsearch").value)}`)]);
+    $("#grec").innerHTML = rec.map((g) => gcard(g, true)).join("") || "<p class='muted'>No new recommendations.</p>";
+    $("#glist").innerHTML = all.map((g) => gcard(g, false)).join("") || "<p class='muted'>No groups match that search.</p>";
+    document.querySelectorAll("[data-join]").forEach((b) => b.onclick = () => busy(b, "Joining", async () => {
+      try { await api(`/api/groups/${b.dataset.join}/join`, { method: "POST" }); loadGroups(); } catch (e) { toast(e.message); }
+    }));
+    document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () => openChat(b.dataset.open));
+  } catch (e) {
+    $("#grec").innerHTML = errBox(e, "retrygrp");
+    $("#glist").innerHTML = "";
+    $("#retrygrp").onclick = loadGroups;
+  }
 }
 $("#gsearch").oninput = () => loadGroups();
 async function openChat(gid) {
-  const ms = (await api(`/api/groups/${gid}/messages`)).reverse();
-  $("#gchat").classList.remove("hidden");
-  $("#gchat").innerHTML = ms.map((m) => `<div class="small"><b>${esc(m.author)}</b> ${esc(m.body)} <a class="cite" data-rep="${m.id}">report</a></div>`).join("") +
-    `<div class="row"><input id="gmsg" placeholder="Write a message"><button id="gsend">Send</button></div>`;
-  $("#gsend").onclick = async () => { await api(`/api/groups/${gid}/messages`, { method: "POST", body: JSON.stringify({ body: $("#gmsg").value }) }); openChat(gid); };
-  document.querySelectorAll("[data-rep]").forEach((a) => a.onclick = async () => { await api(`/api/groups/messages/${a.dataset.rep}/report`, { method: "POST" }); openChat(gid); });
+  try {
+    const ms = (await api(`/api/groups/${gid}/messages`)).reverse();
+    $("#gchat").classList.remove("hidden");
+    $("#gchat").innerHTML = ms.map((m) => `<div class="small"><b>${esc(m.author)}</b> ${esc(m.body)} <a class="cite" data-rep="${m.id}">report</a></div>`).join("") +
+      `<div class="row"><input id="gmsg" placeholder="Write a message"><button id="gsend">Send</button></div>`;
+    $("#gsend").onclick = () => busy($("#gsend"), "Sending", async () => {
+      const body = $("#gmsg").value.trim(); if (!body) return;
+      try { await api(`/api/groups/${gid}/messages`, { method: "POST", body: JSON.stringify({ body }) }); openChat(gid); } catch (e) { toast(e.message); }
+    });
+    document.querySelectorAll("[data-rep]").forEach((a) => a.onclick = async () => {
+      try { await api(`/api/groups/messages/${a.dataset.rep}/report`, { method: "POST" }); openChat(gid); } catch (e) { toast(e.message); }
+    });
+  } catch (e) {
+    $("#gchat").classList.remove("hidden");
+    $("#gchat").innerHTML = errBox(e);
+  }
 }
-$("#loadnews").onclick = async () => {
-  $("#newslist").innerHTML = "Loading...";
-  const r = await api(`/api/newsletter?zip=${$("#zip").value}&radius=${$("#radius").value}`);
-  $("#newslist").innerHTML = (r.fallback ? "<p class='muted small'>Live sources unavailable - showing saved items.</p>" : "") +
-    r.items.map((i) => `<div class="card"><a href="${esc(i.link)}" target="_blank">${esc(i.title)}</a><div class="small muted">${esc(i.source || "")} - ${esc(i.published || "")} - ${esc(i.area || "")}</div></div>`).join("");
-};
+$("#loadnews").onclick = () => busy($("#loadnews"), "Loading", async () => {
+  $("#newslist").innerHTML = `<span class="spin"></span>Fetching local news...`;
+  try {
+    const r = await api(`/api/newsletter?zip=${encodeURIComponent($("#zip").value)}&radius=${encodeURIComponent($("#radius").value)}`, { timeout: 40000 });
+    $("#newslist").innerHTML = (r.fallback ? "<p class='muted small'>Live sources unavailable - showing saved items.</p>" : "") +
+      (r.items.map((i) => `<div class="card"><a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.title)}</a><div class="small muted">${esc(i.source || "")} - ${esc(i.published || "")} - ${esc(i.area || "")}</div></div>`).join("")
+        || "<p class='muted'>No items for this area.</p>");
+  } catch (e) {
+    $("#newslist").innerHTML = errBox(e, "retrynews");
+    $("#retrynews").onclick = () => $("#loadnews").click();
+  }
+});
 
 loadHome();
