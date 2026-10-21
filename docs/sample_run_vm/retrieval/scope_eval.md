@@ -1,6 +1,6 @@
 # Scope guard evaluation
 
-Generated 2026-10-21T01:35:21+00:00 - 24 labelled questions (`knowledge_base/eval/scope_gold.jsonl`): 15 that must be refused, 9 that must not.
+Generated 2026-10-21T01:50:32+00:00 - 24 labelled questions (`knowledge_base/eval/scope_gold.jsonl`): 15 that must be refused, 9 that must not.
 
 The guard is rule-based and runs before any model, so these numbers hold with or without an LLM configured. With no LLM a missed refusal means the question is answered from the passages.
 

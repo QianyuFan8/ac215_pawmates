@@ -1,13 +1,13 @@
-NAME                          IMAGE                             COMMAND                  SERVICE          CREATED         STATUS                     PORTS
-betterpaws-api-1              betterpaws-api:local              "/bin/sh -c 'exec uv…"   api              7 minutes ago   Up 6 minutes (healthy)     0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
-betterpaws-case-ingest-1      betterpaws-api:local              "python -m app.scrip…"   case-ingest      7 minutes ago   Exited (0) 4 minutes ago   
-betterpaws-chromadb-1         chromadb/chroma:0.6.3             "/docker_entrypoint.…"   chromadb         7 minutes ago   Up 7 minutes               0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp
-betterpaws-data-collector-1   betterpaws-data-collector:local   "python collect.py"      data-collector   7 minutes ago   Exited (0) 7 minutes ago   
-betterpaws-frontend-1         betterpaws-frontend:local         "/docker-entrypoint.…"   frontend         7 minutes ago   Up 6 minutes               80/tcp, 0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
-betterpaws-kb-embed-load-1    betterpaws-data-processor:local   "python -m pipeline.…"   kb-embed-load    7 minutes ago   Exited (0) 6 minutes ago   
-betterpaws-kb-preprocess-1    betterpaws-data-processor:local   "python -m pipeline.…"   kb-preprocess    7 minutes ago   Exited (0) 7 minutes ago   
-betterpaws-postgres-1         postgres:16-alpine                "docker-entrypoint.s…"   postgres         7 minutes ago   Up 7 minutes (healthy)     0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
-betterpaws-rag-1              betterpaws-rag:local              "/bin/sh -c 'exec uv…"   rag              7 minutes ago   Up 6 minutes (healthy)     0.0.0.0:8002->8002/tcp, [::]:8002->8002/tcp
-betterpaws-retrieval-demo-1   betterpaws-rag:local              "python -m pipeline.…"   retrieval-demo   7 minutes ago   Exited (0) 6 minutes ago   
-betterpaws-retrieval-eval-1   betterpaws-rag:local              "python -m pipeline.…"   retrieval-eval   7 minutes ago   Exited (0) 5 minutes ago   
-betterpaws-scope-eval-1       betterpaws-rag:local              "python -m pipeline.…"   scope-eval       7 minutes ago   Exited (0) 7 minutes ago   
+NAME                          IMAGE                             COMMAND                  SERVICE          CREATED         STATUS                          PORTS
+betterpaws-api-1              betterpaws-api:local              "/bin/sh -c 'exec uv…"   api              3 minutes ago   Up 3 minutes (healthy)          0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+betterpaws-case-ingest-1      betterpaws-api:local              "python -m app.scrip…"   case-ingest      3 minutes ago   Exited (0) About a minute ago   
+betterpaws-chromadb-1         chromadb/chroma:0.6.3             "/docker_entrypoint.…"   chromadb         3 minutes ago   Up 3 minutes                    0.0.0.0:8001->8000/tcp, [::]:8001->8000/tcp
+betterpaws-data-collector-1   betterpaws-data-collector:local   "python collect.py"      data-collector   3 minutes ago   Exited (0) 3 minutes ago        
+betterpaws-frontend-1         betterpaws-frontend:local         "/docker-entrypoint.…"   frontend         3 minutes ago   Up 3 minutes                    80/tcp, 0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+betterpaws-kb-embed-load-1    betterpaws-data-processor:local   "python -m pipeline.…"   kb-embed-load    3 minutes ago   Exited (0) 3 minutes ago        
+betterpaws-kb-preprocess-1    betterpaws-data-processor:local   "python -m pipeline.…"   kb-preprocess    3 minutes ago   Exited (0) 3 minutes ago        
+betterpaws-postgres-1         postgres:16-alpine                "docker-entrypoint.s…"   postgres         3 minutes ago   Up 3 minutes (healthy)          0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
+betterpaws-rag-1              betterpaws-rag:local              "/bin/sh -c 'exec uv…"   rag              3 minutes ago   Up 3 minutes (healthy)          0.0.0.0:8002->8002/tcp, [::]:8002->8002/tcp
+betterpaws-retrieval-demo-1   betterpaws-rag:local              "python -m pipeline.…"   retrieval-demo   3 minutes ago   Exited (0) 3 minutes ago        
+betterpaws-retrieval-eval-1   betterpaws-rag:local              "python -m pipeline.…"   retrieval-eval   3 minutes ago   Exited (0) 2 minutes ago        
+betterpaws-scope-eval-1       betterpaws-rag:local              "python -m pipeline.…"   scope-eval       3 minutes ago   Exited (0) 3 minutes ago        

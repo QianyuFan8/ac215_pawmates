@@ -101,11 +101,11 @@
     {
       "message_id": "m11",
       "audio": "gs://ac215-project-509923-betterpaws/audio/pets/p_mimi/2026/09/m11.wav",
-      "status": "done",
+      "status": "needs_confirmation",
       "decisions": [
         "new",
-        "new",
-        "new"
+        "supplement",
+        "conflict"
       ],
       "answer": null
     },
@@ -116,11 +116,11 @@
       "decisions": [
         "query"
       ],
-      "answer": "2 vomiting episode(s) logged since Sep 20.\n- Mon Sep 21, ~8 PM: count 1, content mostly undigested food; white foam; foamy, context right after dinner; right after I got home\n- Tue Sep 22: count 1, amount small, content clear liquid, context before breakfast\nMost recent: Tue Sep 22."
+      "answer": "2 vomiting episode(s) logged since Sep 20.\n- Mon Sep 21, ~8 PM: count 1, content undigested food; white foam; foamy, context right after dinner; right after I got home\n- Tue Sep 22: count 1, amount small, content clear liquid, context before breakfast\nMost recent: Tue Sep 22."
     }
   ],
-  "events_in_db": 11,
-  "report_id": "rp_1f9e9a29",
-  "report_pdf": "gs://ac215-project-509923-betterpaws/reports/pets/p_mimi/rp_1f9e9a29.pdf",
-  "seconds": 129.9
+  "events_in_db": 9,
+  "report_id": "rp_b21cecdc",
+  "report_pdf": "gs://ac215-project-509923-betterpaws/reports/pets/p_mimi/rp_b21cecdc.pdf",
+  "seconds": 128.5
 }

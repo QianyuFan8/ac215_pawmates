@@ -1,6 +1,6 @@
-2026-10-21T01:35:49 [retrieval-eval] INFO questions=32 eval_snapshot=eval-ea1f4b5758c0 kb_snapshot=kb-db1ee2a637b0 modes=['vector', 'bm25', 'hybrid', 'rerank']
-2026-10-21T01:35:56 [retrieval-eval] INFO vector  {'hit1': 0.781, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.868, 'n': 32}  (209 ms/query)
-2026-10-21T01:36:01 [retrieval-eval] INFO bm25    {'hit1': 0.594, 'hit4': 0.812, 'recall4': 0.75, 'mrr': 0.718, 'n': 32}  (174 ms/query)
-2026-10-21T01:36:08 [retrieval-eval] INFO hybrid  {'hit1': 0.719, 'hit4': 0.906, 'recall4': 0.865, 'mrr': 0.808, 'n': 32}  (199 ms/query)
-2026-10-21T01:36:53 [retrieval-eval] INFO rerank  {'hit1': 0.812, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.885, 'n': 32}  (1412 ms/query)
-2026-10-21T01:36:53 [retrieval-eval] INFO wrote /artifacts/retrieval/eval.md
+2026-10-21T01:50:55 [retrieval-eval] INFO questions=32 eval_snapshot=eval-ea1f4b5758c0 kb_snapshot=kb-db1ee2a637b0 modes=['vector', 'bm25', 'hybrid', 'rerank']
+2026-10-21T01:51:01 [retrieval-eval] INFO vector  {'hit1': 0.781, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.868, 'n': 32}  (190 ms/query)
+2026-10-21T01:51:06 [retrieval-eval] INFO bm25    {'hit1': 0.594, 'hit4': 0.812, 'recall4': 0.75, 'mrr': 0.718, 'n': 32}  (148 ms/query)
+2026-10-21T01:51:11 [retrieval-eval] INFO hybrid  {'hit1': 0.719, 'hit4': 0.906, 'recall4': 0.865, 'mrr': 0.808, 'n': 32}  (172 ms/query)
+2026-10-21T01:51:49 [retrieval-eval] INFO rerank  {'hit1': 0.812, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.885, 'n': 32}  (1188 ms/query)
+2026-10-21T01:51:49 [retrieval-eval] INFO wrote /artifacts/retrieval/eval.md

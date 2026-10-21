@@ -1,511 +1,504 @@
-rag-1  | 2026-10-21T01:35:48.842262964Z INFO:     Started server process [1]
-rag-1  | 2026-10-21T01:35:48.842398214Z INFO:     Waiting for application startup.
-rag-1  | 2026-10-21T01:35:48.845872869Z INFO:     Application startup complete.
-rag-1  | 2026-10-21T01:35:48.867577597Z INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
-rag-1  | 2026-10-21T01:35:49.255091295Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
-rag-1  | 2026-10-21T01:35:54.254148898Z INFO:     warm-up done in 5.4s (embedder, BM25 index, reranker=True)
-data-collector-1  | 2026-10-21T01:35:16.966179679Z 2026-10-21T01:35:16 [data-collector] INFO sources=/srv/knowledge_base/sources.csv rows=23 mode=curated
-data-collector-1  | 2026-10-21T01:35:22.868488167Z 2026-10-21T01:35:22 [data-collector] INFO uploaded to gs://ac215-project-509923-betterpaws/kb/docs/ and gs://ac215-project-509923-betterpaws/snapshots/kb-db1ee2a637b0/
-data-collector-1  | 2026-10-21T01:35:22.869909273Z 2026-10-21T01:35:22 [data-collector] INFO collected 23 files (10456 words) -> /artifacts/raw/kb  snapshot=kb-db1ee2a637b0  invalid=0
-rag-1             | 2026-10-21T01:39:48.017676376Z INFO:     172.18.0.1:58656 - "POST /answer HTTP/1.1" 200 OK
-retrieval-demo-1  | 2026-10-21T01:35:47.809581792Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
-retrieval-demo-1  | 2026-10-21T01:35:47.856323445Z 2026-10-21T01:35:47 [retrieval-demo] INFO collection=care_kb count=157 kb_snapshot=kb-db1ee2a637b0 embed_model=all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)
-retrieval-demo-1  | 2026-10-21T01:35:52.773866481Z 2026-10-21T01:35:52 [retrieval-demo] INFO query='How can I get my cat with kidney disease to drink more water?' -> [('icatcare_hydration::000', 0.757, 5.92), ('cornell_kidney_stones::005', 0.696, 3.148), ('icatcare_ckd::004', 0.747, 2.112)]
-retrieval-demo-1  | 2026-10-21T01:35:54.932249214Z 2026-10-21T01:35:54 [retrieval-demo] INFO query='What are the signs that chronic kidney disease is getting worse in a cat?' -> [('icatcare_ckd::001', 0.827, 9.04), ('vca_ckd::002', 0.838, 8.196), ('cornell_ckd::001', 0.768, 7.101)]
-retrieval-demo-1  | 2026-10-21T01:35:57.103241401Z 2026-10-21T01:35:57 [retrieval-demo] INFO query='How do I give subcutaneous fluids to my cat at home?' -> [('vca_subq_fluids::003', 0.744, 8.435), ('vca_subq_fluids::002', 0.759, 6.392), ('vca_subq_fluids::005', 0.765, 5.812)]
-retrieval-demo-1  | 2026-10-21T01:35:57.104896971Z 2026-10-21T01:35:57 [retrieval-demo] INFO wrote 3 retrieval examples -> /artifacts/retrieval
-kb-preprocess-1   | 2026-10-21T01:35:23.946780965Z 2026-10-21T01:35:23 [kb-preprocess] INFO input /artifacts/raw/kb  snapshot=kb-db1ee2a637b0 files=23 bytes=73562
-kb-preprocess-1   | 2026-10-21T01:35:23.947363575Z 2026-10-21T01:35:23 [kb-preprocess] INFO input matches data-collector snapshot kb-db1ee2a637b0
-kb-preprocess-1   | 2026-10-21T01:35:24.007086132Z 2026-10-21T01:35:24 [kb-preprocess] INFO wrote 157 chunks from 23 docs -> /artifacts/kb/chunks.jsonl (median 363 chars)
-frontend-1        | 2026-10-21T01:36:09.359217823Z /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
-frontend-1        | 2026-10-21T01:36:09.359286363Z /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
-frontend-1        | 2026-10-21T01:36:09.359293249Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
-frontend-1        | 2026-10-21T01:36:09.375087360Z 10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
-frontend-1        | 2026-10-21T01:36:09.404422922Z 10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf
-frontend-1        | 2026-10-21T01:36:09.404904696Z /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
-frontend-1        | 2026-10-21T01:36:09.405336817Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
-frontend-1        | 2026-10-21T01:36:09.415767207Z 20-envsubst-on-templates.sh: Running envsubst on /etc/nginx/templates/default.conf.template to /etc/nginx/conf.d/default.conf
-frontend-1        | 2026-10-21T01:36:09.421549127Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
-frontend-1        | 2026-10-21T01:36:09.423162858Z /docker-entrypoint.sh: Configuration complete; ready for start up
-frontend-1        | 2026-10-21T01:36:09.439774781Z 2026/10/21 01:36:09 [notice] 1#1: using the "epoll" event method
-frontend-1        | 2026-10-21T01:36:09.439848274Z 2026/10/21 01:36:09 [notice] 1#1: nginx/1.27.5
-frontend-1        | 2026-10-21T01:36:09.439854703Z 2026/10/21 01:36:09 [notice] 1#1: built by gcc 14.2.0 (Alpine 14.2.0) 
-frontend-1        | 2026-10-21T01:36:09.439859074Z 2026/10/21 01:36:09 [notice] 1#1: OS: Linux 6.12.111+deb13-cloud-amd64
-frontend-1        | 2026-10-21T01:36:09.439862746Z 2026/10/21 01:36:09 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1024:524288
-frontend-1        | 2026-10-21T01:36:09.440797774Z 2026/10/21 01:36:09 [notice] 1#1: start worker processes
-frontend-1        | 2026-10-21T01:36:09.440826197Z 2026/10/21 01:36:09 [notice] 1#1: start worker process 36
-frontend-1        | 2026-10-21T01:36:09.442034902Z 2026/10/21 01:36:09 [notice] 1#1: start worker process 37
-frontend-1        | 2026-10-21T01:36:09.444591531Z 2026/10/21 01:36:09 [notice] 1#1: start worker process 38
-frontend-1        | 2026-10-21T01:36:09.445104053Z 2026/10/21 01:36:09 [notice] 1#1: start worker process 39
-kb-embed-load-1   | 2026-10-21T01:35:26.833729209Z 2026-10-21T01:35:26 [kb-embed-load] INFO loaded 157 chunks, kb snapshot=kb-db1ee2a637b0
-kb-embed-load-1   | 2026-10-21T01:35:27.329288294Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
-kb-embed-load-1   | 2026-10-21T01:35:44.644201310Z 2026-10-21T01:35:44 [kb-embed-load] INFO embedded + upserted 157 vectors into 'care_kb' in 17.8s (model: all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction))
-retrieval-eval-1  | 2026-10-21T01:35:48.687528925Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
-retrieval-eval-1  | 2026-10-21T01:35:49.665202179Z 2026-10-21T01:35:49 [retrieval-eval] INFO questions=32 eval_snapshot=eval-ea1f4b5758c0 kb_snapshot=kb-db1ee2a637b0 modes=['vector', 'bm25', 'hybrid', 'rerank']
-retrieval-eval-1  | 2026-10-21T01:35:56.352438481Z 2026-10-21T01:35:56 [retrieval-eval] INFO vector  {'hit1': 0.781, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.868, 'n': 32}  (209 ms/query)
-retrieval-eval-1  | 2026-10-21T01:36:01.906604836Z 2026-10-21T01:36:01 [retrieval-eval] INFO bm25    {'hit1': 0.594, 'hit4': 0.812, 'recall4': 0.75, 'mrr': 0.718, 'n': 32}  (174 ms/query)
-retrieval-eval-1  | 2026-10-21T01:36:08.261034239Z 2026-10-21T01:36:08 [retrieval-eval] INFO hybrid  {'hit1': 0.719, 'hit4': 0.906, 'recall4': 0.865, 'mrr': 0.808, 'n': 32}  (199 ms/query)
-retrieval-eval-1  | 2026-10-21T01:36:53.430185721Z 2026-10-21T01:36:53 [retrieval-eval] INFO rerank  {'hit1': 0.812, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.885, 'n': 32}  (1412 ms/query)
-retrieval-eval-1  | 2026-10-21T01:36:53.445400397Z 2026-10-21T01:36:53 [retrieval-eval] INFO wrote /artifacts/retrieval/eval.md
-scope-eval-1      | 2026-10-21T01:35:21.067772758Z 2026-10-21T01:35:21 [scope-eval] INFO 24 questions: accuracy=1.0 recall=1.0 precision=1.0
-scope-eval-1      | 2026-10-21T01:35:21.068194648Z 2026-10-21T01:35:21 [scope-eval] INFO wrote /artifacts/retrieval/scope_eval.md
-chromadb-1        | 2026-10-21T01:35:16.054371955Z Starting 'uvicorn chromadb.app:app' with args: --workers 1 --host 0.0.0.0 --port 8000 --proxy-headers --log-config chromadb/log_config.yml --timeout-keep-alive 30
-chromadb-1        | 2026-10-21T01:35:22.974184404Z INFO:     [21-10-2026 01:35:22] Set chroma_server_nofile to 65536
-chromadb-1        | 2026-10-21T01:35:23.908288997Z DEBUG:    [21-10-2026 01:35:23] Starting component System
-chromadb-1        | 2026-10-21T01:35:23.908324449Z DEBUG:    [21-10-2026 01:35:23] Starting component OpenTelemetryClient
-chromadb-1        | 2026-10-21T01:35:23.908329120Z DEBUG:    [21-10-2026 01:35:23] Starting component SqliteDB
-chromadb-1        | 2026-10-21T01:35:24.432477049Z DEBUG:    [21-10-2026 01:35:24] Starting component SimpleQuotaEnforcer
-chromadb-1        | 2026-10-21T01:35:24.432576433Z DEBUG:    [21-10-2026 01:35:24] Starting component Posthog
-chromadb-1        | 2026-10-21T01:35:24.433186821Z DEBUG:    [21-10-2026 01:35:24] Starting component SimpleRateLimitEnforcer
-chromadb-1        | 2026-10-21T01:35:24.433905072Z DEBUG:    [21-10-2026 01:35:24] Starting component LocalSegmentManager
-chromadb-1        | 2026-10-21T01:35:24.435236673Z DEBUG:    [21-10-2026 01:35:24] Starting component LocalExecutor
-chromadb-1        | 2026-10-21T01:35:24.435440565Z DEBUG:    [21-10-2026 01:35:24] Starting component SegmentAPI
-chromadb-1        | 2026-10-21T01:35:24.435749074Z DEBUG:    [21-10-2026 01:35:24] Starting component SimpleAsyncRateLimitEnforcer
-chromadb-1        | 2026-10-21T01:35:24.898339785Z INFO:     [21-10-2026 01:35:24] Started server process [1]
-chromadb-1        | 2026-10-21T01:35:24.898426922Z INFO:     [21-10-2026 01:35:24] Waiting for application startup.
-chromadb-1        | 2026-10-21T01:35:24.899568046Z INFO:     [21-10-2026 01:35:24] Application startup complete.
-chromadb-1        | 2026-10-21T01:35:24.902719603Z INFO:     [21-10-2026 01:35:24] Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
-chromadb-1        | 2026-10-21T01:35:27.279002866Z INFO:     [21-10-2026 01:35:27] 172.18.0.4:45856 - "GET /api/v2/auth/identity HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:27.317259688Z INFO:     [21-10-2026 01:35:27] 172.18.0.4:45864 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:27.325143069Z INFO:     [21-10-2026 01:35:27] 172.18.0.4:45864 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:27.333085974Z INFO:     [21-10-2026 01:35:27] 172.18.0.4:45856 - "GET /api/v2/heartbeat HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:27.344684480Z INFO:     [21-10-2026 01:35:27] 172.18.0.4:45856 - "DELETE /api/v2/tenants/default_tenant/databases/default_database/collections/care_kb HTTP/1.1" 400
-chromadb-1        | 2026-10-21T01:35:27.428493439Z INFO:     [21-10-2026 01:35:27] 172.18.0.4:45856 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:34.998443053Z INFO:     [21-10-2026 01:35:34] 172.18.0.4:57036 - "GET /api/v2/pre-flight-checks HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:35.031876953Z DEBUG:    [21-10-2026 01:35:35] Starting component PersistentLocalHnswSegment
-chromadb-1        | 2026-10-21T01:35:35.248230746Z INFO:     [21-10-2026 01:35:35] 172.18.0.4:57036 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/upsert HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:42.111813627Z INFO:     [21-10-2026 01:35:42] 172.18.0.4:55092 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/upsert HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:44.632357824Z INFO:     [21-10-2026 01:35:44] 172.18.0.4:55092 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/upsert HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:44.641885261Z INFO:     [21-10-2026 01:35:44] 172.18.0.4:55092 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:47.754663987Z INFO:     [21-10-2026 01:35:47] 172.18.0.4:55102 - "GET /api/v2/auth/identity HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:47.798486440Z INFO:     [21-10-2026 01:35:47] 172.18.0.4:55108 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:47.807073292Z INFO:     [21-10-2026 01:35:47] 172.18.0.4:55108 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:47.820295603Z INFO:     [21-10-2026 01:35:47] 172.18.0.4:55102 - "GET /api/v2/heartbeat HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:47.829489458Z DEBUG:    [21-10-2026 01:35:47] Collection care_kb already exists, returning existing collection.
-chromadb-1        | 2026-10-21T01:35:47.832222810Z INFO:     [21-10-2026 01:35:47] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:47.852246367Z INFO:     [21-10-2026 01:35:47] 172.18.0.4:55102 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:48.638039560Z INFO:     [21-10-2026 01:35:48] 172.18.0.5:53598 - "GET /api/v2/auth/identity HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:48.675984698Z INFO:     [21-10-2026 01:35:48] 172.18.0.5:53608 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:48.684103685Z INFO:     [21-10-2026 01:35:48] 172.18.0.5:53608 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:48.691709375Z INFO:     [21-10-2026 01:35:48] 172.18.0.5:53598 - "GET /api/v2/heartbeat HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:48.711770163Z DEBUG:    [21-10-2026 01:35:48] Collection care_kb already exists, returning existing collection.
-chromadb-1        | 2026-10-21T01:35:48.714224085Z INFO:     [21-10-2026 01:35:48] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:48.724180111Z INFO:     [21-10-2026 01:35:48] 172.18.0.4:55102 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.218456876Z INFO:     [21-10-2026 01:35:49] 172.18.0.6:53842 - "GET /api/v2/auth/identity HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.245672489Z INFO:     [21-10-2026 01:35:49] 172.18.0.6:50128 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.252079305Z INFO:     [21-10-2026 01:35:49] 172.18.0.6:50128 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.257964737Z INFO:     [21-10-2026 01:35:49] 172.18.0.6:53842 - "GET /api/v2/heartbeat HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.265172831Z DEBUG:    [21-10-2026 01:35:49] Collection care_kb already exists, returning existing collection.
-chromadb-1        | 2026-10-21T01:35:49.267090407Z INFO:     [21-10-2026 01:35:49] 172.18.0.6:53842 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.773178901Z INFO:     [21-10-2026 01:35:49] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.797311182Z INFO:     [21-10-2026 01:35:49] 172.18.0.4:55102 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.832402001Z INFO:     [21-10-2026 01:35:49] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:49.892935375Z INFO:     [21-10-2026 01:35:49] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.257257070Z INFO:     [21-10-2026 01:35:50] 172.18.0.6:53842 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.267681443Z INFO:     [21-10-2026 01:35:50] 172.18.0.6:53842 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.316264761Z INFO:     [21-10-2026 01:35:50] 172.18.0.6:53842 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.366479260Z INFO:     [21-10-2026 01:35:50] 172.18.0.6:53842 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.556400716Z INFO:     [21-10-2026 01:35:50] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.777789756Z INFO:     [21-10-2026 01:35:50] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:50.957929001Z INFO:     [21-10-2026 01:35:50] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:51.126072838Z INFO:     [21-10-2026 01:35:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:51.330817975Z INFO:     [21-10-2026 01:35:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:51.550312312Z INFO:     [21-10-2026 01:35:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:51.737103117Z INFO:     [21-10-2026 01:35:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:51.984536149Z INFO:     [21-10-2026 01:35:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:52.199679093Z INFO:     [21-10-2026 01:35:52] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:52.425718147Z INFO:     [21-10-2026 01:35:52] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:52.640364683Z INFO:     [21-10-2026 01:35:52] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:52.864647982Z INFO:     [21-10-2026 01:35:52] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:52.996362557Z INFO:     [21-10-2026 01:35:52] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:53.004717142Z INFO:     [21-10-2026 01:35:53] 172.18.0.4:55102 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:53.028621474Z INFO:     [21-10-2026 01:35:53] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:53.100142644Z INFO:     [21-10-2026 01:35:53] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:53.356204653Z INFO:     [21-10-2026 01:35:53] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:53.593573724Z INFO:     [21-10-2026 01:35:53] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:53.784961727Z INFO:     [21-10-2026 01:35:53] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.028928608Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.283273283Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.432844858Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.560443232Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.687473631Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.815115467Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:54.949877484Z INFO:     [21-10-2026 01:35:54] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.068480309Z INFO:     [21-10-2026 01:35:55] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.082147550Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.084841193Z INFO:     [21-10-2026 01:35:55] 172.18.0.4:55102 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.107567109Z INFO:     [21-10-2026 01:35:55] 172.18.0.4:55102 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.208861737Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.340996191Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.471813978Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.598792918Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.772842874Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:55.941481987Z INFO:     [21-10-2026 01:35:55] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.067799905Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.350712269Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.362953440Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.427008778Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.498373873Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.685082383Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.724944711Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.916142445Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:56.980182393Z INFO:     [21-10-2026 01:35:56] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.213287804Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.253666786Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.392276446Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.425176928Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.561240064Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.581568429Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.765670235Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:57.817437269Z INFO:     [21-10-2026 01:35:57] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.043408698Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.098594591Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.326437050Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.365810557Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.528327400Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.556675970Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.696900492Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.724518532Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.879368244Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:58.912240404Z INFO:     [21-10-2026 01:35:58] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.044432542Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.078702230Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.199174732Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.237155723Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.364102859Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.390038760Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.527267633Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.567141889Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.702916061Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.738521207Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.888748698Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:35:59.910939808Z INFO:     [21-10-2026 01:35:59] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.018195518Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.043921184Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.148832617Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.174225528Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.271064085Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.303799763Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.398468784Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.415966696Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.510066893Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.536427985Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.679199736Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.706783252Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.800026395Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.826531909Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.934548144Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:00.964586663Z INFO:     [21-10-2026 01:36:00] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.052821856Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.080694917Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.213103084Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.244771852Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.332233915Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.353758279Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.450628338Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.481085186Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.615842604Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.637587398Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.765951752Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:01.785719487Z INFO:     [21-10-2026 01:36:01] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.047934367Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.057635003Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.081980839Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.331619730Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.343248898Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.372509922Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.532045527Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.538987508Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.552090665Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.696512050Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.703986333Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.720049379Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.859166913Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.866881802Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:02.885318023Z INFO:     [21-10-2026 01:36:02] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.035507220Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.044311165Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.058268826Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.197043769Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.204796659Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.221072646Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.368587119Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.377233987Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.398308699Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.573284026Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.581950663Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.602138363Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.772716948Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.780514902Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:03.802158768Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.000190366Z INFO:     [21-10-2026 01:36:03] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.008253416Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.030746172Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.192004754Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.200253099Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.217378571Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.393558050Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.402478350Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.425790887Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.652257373Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.659662940Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.679396926Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.821091082Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.829392578Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:04.843587564Z INFO:     [21-10-2026 01:36:04] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.002102482Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.009315833Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.025019325Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.179352183Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.186400655Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.204171919Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.357803105Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.365570316Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.379493061Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.524238640Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.530544949Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.546681768Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.709884196Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.716716671Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.730504859Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.878664691Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.886321638Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:05.906121126Z INFO:     [21-10-2026 01:36:05] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.059173837Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.065422578Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.143433231Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.150916633Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.162994381Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.303284704Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.310148651Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.323928154Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.514894403Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.522012630Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.545158876Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.790686384Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.805486758Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:06.828227609Z INFO:     [21-10-2026 01:36:06] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.074749431Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.084382366Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.107856747Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.303388318Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.312974508Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.335892080Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.570799565Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.580148976Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.596195993Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.767782478Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.777414184Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:07.802176957Z INFO:     [21-10-2026 01:36:07] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.002293572Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.009135323Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.023269131Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.175004436Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.184167415Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.194979537Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.351239142Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.363328333Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:08.396676322Z INFO:     [21-10-2026 01:36:08] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:10.100934357Z INFO:     [21-10-2026 01:36:10] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:10.110640079Z INFO:     [21-10-2026 01:36:10] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:10.131025680Z INFO:     [21-10-2026 01:36:10] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:11.672471869Z INFO:     [21-10-2026 01:36:11] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:11.684188419Z INFO:     [21-10-2026 01:36:11] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:11.700595185Z INFO:     [21-10-2026 01:36:11] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:13.251389077Z INFO:     [21-10-2026 01:36:13] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:13.259308192Z INFO:     [21-10-2026 01:36:13] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:13.278641695Z INFO:     [21-10-2026 01:36:13] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:14.624048480Z INFO:     [21-10-2026 01:36:14] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:14.635197139Z INFO:     [21-10-2026 01:36:14] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:14.657043776Z INFO:     [21-10-2026 01:36:14] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:15.999523998Z INFO:     [21-10-2026 01:36:15] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:16.012611026Z INFO:     [21-10-2026 01:36:16] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:16.029885661Z INFO:     [21-10-2026 01:36:16] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:17.469050798Z INFO:     [21-10-2026 01:36:17] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:17.480546266Z INFO:     [21-10-2026 01:36:17] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:17.497791908Z INFO:     [21-10-2026 01:36:17] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:18.763253886Z INFO:     [21-10-2026 01:36:18] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:18.770317090Z INFO:     [21-10-2026 01:36:18] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:18.797251581Z INFO:     [21-10-2026 01:36:18] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:20.594093610Z INFO:     [21-10-2026 01:36:20] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:20.604319748Z INFO:     [21-10-2026 01:36:20] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:20.621533856Z INFO:     [21-10-2026 01:36:20] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:21.722617335Z INFO:     [21-10-2026 01:36:21] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:21.733619431Z INFO:     [21-10-2026 01:36:21] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:21.752766324Z INFO:     [21-10-2026 01:36:21] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:22.948042568Z INFO:     [21-10-2026 01:36:22] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:22.960129737Z INFO:     [21-10-2026 01:36:22] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:22.986213957Z INFO:     [21-10-2026 01:36:22] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:24.185176899Z INFO:     [21-10-2026 01:36:24] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:24.195185421Z INFO:     [21-10-2026 01:36:24] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:24.212354584Z INFO:     [21-10-2026 01:36:24] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:25.507315157Z INFO:     [21-10-2026 01:36:25] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:25.515123393Z INFO:     [21-10-2026 01:36:25] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:25.533793274Z INFO:     [21-10-2026 01:36:25] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:26.764679478Z INFO:     [21-10-2026 01:36:26] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:26.774125766Z INFO:     [21-10-2026 01:36:26] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:26.796911445Z INFO:     [21-10-2026 01:36:26] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:28.613745703Z INFO:     [21-10-2026 01:36:28] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:28.620658010Z INFO:     [21-10-2026 01:36:28] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:28.632398479Z INFO:     [21-10-2026 01:36:28] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:29.984166162Z INFO:     [21-10-2026 01:36:29] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:29.990751315Z INFO:     [21-10-2026 01:36:29] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:30.005677754Z INFO:     [21-10-2026 01:36:30] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:31.541142718Z INFO:     [21-10-2026 01:36:31] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:31.546951772Z INFO:     [21-10-2026 01:36:31] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:31.565234740Z INFO:     [21-10-2026 01:36:31] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:32.730419137Z INFO:     [21-10-2026 01:36:32] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:32.737296657Z INFO:     [21-10-2026 01:36:32] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:32.750807032Z INFO:     [21-10-2026 01:36:32] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:34.124182703Z INFO:     [21-10-2026 01:36:34] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:34.128606340Z INFO:     [21-10-2026 01:36:34] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:34.144658838Z INFO:     [21-10-2026 01:36:34] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:35.218836894Z INFO:     [21-10-2026 01:36:35] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:35.225311875Z INFO:     [21-10-2026 01:36:35] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:35.238624276Z INFO:     [21-10-2026 01:36:35] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:36.440878521Z INFO:     [21-10-2026 01:36:36] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:36.450260330Z INFO:     [21-10-2026 01:36:36] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:36.472322867Z INFO:     [21-10-2026 01:36:36] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:37.844177657Z INFO:     [21-10-2026 01:36:37] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:37.851929947Z INFO:     [21-10-2026 01:36:37] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:39.490652277Z INFO:     [21-10-2026 01:36:39] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:39.500904033Z INFO:     [21-10-2026 01:36:39] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:39.514255786Z INFO:     [21-10-2026 01:36:39] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:41.638225754Z INFO:     [21-10-2026 01:36:41] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:41.644817620Z INFO:     [21-10-2026 01:36:41] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:41.657892356Z INFO:     [21-10-2026 01:36:41] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:43.081068137Z INFO:     [21-10-2026 01:36:43] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:43.089808799Z INFO:     [21-10-2026 01:36:43] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:43.116296307Z INFO:     [21-10-2026 01:36:43] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:45.027207562Z INFO:     [21-10-2026 01:36:45] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:45.034963699Z INFO:     [21-10-2026 01:36:45] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:45.052694654Z INFO:     [21-10-2026 01:36:45] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:46.222618213Z INFO:     [21-10-2026 01:36:46] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:46.229634899Z INFO:     [21-10-2026 01:36:46] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:46.249827412Z INFO:     [21-10-2026 01:36:46] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:47.508901987Z INFO:     [21-10-2026 01:36:47] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:47.517442976Z INFO:     [21-10-2026 01:36:47] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:47.542175465Z INFO:     [21-10-2026 01:36:47] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:48.884000469Z INFO:     [21-10-2026 01:36:48] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:48.891486945Z INFO:     [21-10-2026 01:36:48] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:48.901826055Z INFO:     [21-10-2026 01:36:48] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:50.077779990Z INFO:     [21-10-2026 01:36:50] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:50.085878703Z INFO:     [21-10-2026 01:36:50] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:50.104494266Z INFO:     [21-10-2026 01:36:50] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:51.604707316Z INFO:     [21-10-2026 01:36:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:51.616036052Z INFO:     [21-10-2026 01:36:51] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:51.632096110Z INFO:     [21-10-2026 01:36:51] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:52.337319789Z INFO:     [21-10-2026 01:36:52] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:52.345108848Z INFO:     [21-10-2026 01:36:52] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:52.354448654Z INFO:     [21-10-2026 01:36:52] 172.18.0.5:53598 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:36:53.442474460Z INFO:     [21-10-2026 01:36:53] 172.18.0.5:53598 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:39:41.446647817Z INFO:     [21-10-2026 01:39:41] 172.18.0.6:59316 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:39:41.540194039Z INFO:     [21-10-2026 01:39:41] 172.18.0.6:59316 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/query HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:39:41.547198055Z INFO:     [21-10-2026 01:39:41] 172.18.0.6:59316 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/count HTTP/1.1" 200
-chromadb-1        | 2026-10-21T01:39:41.564391651Z INFO:     [21-10-2026 01:39:41] 172.18.0.6:59316 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/1c07e4fd-bd7d-4da4-8963-4eb09265d170/get HTTP/1.1" 200
-api-1             | 2026-10-21T01:35:59.928606554Z INFO:     Started server process [1]
-api-1             | 2026-10-21T01:35:59.928695061Z INFO:     Waiting for application startup.
-api-1             | 2026-10-21T01:35:59.929450274Z INFO:     Application startup complete.
-api-1             | 2026-10-21T01:35:59.933383292Z INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
-postgres-1        | 2026-10-21T01:35:15.627358388Z The files belonging to this database system will be owned by user "postgres".
-postgres-1        | 2026-10-21T01:35:15.627439172Z This user must also own the server process.
-postgres-1        | 2026-10-21T01:35:15.627445944Z 
-postgres-1        | 2026-10-21T01:35:15.627515625Z The database cluster will be initialized with locale "en_US.utf8".
-postgres-1        | 2026-10-21T01:35:15.627522399Z The default database encoding has accordingly been set to "UTF8".
-postgres-1        | 2026-10-21T01:35:15.627526898Z The default text search configuration will be set to "english".
-postgres-1        | 2026-10-21T01:35:15.627530645Z 
-case-ingest-1     | 2026-10-21T01:35:59.174761168Z 2026-10-21T01:35:59 [case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=gcs stt=google
-case-ingest-1     | 2026-10-21T01:35:59.476367448Z /opt/venv/lib/python3.11/site-packages/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.8.0) or chardet (7.6.0)/charset_normalizer (3.5.2) doesn't match a supported version!
-case-ingest-1     | 2026-10-21T01:35:59.476434555Z   warnings.warn(
-case-ingest-1     | 2026-10-21T01:36:09.897262419Z 2026-10-21T01:36:09 [case-ingest] INFO m01 done                 ['new']
-case-ingest-1     | 2026-10-21T01:36:20.232255458Z 2026-10-21T01:36:20 [case-ingest] INFO m02 done                 ['new', 'new']
-case-ingest-1     | 2026-10-21T01:36:35.580533119Z 2026-10-21T01:36:35 [case-ingest] INFO m03 done                 ['correction']
-case-ingest-1     | 2026-10-21T01:36:45.260019275Z 2026-10-21T01:36:45 [case-ingest] INFO m04 done                 ['new']
-case-ingest-1     | 2026-10-21T01:36:54.261875772Z 2026-10-21T01:36:54 [case-ingest] INFO m05 needs_clarification  ['clarify']
-case-ingest-1     | 2026-10-21T01:37:02.670095122Z 2026-10-21T01:37:02 [case-ingest] INFO m06 done                 ['new']
-case-ingest-1     | 2026-10-21T01:37:15.719922481Z 2026-10-21T01:37:15 [case-ingest] INFO m07 done                 ['new', 'new']
-case-ingest-1     | 2026-10-21T01:37:23.483104477Z 2026-10-21T01:37:23 [case-ingest] INFO m08 done                 ['supplement']
-case-ingest-1     | 2026-10-21T01:37:32.620551779Z 2026-10-21T01:37:32 [case-ingest] INFO m09 done                 ['new']
-case-ingest-1     | 2026-10-21T01:37:38.770652515Z 2026-10-21T01:37:38 [case-ingest] INFO m10 done                 ['conflict']
-case-ingest-1     | 2026-10-21T01:37:51.591637833Z 2026-10-21T01:37:51 [case-ingest] INFO m11 done                 ['new', 'new', 'new']
-case-ingest-1     | 2026-10-21T01:37:57.367211062Z 2026-10-21T01:37:57 [case-ingest] INFO m12 query                ['query']
-case-ingest-1     | 2026-10-21T01:38:09.072984523Z 2026-10-21T01:38:09 [case-ingest] INFO events in DB=11  visit report -> gs://ac215-project-509923-betterpaws/reports/pets/p_mimi/rp_1f9e9a29.pdf (+ artifacts/case/visit_report.pdf)
-postgres-1        | 2026-10-21T01:35:15.627533912Z Data page checksums are disabled.
-postgres-1        | 2026-10-21T01:35:15.627538225Z 
-postgres-1        | 2026-10-21T01:35:15.627667915Z fixing permissions on existing directory /var/lib/postgresql/data ... ok
-postgres-1        | 2026-10-21T01:35:15.629002165Z creating subdirectories ... ok
-postgres-1        | 2026-10-21T01:35:15.630105279Z selecting dynamic shared memory implementation ... posix
-postgres-1        | 2026-10-21T01:35:15.701066651Z selecting default max_connections ... 100
-postgres-1        | 2026-10-21T01:35:15.794272982Z selecting default shared_buffers ... 128MB
-postgres-1        | 2026-10-21T01:35:15.951647469Z selecting default time zone ... UTC
-postgres-1        | 2026-10-21T01:35:15.955035573Z creating configuration files ... ok
-postgres-1        | 2026-10-21T01:35:16.600313806Z running bootstrap script ... ok
-postgres-1        | 2026-10-21T01:35:17.660709734Z sh: locale: not found
-postgres-1        | 2026-10-21T01:35:17.664269944Z 2026-10-21 01:35:17.660 UTC [35] WARNING:  no usable system locales were found
-postgres-1        | 2026-10-21T01:35:19.644476898Z performing post-bootstrap initialization ... ok
-postgres-1        | 2026-10-21T01:35:19.930091115Z initdb: warning: enabling "trust" authentication for local connections
-postgres-1        | 2026-10-21T01:35:19.930144362Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
-postgres-1        | 2026-10-21T01:35:19.930172747Z syncing data to disk ... ok
-postgres-1        | 2026-10-21T01:35:19.930191666Z 
-postgres-1        | 2026-10-21T01:35:19.930205052Z 
-postgres-1        | 2026-10-21T01:35:19.930230527Z Success. You can now start the database server using:
-postgres-1        | 2026-10-21T01:35:19.930246656Z 
-postgres-1        | 2026-10-21T01:35:19.930251141Z     pg_ctl -D /var/lib/postgresql/data -l logfile start
-postgres-1        | 2026-10-21T01:35:19.930273978Z 
-postgres-1        | 2026-10-21T01:35:20.058161791Z waiting for server to start....2026-10-21 01:35:20.057 UTC [41] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
-postgres-1        | 2026-10-21T01:35:20.061462800Z 2026-10-21 01:35:20.061 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-postgres-1        | 2026-10-21T01:35:20.077225505Z 2026-10-21 01:35:20.077 UTC [44] LOG:  database system was shut down at 2026-10-21 01:35:19 UTC
-postgres-1        | 2026-10-21T01:35:20.097682997Z 2026-10-21 01:35:20.097 UTC [41] LOG:  database system is ready to accept connections
-postgres-1        | 2026-10-21T01:35:20.104388658Z  done
-postgres-1        | 2026-10-21T01:35:20.104422691Z server started
-postgres-1        | 2026-10-21T01:35:20.398778436Z CREATE DATABASE
-postgres-1        | 2026-10-21T01:35:20.408280704Z 
-postgres-1        | 2026-10-21T01:35:20.408715619Z 
-postgres-1        | 2026-10-21T01:35:20.409089986Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/001_schema.sql
-postgres-1        | 2026-10-21T01:35:20.500682612Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.551146358Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.598354043Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.646372949Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.715329762Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.724465474Z CREATE INDEX
-postgres-1        | 2026-10-21T01:35:20.757193437Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.767996116Z CREATE INDEX
-postgres-1        | 2026-10-21T01:35:20.806956557Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.839049555Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.875561963Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.889945991Z CREATE INDEX
-postgres-1        | 2026-10-21T01:35:20.914214125Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.942000424Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.960475760Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:20.982794611Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:21.020159730Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:21.032316692Z CREATE INDEX
-postgres-1        | 2026-10-21T01:35:21.044814318Z CREATE TABLE
-postgres-1        | 2026-10-21T01:35:21.053046832Z 
-postgres-1        | 2026-10-21T01:35:21.053117980Z 
-postgres-1        | 2026-10-21T01:35:21.053122660Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/002_seed_groups.sql
-postgres-1        | 2026-10-21T01:35:21.093053650Z INSERT 0 8
-postgres-1        | 2026-10-21T01:35:21.101013332Z INSERT 0 8
-postgres-1        | 2026-10-21T01:35:21.108212873Z INSERT 0 4
-postgres-1        | 2026-10-21T01:35:21.109836370Z 
-postgres-1        | 2026-10-21T01:35:21.118264710Z 
-postgres-1        | 2026-10-21T01:35:21.122496110Z waiting for server to shut down....2026-10-21 01:35:21.121 UTC [41] LOG:  received fast shutdown request
-postgres-1        | 2026-10-21T01:35:21.132178368Z 2026-10-21 01:35:21.131 UTC [41] LOG:  aborting any active transactions
-postgres-1        | 2026-10-21T01:35:21.146775487Z 2026-10-21 01:35:21.146 UTC [41] LOG:  background worker "logical replication launcher" (PID 47) exited with exit code 1
-postgres-1        | 2026-10-21T01:35:21.152393577Z 2026-10-21 01:35:21.152 UTC [42] LOG:  shutting down
-postgres-1        | 2026-10-21T01:35:21.157248564Z 2026-10-21 01:35:21.156 UTC [42] LOG:  checkpoint starting: shutdown immediate
-postgres-1        | 2026-10-21T01:35:21.288414132Z 2026-10-21 01:35:21.284 UTC [42] LOG:  checkpoint complete: wrote 972 buffers (5.9%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.055 s, sync=0.056 s, total=0.131 s; sync files=371, longest=0.006 s, average=0.001 s; distance=4682 kB, estimate=4682 kB; lsn=0/1989918, redo lsn=0/1989918
-postgres-1        | 2026-10-21T01:35:21.305116270Z 2026-10-21 01:35:21.304 UTC [41] LOG:  database system is shut down
-postgres-1        | 2026-10-21T01:35:21.322091786Z  done
-postgres-1        | 2026-10-21T01:35:21.322147445Z server stopped
-postgres-1        | 2026-10-21T01:35:21.325038903Z 
-postgres-1        | 2026-10-21T01:35:21.325068305Z PostgreSQL init process complete; ready for start up.
-postgres-1        | 2026-10-21T01:35:21.325073195Z 
-postgres-1        | 2026-10-21T01:35:21.387837757Z 2026-10-21 01:35:21.387 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
-postgres-1        | 2026-10-21T01:35:21.388674794Z 2026-10-21 01:35:21.387 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-postgres-1        | 2026-10-21T01:35:21.388739136Z 2026-10-21 01:35:21.388 UTC [1] LOG:  listening on IPv6 address "::", port 5432
-postgres-1        | 2026-10-21T01:35:21.396245431Z 2026-10-21 01:35:21.395 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-postgres-1        | 2026-10-21T01:35:21.413075123Z 2026-10-21 01:35:21.412 UTC [68] LOG:  database system was shut down at 2026-10-21 01:35:21 UTC
-postgres-1        | 2026-10-21T01:35:21.433132144Z 2026-10-21 01:35:21.432 UTC [1] LOG:  database system is ready to accept connections
-postgres-1        | 2026-10-21T01:40:21.508613127Z 2026-10-21 01:40:21.508 UTC [66] LOG:  checkpoint starting: time
-postgres-1        | 2026-10-21T01:40:34.069783861Z 2026-10-21 01:40:34.069 UTC [66] LOG:  checkpoint complete: wrote 128 buffers (0.8%); 0 WAL file(s) added, 0 removed, 0 recycled; write=12.543 s, sync=0.008 s, total=12.562 s; sync files=51, longest=0.003 s, average=0.001 s; distance=407 kB, estimate=407 kB; lsn=0/19EF828, redo lsn=0/19EF7F0
+retrieval-demo-1  | 2026-10-21T01:50:55.364202555Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+retrieval-demo-1  | 2026-10-21T01:50:55.381718558Z 2026-10-21T01:50:55 [retrieval-demo] INFO collection=care_kb count=157 kb_snapshot=kb-db1ee2a637b0 embed_model=all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)
+retrieval-demo-1  | 2026-10-21T01:51:00.140175546Z 2026-10-21T01:51:00 [retrieval-demo] INFO query='How can I get my cat with kidney disease to drink more water?' -> [('icatcare_hydration::000', 0.757, 5.92), ('cornell_kidney_stones::005', 0.696, 3.148), ('icatcare_ckd::004', 0.747, 2.112)]
+retrieval-demo-1  | 2026-10-21T01:51:01.588182944Z 2026-10-21T01:51:01 [retrieval-demo] INFO query='What are the signs that chronic kidney disease is getting worse in a cat?' -> [('icatcare_ckd::001', 0.827, 9.04), ('vca_ckd::002', 0.838, 8.196), ('cornell_ckd::001', 0.768, 7.101)]
+retrieval-demo-1  | 2026-10-21T01:51:03.251303068Z 2026-10-21T01:51:03 [retrieval-demo] INFO query='How do I give subcutaneous fluids to my cat at home?' -> [('vca_subq_fluids::003', 0.744, 8.435), ('vca_subq_fluids::002', 0.759, 6.392), ('vca_subq_fluids::005', 0.765, 5.812)]
+retrieval-demo-1  | 2026-10-21T01:51:03.260249833Z 2026-10-21T01:51:03 [retrieval-demo] INFO wrote 3 retrieval examples -> /artifacts/retrieval
+kb-embed-load-1   | 2026-10-21T01:50:38.356908502Z 2026-10-21T01:50:38 [kb-embed-load] INFO loaded 157 chunks, kb snapshot=kb-db1ee2a637b0
+kb-embed-load-1   | 2026-10-21T01:50:38.826230746Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+kb-embed-load-1   | 2026-10-21T01:50:52.239741378Z 2026-10-21T01:50:52 [kb-embed-load] INFO embedded + upserted 157 vectors into 'care_kb' in 13.9s (model: all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction))
+chromadb-1        | 2026-10-21T01:50:29.981848650Z Starting 'uvicorn chromadb.app:app' with args: --workers 1 --host 0.0.0.0 --port 8000 --proxy-headers --log-config chromadb/log_config.yml --timeout-keep-alive 30
+chromadb-1        | 2026-10-21T01:50:34.627655104Z INFO:     [21-10-2026 01:50:34] Set chroma_server_nofile to 65536
+chromadb-1        | 2026-10-21T01:50:35.210193034Z DEBUG:    [21-10-2026 01:50:35] Starting component System
+chromadb-1        | 2026-10-21T01:50:35.210493084Z DEBUG:    [21-10-2026 01:50:35] Starting component OpenTelemetryClient
+chromadb-1        | 2026-10-21T01:50:35.210638180Z DEBUG:    [21-10-2026 01:50:35] Starting component SqliteDB
+chromadb-1        | 2026-10-21T01:50:35.529696362Z DEBUG:    [21-10-2026 01:50:35] Starting component SimpleQuotaEnforcer
+chromadb-1        | 2026-10-21T01:50:35.529786152Z DEBUG:    [21-10-2026 01:50:35] Starting component Posthog
+chromadb-1        | 2026-10-21T01:50:35.529955934Z DEBUG:    [21-10-2026 01:50:35] Starting component SimpleRateLimitEnforcer
+chromadb-1        | 2026-10-21T01:50:35.530135647Z DEBUG:    [21-10-2026 01:50:35] Starting component LocalSegmentManager
+chromadb-1        | 2026-10-21T01:50:35.530300186Z DEBUG:    [21-10-2026 01:50:35] Starting component LocalExecutor
+chromadb-1        | 2026-10-21T01:50:35.530596144Z DEBUG:    [21-10-2026 01:50:35] Starting component SegmentAPI
+chromadb-1        | 2026-10-21T01:50:35.530806487Z DEBUG:    [21-10-2026 01:50:35] Starting component SimpleAsyncRateLimitEnforcer
+chromadb-1        | 2026-10-21T01:50:35.777195323Z INFO:     [21-10-2026 01:50:35] Started server process [1]
+chromadb-1        | 2026-10-21T01:50:35.777283840Z INFO:     [21-10-2026 01:50:35] Waiting for application startup.
+chromadb-1        | 2026-10-21T01:50:35.778153287Z INFO:     [21-10-2026 01:50:35] Application startup complete.
+chromadb-1        | 2026-10-21T01:50:35.779232706Z INFO:     [21-10-2026 01:50:35] Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+postgres-1        | 2026-10-21T01:50:31.063872873Z The files belonging to this database system will be owned by user "postgres".
+postgres-1        | 2026-10-21T01:50:31.063911565Z This user must also own the server process.
+postgres-1        | 2026-10-21T01:50:31.063916937Z 
+postgres-1        | 2026-10-21T01:50:31.063920803Z The database cluster will be initialized with locale "en_US.utf8".
+chromadb-1        | 2026-10-21T01:50:38.798300579Z INFO:     [21-10-2026 01:50:38] 172.18.0.2:39508 - "GET /api/v2/auth/identity HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:38.818202965Z INFO:     [21-10-2026 01:50:38] 172.18.0.2:39512 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:38.823907033Z INFO:     [21-10-2026 01:50:38] 172.18.0.2:39512 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:38.828982541Z INFO:     [21-10-2026 01:50:38] 172.18.0.2:39508 - "GET /api/v2/heartbeat HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:38.835510251Z INFO:     [21-10-2026 01:50:38] 172.18.0.2:39508 - "DELETE /api/v2/tenants/default_tenant/databases/default_database/collections/care_kb HTTP/1.1" 400
+chromadb-1        | 2026-10-21T01:50:38.888408366Z INFO:     [21-10-2026 01:50:38] 172.18.0.2:39508 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:44.131995008Z INFO:     [21-10-2026 01:50:44] 172.18.0.2:35348 - "GET /api/v2/pre-flight-checks HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:44.155762253Z DEBUG:    [21-10-2026 01:50:44] Starting component PersistentLocalHnswSegment
+chromadb-1        | 2026-10-21T01:50:44.279106704Z INFO:     [21-10-2026 01:50:44] 172.18.0.2:35348 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/upsert HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:50.362085992Z INFO:     [21-10-2026 01:50:50] 172.18.0.2:47652 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/upsert HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:52.230722884Z INFO:     [21-10-2026 01:50:52] 172.18.0.2:47652 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/upsert HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:52.238039015Z INFO:     [21-10-2026 01:50:52] 172.18.0.2:47652 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:54.645551697Z INFO:     [21-10-2026 01:50:54] 172.18.0.2:47664 - "GET /api/v2/auth/identity HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:54.673917824Z INFO:     [21-10-2026 01:50:54] 172.18.0.2:47676 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:54.680286181Z INFO:     [21-10-2026 01:50:54] 172.18.0.2:47676 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:54.686602649Z INFO:     [21-10-2026 01:50:54] 172.18.0.2:47664 - "GET /api/v2/heartbeat HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:54.696045908Z DEBUG:    [21-10-2026 01:50:54] Collection care_kb already exists, returning existing collection.
+chromadb-1        | 2026-10-21T01:50:54.697588419Z INFO:     [21-10-2026 01:50:54] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.329800294Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58228 - "GET /api/v2/auth/identity HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.352131090Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58236 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
+kb-preprocess-1   | 2026-10-21T01:50:36.050094371Z 2026-10-21T01:50:36 [kb-preprocess] INFO input /artifacts/raw/kb  snapshot=kb-db1ee2a637b0 files=23 bytes=73562
+kb-preprocess-1   | 2026-10-21T01:50:36.050467147Z 2026-10-21T01:50:36 [kb-preprocess] INFO input matches data-collector snapshot kb-db1ee2a637b0
+kb-preprocess-1   | 2026-10-21T01:50:36.080044918Z 2026-10-21T01:50:36 [kb-preprocess] INFO wrote 157 chunks from 23 docs -> /artifacts/kb/chunks.jsonl (median 363 chars)
+case-ingest-1     | 2026-10-21T01:51:05.347921892Z 2026-10-21T01:51:05 [case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=gcs stt=google
+case-ingest-1     | 2026-10-21T01:51:05.602561745Z /opt/venv/lib/python3.11/site-packages/requests/__init__.py:113: RequestsDependencyWarning: urllib3 (2.8.0) or chardet (7.6.0)/charset_normalizer (3.5.2) doesn't match a supported version!
+case-ingest-1     | 2026-10-21T01:51:05.602608648Z   warnings.warn(
+case-ingest-1     | 2026-10-21T01:51:19.927434676Z 2026-10-21T01:51:19 [case-ingest] INFO m01 done                 ['new']
+case-ingest-1     | 2026-10-21T01:51:30.216789771Z 2026-10-21T01:51:30 [case-ingest] INFO m02 done                 ['new', 'new']
+case-ingest-1     | 2026-10-21T01:51:40.493430073Z 2026-10-21T01:51:40 [case-ingest] INFO m03 done                 ['correction']
+case-ingest-1     | 2026-10-21T01:51:46.712335316Z 2026-10-21T01:51:46 [case-ingest] INFO m04 done                 ['new']
+case-ingest-1     | 2026-10-21T01:51:54.549274883Z 2026-10-21T01:51:54 [case-ingest] INFO m05 needs_clarification  ['clarify']
+case-ingest-1     | 2026-10-21T01:52:04.255825160Z 2026-10-21T01:52:04 [case-ingest] INFO m06 done                 ['new']
+case-ingest-1     | 2026-10-21T01:52:17.247559127Z 2026-10-21T01:52:17 [case-ingest] INFO m07 done                 ['new', 'new']
+case-ingest-1     | 2026-10-21T01:52:26.367512592Z 2026-10-21T01:52:26 [case-ingest] INFO m08 done                 ['supplement']
+case-ingest-1     | 2026-10-21T01:52:34.661973605Z 2026-10-21T01:52:34 [case-ingest] INFO m09 done                 ['new']
+case-ingest-1     | 2026-10-21T01:52:41.274749573Z 2026-10-21T01:52:41 [case-ingest] INFO m10 done                 ['conflict']
+case-ingest-1     | 2026-10-21T01:52:53.536883043Z 2026-10-21T01:52:53 [case-ingest] INFO m11 needs_confirmation   ['new', 'supplement', 'conflict']
+case-ingest-1     | 2026-10-21T01:52:58.694997807Z 2026-10-21T01:52:58 [case-ingest] INFO m12 query                ['query']
+case-ingest-1     | 2026-10-21T01:53:13.840792733Z 2026-10-21T01:53:13 [case-ingest] INFO events in DB=9  visit report -> gs://ac215-project-509923-betterpaws/reports/pets/p_mimi/rp_b21cecdc.pdf (+ artifacts/case/visit_report.pdf)
+postgres-1        | 2026-10-21T01:50:31.063924914Z The default database encoding has accordingly been set to "UTF8".
+postgres-1        | 2026-10-21T01:50:31.063929128Z The default text search configuration will be set to "english".
+postgres-1        | 2026-10-21T01:50:31.063933002Z 
+postgres-1        | 2026-10-21T01:50:31.063942313Z Data page checksums are disabled.
+postgres-1        | 2026-10-21T01:50:31.063946178Z 
+postgres-1        | 2026-10-21T01:50:31.063949925Z fixing permissions on existing directory /var/lib/postgresql/data ... ok
+postgres-1        | 2026-10-21T01:50:31.063953897Z creating subdirectories ... ok
+postgres-1        | 2026-10-21T01:50:31.063957802Z selecting dynamic shared memory implementation ... posix
+postgres-1        | 2026-10-21T01:50:31.114836238Z selecting default max_connections ... 100
+postgres-1        | 2026-10-21T01:50:31.180770350Z selecting default shared_buffers ... 128MB
+postgres-1        | 2026-10-21T01:50:31.536348214Z selecting default time zone ... UTC
+postgres-1        | 2026-10-21T01:50:31.541217185Z creating configuration files ... ok
+postgres-1        | 2026-10-21T01:50:31.800203080Z running bootstrap script ... ok
+postgres-1        | 2026-10-21T01:50:32.213386647Z sh: locale: not found
+postgres-1        | 2026-10-21T01:50:32.213417830Z 2026-10-21 01:50:32.213 UTC [36] WARNING:  no usable system locales were found
+postgres-1        | 2026-10-21T01:50:33.060578524Z performing post-bootstrap initialization ... ok
+postgres-1        | 2026-10-21T01:50:33.278287397Z initdb: warning: enabling "trust" authentication for local connections
+postgres-1        | 2026-10-21T01:50:33.278342401Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+postgres-1        | 2026-10-21T01:50:33.278396660Z syncing data to disk ... ok
+postgres-1        | 2026-10-21T01:50:33.278402723Z 
+postgres-1        | 2026-10-21T01:50:33.278406576Z 
+postgres-1        | 2026-10-21T01:50:33.278410334Z Success. You can now start the database server using:
+postgres-1        | 2026-10-21T01:50:33.278413834Z 
+postgres-1        | 2026-10-21T01:50:33.278417322Z     pg_ctl -D /var/lib/postgresql/data -l logfile start
+postgres-1        | 2026-10-21T01:50:33.278421069Z 
+data-collector-1  | 2026-10-21T01:50:29.790759854Z 2026-10-21T01:50:29 [data-collector] INFO sources=/srv/knowledge_base/sources.csv rows=23 mode=curated
+data-collector-1  | 2026-10-21T01:50:35.260658995Z 2026-10-21T01:50:35 [data-collector] INFO uploaded to gs://ac215-project-509923-betterpaws/kb/docs/ and gs://ac215-project-509923-betterpaws/snapshots/kb-db1ee2a637b0/
+data-collector-1  | 2026-10-21T01:50:35.261427122Z 2026-10-21T01:50:35 [data-collector] INFO collected 23 files (10456 words) -> /artifacts/raw/kb  snapshot=kb-db1ee2a637b0  invalid=0
+api-1             | 2026-10-21T01:51:05.841519544Z INFO:     Started server process [1]
+api-1             | 2026-10-21T01:51:05.841782409Z INFO:     Waiting for application startup.
+api-1             | 2026-10-21T01:51:05.842801862Z INFO:     Application startup complete.
+api-1             | 2026-10-21T01:51:05.846984155Z INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+rag-1             | 2026-10-21T01:50:55.224275694Z INFO:     Started server process [1]
+rag-1             | 2026-10-21T01:50:55.224355270Z INFO:     Waiting for application startup.
+rag-1             | 2026-10-21T01:50:55.225371676Z INFO:     Application startup complete.
+rag-1             | 2026-10-21T01:50:55.232207505Z INFO:     Uvicorn running on http://0.0.0.0:8002 (Press CTRL+C to quit)
+rag-1             | 2026-10-21T01:50:55.673324986Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+rag-1             | 2026-10-21T01:50:59.747759404Z INFO:     warm-up done in 4.5s (embedder, BM25 index, reranker=True)
+chromadb-1        | 2026-10-21T01:50:55.359158202Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58236 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.364214132Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58228 - "GET /api/v2/heartbeat HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.370358888Z DEBUG:    [21-10-2026 01:50:55] Collection care_kb already exists, returning existing collection.
+chromadb-1        | 2026-10-21T01:50:55.371492608Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.378883645Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58228 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.634597844Z INFO:     [21-10-2026 01:50:55] 172.18.0.4:42946 - "GET /api/v2/auth/identity HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.665768541Z INFO:     [21-10-2026 01:50:55] 172.18.0.4:42948 - "GET /api/v2/tenants/default_tenant HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.670554852Z INFO:     [21-10-2026 01:50:55] 172.18.0.4:42948 - "GET /api/v2/tenants/default_tenant/databases/default_database HTTP/1.1" 200
+postgres-1        | 2026-10-21T01:50:33.371944567Z waiting for server to start....2026-10-21 01:50:33.371 UTC [42] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1        | 2026-10-21T01:50:33.377219659Z 2026-10-21 01:50:33.376 UTC [42] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1        | 2026-10-21T01:50:33.386062191Z 2026-10-21 01:50:33.385 UTC [45] LOG:  database system was shut down at 2026-10-21 01:50:33 UTC
+postgres-1        | 2026-10-21T01:50:33.395594103Z 2026-10-21 01:50:33.395 UTC [42] LOG:  database system is ready to accept connections
+postgres-1        | 2026-10-21T01:50:33.427381957Z  done
+postgres-1        | 2026-10-21T01:50:33.427472065Z server started
+postgres-1        | 2026-10-21T01:50:33.576747662Z CREATE DATABASE
+postgres-1        | 2026-10-21T01:50:33.577467013Z 
+postgres-1        | 2026-10-21T01:50:33.578589911Z 
+postgres-1        | 2026-10-21T01:50:33.578612148Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/001_schema.sql
+postgres-1        | 2026-10-21T01:50:33.618878737Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.634711891Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.651491740Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.668514187Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.687717150Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.694444490Z CREATE INDEX
+postgres-1        | 2026-10-21T01:50:33.708218269Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.714076189Z CREATE INDEX
+postgres-1        | 2026-10-21T01:50:33.731132606Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.744614971Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.762662472Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.768570971Z CREATE INDEX
+postgres-1        | 2026-10-21T01:50:33.781478696Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.796641273Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.809852308Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.823184379Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.836571632Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.842609830Z CREATE INDEX
+postgres-1        | 2026-10-21T01:50:33.853458501Z CREATE TABLE
+postgres-1        | 2026-10-21T01:50:33.853583409Z 
+postgres-1        | 2026-10-21T01:50:33.853597780Z 
+postgres-1        | 2026-10-21T01:50:33.853603598Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/002_seed_groups.sql
+postgres-1        | 2026-10-21T01:50:33.867188676Z INSERT 0 8
+postgres-1        | 2026-10-21T01:50:33.871404761Z INSERT 0 8
+postgres-1        | 2026-10-21T01:50:33.875424576Z INSERT 0 4
+postgres-1        | 2026-10-21T01:50:33.876351383Z 
+postgres-1        | 2026-10-21T01:50:33.876375838Z 
+chromadb-1        | 2026-10-21T01:50:55.676236234Z INFO:     [21-10-2026 01:50:55] 172.18.0.4:42946 - "GET /api/v2/heartbeat HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.684879241Z DEBUG:    [21-10-2026 01:50:55] Collection care_kb already exists, returning existing collection.
+chromadb-1        | 2026-10-21T01:50:55.686468482Z INFO:     [21-10-2026 01:50:55] 172.18.0.4:42946 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.918221900Z INFO:     [21-10-2026 01:50:55] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:55.964803496Z INFO:     [21-10-2026 01:50:55] 172.18.0.6:58228 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.056926534Z INFO:     [21-10-2026 01:50:56] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.215648539Z INFO:     [21-10-2026 01:50:56] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.348217818Z INFO:     [21-10-2026 01:50:56] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.602886835Z INFO:     [21-10-2026 01:50:56] 172.18.0.4:42946 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.625592149Z INFO:     [21-10-2026 01:50:56] 172.18.0.4:42946 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.663141770Z INFO:     [21-10-2026 01:50:56] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.699439092Z INFO:     [21-10-2026 01:50:56] 172.18.0.4:42946 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.735374052Z INFO:     [21-10-2026 01:50:56] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.760438492Z INFO:     [21-10-2026 01:50:56] 172.18.0.4:42946 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+postgres-1        | 2026-10-21T01:50:33.877502326Z waiting for server to shut down....2026-10-21 01:50:33.877 UTC [42] LOG:  received fast shutdown request
+postgres-1        | 2026-10-21T01:50:33.880195030Z 2026-10-21 01:50:33.880 UTC [42] LOG:  aborting any active transactions
+postgres-1        | 2026-10-21T01:50:33.887617233Z 2026-10-21 01:50:33.887 UTC [42] LOG:  background worker "logical replication launcher" (PID 48) exited with exit code 1
+postgres-1        | 2026-10-21T01:50:33.887765781Z 2026-10-21 01:50:33.887 UTC [43] LOG:  shutting down
+postgres-1        | 2026-10-21T01:50:33.890459214Z 2026-10-21 01:50:33.890 UTC [43] LOG:  checkpoint starting: shutdown immediate
+postgres-1        | 2026-10-21T01:50:33.964933145Z 2026-10-21 01:50:33.964 UTC [43] LOG:  checkpoint complete: wrote 972 buffers (5.9%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.028 s, sync=0.037 s, total=0.077 s; sync files=371, longest=0.004 s, average=0.001 s; distance=4682 kB, estimate=4682 kB; lsn=0/1989918, redo lsn=0/1989918
+postgres-1        | 2026-10-21T01:50:33.976946741Z 2026-10-21 01:50:33.976 UTC [42] LOG:  database system is shut down
+postgres-1        | 2026-10-21T01:50:33.977634857Z  done
+postgres-1        | 2026-10-21T01:50:33.977666046Z server stopped
+postgres-1        | 2026-10-21T01:50:33.979070119Z 
+postgres-1        | 2026-10-21T01:50:33.979087162Z PostgreSQL init process complete; ready for start up.
+postgres-1        | 2026-10-21T01:50:33.979091766Z 
+postgres-1        | 2026-10-21T01:50:34.014923900Z 2026-10-21 01:50:34.014 UTC [1] LOG:  starting PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+postgres-1        | 2026-10-21T01:50:34.015119548Z 2026-10-21 01:50:34.014 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+postgres-1        | 2026-10-21T01:50:34.015132674Z 2026-10-21 01:50:34.014 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+postgres-1        | 2026-10-21T01:50:34.021076853Z 2026-10-21 01:50:34.020 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+postgres-1        | 2026-10-21T01:50:34.029718035Z 2026-10-21 01:50:34.029 UTC [62] LOG:  database system was shut down at 2026-10-21 01:50:33 UTC
+postgres-1        | 2026-10-21T01:50:34.040030636Z 2026-10-21 01:50:34.039 UTC [1] LOG:  database system is ready to accept connections
+chromadb-1        | 2026-10-21T01:50:56.780244744Z INFO:     [21-10-2026 01:50:56] 172.18.0.6:58228 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.837533941Z INFO:     [21-10-2026 01:50:56] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.838492937Z INFO:     [21-10-2026 01:50:56] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:56.882915694Z INFO:     [21-10-2026 01:50:56] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:57.022578010Z INFO:     [21-10-2026 01:50:57] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:57.199701307Z INFO:     [21-10-2026 01:50:57] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:57.361897423Z INFO:     [21-10-2026 01:50:57] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:57.545121399Z INFO:     [21-10-2026 01:50:57] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:57.751292524Z INFO:     [21-10-2026 01:50:57] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:57.983113157Z INFO:     [21-10-2026 01:50:57] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:58.199097792Z INFO:     [21-10-2026 01:50:58] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:58.439193353Z INFO:     [21-10-2026 01:50:58] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:58.664623471Z INFO:     [21-10-2026 01:50:58] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:58.873704418Z INFO:     [21-10-2026 01:50:58] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:59.085986152Z INFO:     [21-10-2026 01:50:59] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:59.318236944Z INFO:     [21-10-2026 01:50:59] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:59.540234016Z INFO:     [21-10-2026 01:50:59] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:59.749577805Z INFO:     [21-10-2026 01:50:59] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:50:59.914285694Z INFO:     [21-10-2026 01:50:59] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.036203017Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.174496527Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.266562774Z INFO:     [21-10-2026 01:51:00] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.281659773Z INFO:     [21-10-2026 01:51:00] 172.18.0.6:58228 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.308349886Z INFO:     [21-10-2026 01:51:00] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.309630052Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.446707420Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.566508432Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.694334629Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.819547901Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:00.946327162Z INFO:     [21-10-2026 01:51:00] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.069131805Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.191520224Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.312850069Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.324460096Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.358150336Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.413806470Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.593547414Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.627797993Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.745598175Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.770366326Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.788025806Z INFO:     [21-10-2026 01:51:01] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.799409426Z INFO:     [21-10-2026 01:51:01] 172.18.0.6:58228 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.819256140Z INFO:     [21-10-2026 01:51:01] 172.18.0.6:58228 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.867331243Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:01.898388304Z INFO:     [21-10-2026 01:51:01] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.008191648Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.039438683Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.164190569Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.198794801Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.316161867Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.344847085Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.463860942Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.500200786Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.620197889Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.651522312Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.773993998Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.809926947Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.927934632Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:02.965315140Z INFO:     [21-10-2026 01:51:02] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.132845412Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.177968734Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.290155181Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.315992950Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.463084908Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.494631609Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.604148523Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.621630354Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.722552834Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.752519493Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.850749825Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.884499608Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.977407583Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:03.993075714Z INFO:     [21-10-2026 01:51:03] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.129969544Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.157020084Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.283280714Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.304355659Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.432210826Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.475313487Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.602891965Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.618560424Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.713807387Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.738634349Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.836516325Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.870833347Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:04.979994653Z INFO:     [21-10-2026 01:51:04] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.016891618Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.118944272Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.151581916Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.255306644Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.290312536Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.395213880Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.429890132Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.529019531Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.550986737Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.655798061Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.693237755Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.793327947Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.828666658Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.923970620Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:05.945423240Z INFO:     [21-10-2026 01:51:05] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.135322203Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.145048587Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.168248575Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.317658313Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.325151651Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.341654332Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.479773500Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.487439267Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.501340624Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.640823017Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.648625869Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.663960447Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.801040386Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.811585554Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.831538362Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.982696376Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:06.989334899Z INFO:     [21-10-2026 01:51:06] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.002186489Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.135460091Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.142244676Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.155502215Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.285351447Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.291774877Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.309863186Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.448884327Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.456271281Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.471879774Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.708029580Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.714983936Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.735471806Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.968912560Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.977833133Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:07.997793702Z INFO:     [21-10-2026 01:51:07] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.130157150Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.137693727Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.151251059Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.282286118Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.290473780Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.307274702Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.511410019Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.518332036Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.536220772Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.676258135Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.683642196Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.696046961Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.831079181Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.838467713Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:08.853108479Z INFO:     [21-10-2026 01:51:08] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.073871776Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.081231154Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.099109998Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.284520598Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.291066839Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.303592777Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.438375513Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.445360979Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.462122076Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.602164755Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.609211503Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.624164365Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.756188727Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.763382525Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.782252904Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.910337530Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:09.917785797Z INFO:     [21-10-2026 01:51:09] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.031431726Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.038464187Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.048879023Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.245953857Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.252494307Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.265660364Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.393043505Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.399722328Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.415757474Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.543742195Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.550221304Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.565427012Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.693564348Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.699924045Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.717501045Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.844599337Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.851110941Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.868608541Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:10.996842727Z INFO:     [21-10-2026 01:51:10] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.003974269Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.013281994Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.142223880Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.148971274Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.163095160Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.292660980Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.299417473Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.313876015Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.448337168Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.455241886Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.464178453Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.595233422Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:11.602257996Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+retrieval-eval-1  | 2026-10-21T01:50:54.683188965Z Failed to send telemetry event ClientStartEvent: capture() takes 1 positional argument but 3 were given
+retrieval-eval-1  | 2026-10-21T01:50:55.248119772Z 2026-10-21T01:50:55 [retrieval-eval] INFO questions=32 eval_snapshot=eval-ea1f4b5758c0 kb_snapshot=kb-db1ee2a637b0 modes=['vector', 'bm25', 'hybrid', 'rerank']
+retrieval-eval-1  | 2026-10-21T01:51:01.319667199Z 2026-10-21T01:51:01 [retrieval-eval] INFO vector  {'hit1': 0.781, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.868, 'n': 32}  (190 ms/query)
+retrieval-eval-1  | 2026-10-21T01:51:06.035574806Z 2026-10-21T01:51:06 [retrieval-eval] INFO bm25    {'hit1': 0.594, 'hit4': 0.812, 'recall4': 0.75, 'mrr': 0.718, 'n': 32}  (148 ms/query)
+retrieval-eval-1  | 2026-10-21T01:51:11.522369142Z 2026-10-21T01:51:11 [retrieval-eval] INFO hybrid  {'hit1': 0.719, 'hit4': 0.906, 'recall4': 0.865, 'mrr': 0.808, 'n': 32}  (172 ms/query)
+retrieval-eval-1  | 2026-10-21T01:51:49.544158005Z 2026-10-21T01:51:49 [retrieval-eval] INFO rerank  {'hit1': 0.812, 'hit4': 0.969, 'recall4': 0.891, 'mrr': 0.885, 'n': 32}  (1188 ms/query)
+retrieval-eval-1  | 2026-10-21T01:51:49.556446456Z 2026-10-21T01:51:49 [retrieval-eval] INFO wrote /artifacts/retrieval/eval.md
+chromadb-1        | 2026-10-21T01:51:11.620481716Z INFO:     [21-10-2026 01:51:11] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:13.063769801Z INFO:     [21-10-2026 01:51:13] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:13.071799738Z INFO:     [21-10-2026 01:51:13] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:13.087187496Z INFO:     [21-10-2026 01:51:13] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:14.493412005Z INFO:     [21-10-2026 01:51:14] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:14.500537776Z INFO:     [21-10-2026 01:51:14] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:14.512832689Z INFO:     [21-10-2026 01:51:14] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:15.801460918Z INFO:     [21-10-2026 01:51:15] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:15.808986853Z INFO:     [21-10-2026 01:51:15] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:15.823439020Z INFO:     [21-10-2026 01:51:15] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:16.763482617Z INFO:     [21-10-2026 01:51:16] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:16.770581935Z INFO:     [21-10-2026 01:51:16] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+frontend-1        | 2026-10-21T01:51:15.462737475Z /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+scope-eval-1      | 2026-10-21T01:50:32.955353456Z 2026-10-21T01:50:32 [scope-eval] INFO 24 questions: accuracy=1.0 recall=1.0 precision=1.0
+frontend-1        | 2026-10-21T01:51:15.462866828Z /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+scope-eval-1      | 2026-10-21T01:50:32.955671624Z 2026-10-21T01:50:32 [scope-eval] INFO wrote /artifacts/retrieval/scope_eval.md
+frontend-1        | 2026-10-21T01:51:15.465160574Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+frontend-1        | 2026-10-21T01:51:15.473993369Z 10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+frontend-1        | 2026-10-21T01:51:15.503454593Z 10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf
+frontend-1        | 2026-10-21T01:51:15.503877356Z /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+frontend-1        | 2026-10-21T01:51:15.504377910Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+frontend-1        | 2026-10-21T01:51:15.511583708Z 20-envsubst-on-templates.sh: Running envsubst on /etc/nginx/templates/default.conf.template to /etc/nginx/conf.d/default.conf
+frontend-1        | 2026-10-21T01:51:15.517888461Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+frontend-1        | 2026-10-21T01:51:15.520470742Z /docker-entrypoint.sh: Configuration complete; ready for start up
+frontend-1        | 2026-10-21T01:51:15.545028188Z 2026/10/21 01:51:15 [notice] 1#1: using the "epoll" event method
+frontend-1        | 2026-10-21T01:51:15.545101401Z 2026/10/21 01:51:15 [notice] 1#1: nginx/1.27.5
+frontend-1        | 2026-10-21T01:51:15.545108147Z 2026/10/21 01:51:15 [notice] 1#1: built by gcc 14.2.0 (Alpine 14.2.0) 
+frontend-1        | 2026-10-21T01:51:15.545112633Z 2026/10/21 01:51:15 [notice] 1#1: OS: Linux 6.12.111+deb13-cloud-amd64
+frontend-1        | 2026-10-21T01:51:15.545117013Z 2026/10/21 01:51:15 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1024:524288
+frontend-1        | 2026-10-21T01:51:15.546386808Z 2026/10/21 01:51:15 [notice] 1#1: start worker processes
+frontend-1        | 2026-10-21T01:51:15.546403666Z 2026/10/21 01:51:15 [notice] 1#1: start worker process 36
+frontend-1        | 2026-10-21T01:51:15.546408115Z 2026/10/21 01:51:15 [notice] 1#1: start worker process 37
+frontend-1        | 2026-10-21T01:51:15.546583983Z 2026/10/21 01:51:15 [notice] 1#1: start worker process 38
+frontend-1        | 2026-10-21T01:51:15.546588295Z 2026/10/21 01:51:15 [notice] 1#1: start worker process 39
+chromadb-1        | 2026-10-21T01:51:16.788278104Z INFO:     [21-10-2026 01:51:16] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:17.882600292Z INFO:     [21-10-2026 01:51:17] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:17.889928193Z INFO:     [21-10-2026 01:51:17] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:17.902138330Z INFO:     [21-10-2026 01:51:17] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:19.021099686Z INFO:     [21-10-2026 01:51:19] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:19.027983184Z INFO:     [21-10-2026 01:51:19] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:19.041023245Z INFO:     [21-10-2026 01:51:19] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:20.027569292Z INFO:     [21-10-2026 01:51:20] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:20.035293994Z INFO:     [21-10-2026 01:51:20] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:20.055906988Z INFO:     [21-10-2026 01:51:20] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:21.116167232Z INFO:     [21-10-2026 01:51:21] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:21.120893628Z INFO:     [21-10-2026 01:51:21] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:21.135141577Z INFO:     [21-10-2026 01:51:21] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:22.078360156Z INFO:     [21-10-2026 01:51:22] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:22.089930027Z INFO:     [21-10-2026 01:51:22] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:22.114432214Z INFO:     [21-10-2026 01:51:22] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:23.170958096Z INFO:     [21-10-2026 01:51:23] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:23.179816794Z INFO:     [21-10-2026 01:51:23] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:23.196793766Z INFO:     [21-10-2026 01:51:23] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:24.464720414Z INFO:     [21-10-2026 01:51:24] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:24.475430219Z INFO:     [21-10-2026 01:51:24] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:24.488602745Z INFO:     [21-10-2026 01:51:24] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:25.502087345Z INFO:     [21-10-2026 01:51:25] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:25.508368071Z INFO:     [21-10-2026 01:51:25] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:25.524010003Z INFO:     [21-10-2026 01:51:25] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:26.426109169Z INFO:     [21-10-2026 01:51:26] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:26.432925567Z INFO:     [21-10-2026 01:51:26] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:26.450141068Z INFO:     [21-10-2026 01:51:26] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:28.422446767Z INFO:     [21-10-2026 01:51:28] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:28.429663256Z INFO:     [21-10-2026 01:51:28] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:28.441190388Z INFO:     [21-10-2026 01:51:28] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:30.392732123Z INFO:     [21-10-2026 01:51:30] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:30.399750855Z INFO:     [21-10-2026 01:51:30] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:30.414397830Z INFO:     [21-10-2026 01:51:30] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:31.911049284Z INFO:     [21-10-2026 01:51:31] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:31.919586185Z INFO:     [21-10-2026 01:51:31] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:31.937830047Z INFO:     [21-10-2026 01:51:31] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:33.749235533Z INFO:     [21-10-2026 01:51:33] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:33.755981177Z INFO:     [21-10-2026 01:51:33] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:33.768022126Z INFO:     [21-10-2026 01:51:33] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:35.274091871Z INFO:     [21-10-2026 01:51:35] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:35.280562960Z INFO:     [21-10-2026 01:51:35] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:35.296155593Z INFO:     [21-10-2026 01:51:35] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:36.302905682Z INFO:     [21-10-2026 01:51:36] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:36.313138984Z INFO:     [21-10-2026 01:51:36] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:36.331253807Z INFO:     [21-10-2026 01:51:36] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:37.456181081Z INFO:     [21-10-2026 01:51:37] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:37.461700388Z INFO:     [21-10-2026 01:51:37] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:37.479700322Z INFO:     [21-10-2026 01:51:37] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:38.537072082Z INFO:     [21-10-2026 01:51:38] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:38.543823635Z INFO:     [21-10-2026 01:51:38] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:39.617366521Z INFO:     [21-10-2026 01:51:39] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:39.625035973Z INFO:     [21-10-2026 01:51:39] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:39.636006526Z INFO:     [21-10-2026 01:51:39] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:40.710835937Z INFO:     [21-10-2026 01:51:40] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:40.717988815Z INFO:     [21-10-2026 01:51:40] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:40.731492728Z INFO:     [21-10-2026 01:51:40] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:41.516535326Z INFO:     [21-10-2026 01:51:41] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:41.523214477Z INFO:     [21-10-2026 01:51:41] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:41.539825581Z INFO:     [21-10-2026 01:51:41] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:42.554490913Z INFO:     [21-10-2026 01:51:42] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:42.561938071Z INFO:     [21-10-2026 01:51:42] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:42.576052437Z INFO:     [21-10-2026 01:51:42] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:43.580191527Z INFO:     [21-10-2026 01:51:43] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:43.586731552Z INFO:     [21-10-2026 01:51:43] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:43.604637237Z INFO:     [21-10-2026 01:51:43] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:44.735258964Z INFO:     [21-10-2026 01:51:44] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:44.740883140Z INFO:     [21-10-2026 01:51:44] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:44.757948240Z INFO:     [21-10-2026 01:51:44] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:45.905164286Z INFO:     [21-10-2026 01:51:45] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:45.913191872Z INFO:     [21-10-2026 01:51:45] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:45.924091744Z INFO:     [21-10-2026 01:51:45] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:46.863017876Z INFO:     [21-10-2026 01:51:46] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:46.870197842Z INFO:     [21-10-2026 01:51:46] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:46.886029198Z INFO:     [21-10-2026 01:51:46] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:48.017941973Z INFO:     [21-10-2026 01:51:48] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:48.025382658Z INFO:     [21-10-2026 01:51:48] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:48.039883940Z INFO:     [21-10-2026 01:51:48] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:48.623383759Z INFO:     [21-10-2026 01:51:48] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/query HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:48.630560033Z INFO:     [21-10-2026 01:51:48] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:48.639096875Z INFO:     [21-10-2026 01:51:48] 172.18.0.2:47664 - "POST /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/get HTTP/1.1" 200
+chromadb-1        | 2026-10-21T01:51:49.553743156Z INFO:     [21-10-2026 01:51:49] 172.18.0.2:47664 - "GET /api/v2/tenants/default_tenant/databases/default_database/collections/50388c29-b89a-4820-aa4d-a8c32a0b8d6d/count HTTP/1.1" 200

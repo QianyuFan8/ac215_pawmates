@@ -1,5 +1,5 @@
 {
-  "created_at": "2026-10-21T01:36:53+00:00",
+  "created_at": "2026-10-21T01:51:49+00:00",
   "kb_snapshot": "kb-db1ee2a637b0",
   "embed_model": "all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)",
   "reranker": "cross-encoder/ms-marco-MiniLM-L6-v2 (onnx)",
@@ -29,7 +29,7 @@
         "mrr": 0.958,
         "n": 12
       },
-      "ms_per_query": 209.0
+      "ms_per_query": 189.6
     },
     "bm25": {
       "all": {
@@ -53,7 +53,7 @@
         "mrr": 0.792,
         "n": 12
       },
-      "ms_per_query": 173.5
+      "ms_per_query": 147.5
     },
     "hybrid": {
       "all": {
@@ -77,7 +77,7 @@
         "mrr": 1.0,
         "n": 12
       },
-      "ms_per_query": 198.6
+      "ms_per_query": 171.5
     },
     "rerank": {
       "all": {
@@ -101,7 +101,7 @@
         "mrr": 1.0,
         "n": 12
       },
-      "ms_per_query": 1411.5
+      "ms_per_query": 1188.2
     }
   },
   "per_question": [
