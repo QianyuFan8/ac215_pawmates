@@ -46,10 +46,12 @@ def _fmt_attrs(et, a):
 
 def collect(pet_id: str, start: date, end: date) -> dict:
     pet = q("SELECT * FROM pets WHERE pet_id=%s", (pet_id,), one=True)
+    # the dates are the caregiver's calendar days: a bare ::date would cut at UTC midnight (8 PM in New York)
     events = q("""SELECT e.*, array_agg(ev.message_id ORDER BY ev.message_id) AS msgs
                   FROM events e JOIN event_evidence ev USING (event_id)
-                  WHERE e.pet_id=%s AND e.status='confirmed' AND e.occurred_start::date BETWEEN %s AND %s
-                  GROUP BY e.event_id ORDER BY e.occurred_start""", (pet_id, start, end))
+                  WHERE e.pet_id=%s AND e.status='confirmed'
+                    AND (e.occurred_start AT TIME ZONE %s)::date BETWEEN %s AND %s
+                  GROUP BY e.event_id ORDER BY e.occurred_start""", (pet_id, config.TZ.key, start, end))
     pending = q("""SELECT p.* FROM pending_actions p JOIN messages m USING (message_id)
                    WHERE m.pet_id=%s AND p.state='open'""", (pet_id,))
     return {"pet": pet, "events": events, "pending": pending, "start": start, "end": end}

@@ -36,3 +36,14 @@ def test_pet_profile_names_the_pet_with_sex_and_age():
 
 def test_pet_profile_with_only_a_name():
     assert pet_profile({"name": "Tom", "species": None}, date(2026, 10, 1)) == "Pet: Tom (pet)"
+
+
+def test_report_dates_are_caregiver_calendar_days(monkeypatch):
+    """8:12 PM in New York is already the next day in UTC; the report must still count it on the caregiver's day."""
+    from app import config, report
+    calls = []
+    monkeypatch.setattr(report, "q", lambda sql, params=(), one=False: calls.append((sql, params)) or ({} if one else []))
+    report.collect("p1", date(2026, 6, 30), date(2026, 10, 20))
+    sql, params = calls[1]
+    assert "AT TIME ZONE %s)::date BETWEEN" in sql
+    assert params == ("p1", config.TZ.key, date(2026, 6, 30), date(2026, 10, 20))
