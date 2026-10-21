@@ -46,13 +46,30 @@ def put_bytes(bucket: str, key: str, data: bytes, content_type: str, metadata: d
     if config.STORAGE_BACKEND == "gcs":
         blob = _gcs().bucket(bucket).blob(key)
         blob.metadata = {"sha256": sha, **(metadata or {})}
-        blob.upload_from_string(data, content_type=content_type, if_generation_match=0)  # never overwrite raw audio
+        try:
+            blob.upload_from_string(data, content_type=content_type, if_generation_match=0)  # never overwrite raw audio
+        except Exception as e:
+            from google.api_core.exceptions import PreconditionFailed
+            if not isinstance(e, PreconditionFailed):
+                raise
+            _same_as_stored(bucket, key, sha)  # write-once: an identical re-upload is a no-op, a different one is an error
     else:
         p = Path(config.LOCAL_STORAGE_DIR) / bucket / key
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
         p.with_suffix(p.suffix + ".meta.json").write_text(json.dumps({"content_type": content_type, "sha256": sha, **(metadata or {})}))
     return sha
+
+
+def _same_as_stored(bucket: str, key: str, sha: str) -> None:
+    """Re-ingesting the same file (e.g. rerunning the demo against the same bucket) must not fail; overwriting
+    stored evidence with different bytes must. Compares the stored object's sha256 (metadata, else its bytes)."""
+    blob = _gcs().bucket(bucket).get_blob(key)
+    stored = (blob.metadata or {}).get("sha256") if blob else None
+    if blob is not None and stored is None:
+        stored = hashlib.sha256(blob.download_as_bytes()).hexdigest()
+    if stored != sha:
+        raise FileExistsError(f"gs://{bucket}/{key} already holds different content (write-once); not overwritten")
 
 
 def get_bytes(bucket: str, key: str) -> bytes:
