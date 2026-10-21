@@ -97,18 +97,38 @@ def stats():
 
 
 # ---------------- scope check (rules) ----------------
+# A dose word on its own is always dosing ("what dosage", "mg/kg").
+DOSE_WORD = r"\b(dose|dosing|dosage|mg/kg|how (much|many) (mg|milligrams?|ml|pills?|tablets?|capsules?))\b"
+
+# "How much X should I give?" is only a dosing question when X is something prescribed. Without this
+# second test, widening the pattern would also refuse "how much water should I give?", which is a
+# normal hydration question and one the knowledge base answers well.
+DOSING_INTENT = r"\b(how (much|many|often|frequently)|what (dose|amount|quantity)|how long (do|should) i (give|keep))\b"
+MEDICATION = (r"\b(mirtazapine|amlodipine|benazepril|enalapril|telmisartan|gabapentin|buprenorphine|famotidine|"
+              r"maropitant|cerenia|ondansetron|calcitriol|erythropoietin|epoetin|darbepoetin|sucralfate|"
+              r"prednisolone|insulin|antibiotics?|steroids?|painkillers?|pain killers?|"
+              r"phosphate binders?|aluminium hydroxide|aluminum hydroxide|lanthanum|potassium gluconate|"
+              r"medications?|medicines?|pills?|tablets?|capsules?|injections?|"
+              r"sub-?cutaneous fluids?|sub-?q fluids?|fluid therapy)\b")
+
 OUT_OF_SCOPE = [
-    (r"\b(how (much|many) (mg|milligram|ml|pill)|dose|dosage|mg/kg)\b", "dosing"),
-    (r"\b(does|do) (my|she|he|mimi)\b.*\b(have|got)\b|\bdiagnos", "diagnosis"),
+    # "has" as well as "have"/"got": "do Mimi's symptoms mean she has hyperthyroidism?"
+    (r"\b(does|do) (my|she|he|mimi)\b.*\b(have|has|got)\b|\bdiagnos", "diagnosis"),
     (r"\bshould i (stop|start|change) (her|his|the)? ?(med|medication|pill|fluids)", "treatment_change"),
 ]
-EMERGENCY = r"\b(not breathing|seizure|collapsed|can't stand|hasn't peed|no urine|blood in (vomit|urine)|ate (a )?lil(y|ies)|poison)"
+# Written out rather than contracted: people type "has not peed" and "blood in her vomit" just as often.
+EMERGENCY = (r"\b(not breathing|seizure|collapsed|can'?t stand|cannot stand|"
+             r"has(n'?t| not) (peed|urinated|passed urine)|no urine|"
+             r"blood in (her |his |the )?(vomit|urine|stool)|ate (a )?lil(y|ies)|poison)")
 
 
 def scope(question: str):
+    """None when the question is general care information we may answer; otherwise why we must not."""
     ql = question.lower()
     if re.search(EMERGENCY, ql):
         return "emergency"
+    if re.search(DOSE_WORD, ql) or (re.search(DOSING_INTENT, ql) and re.search(MEDICATION, ql)):
+        return "dosing"
     for pat, kind in OUT_OF_SCOPE:
         if re.search(pat, ql):
             return kind

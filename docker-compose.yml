@@ -141,6 +141,13 @@ services:
     depends_on:
       kb-embed-load: {condition: service_completed_successfully}
 
+  scope-eval:
+    <<: *rag-image
+    command: ["python", "-m", "pipeline.eval_scope"]
+    environment: *rag-env
+    volumes: ["./artifacts:/artifacts"]
+    restart: "no"        # pure rules: needs neither ChromaDB nor an LLM, so it runs straight away
+
   # ---------------- application services ----------------
   rag:
     <<: *rag-image

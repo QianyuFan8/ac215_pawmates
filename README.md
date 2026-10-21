@@ -56,7 +56,7 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 | `api-service/` | `src/api-service` | ✅ | `api` :8000, `case-ingest` job |
 | `data-collector/` | `src/data-collector` | ✅ | `data-collector` job |
 | `data-processor/` | `src/data-processor` | ✅ | `kb-preprocess`, `kb-embed-load` jobs |
-| `model-deploy/` | `src/rag-service` | ✅ (named for what it serves) | `rag` :8002, `retrieval-demo`, `retrieval-eval` jobs |
+| `model-deploy/` | `src/rag-service` | ✅ (named for what it serves) | `rag` :8002, `retrieval-demo`, `retrieval-eval`, `scope-eval` jobs |
 | `frontend-app/` | `src/frontend-app` | ✅ (no `pyproject.toml`: nginx + static JS, no Python) | `frontend` :8080 |
 | `deployment/` | `src/deployment` | ✅ | `deployment` toolbox (profile `deploy`) |
 | `mcp-service/` | – | not needed yet: no external agent calls our tools in this milestone | |
@@ -75,6 +75,7 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 | kb-embed-load | betterpaws-data-processor | job | chunks → MiniLM embeddings → ChromaDB |
 | retrieval-demo | betterpaws-rag | job | example queries → hybrid retrieval + rerank → retrieved context (evidence) |
 | retrieval-eval | betterpaws-rag | job | 32 labelled questions → vector vs BM25 vs hybrid vs rerank metrics |
+| scope-eval | betterpaws-rag | job | 24 labelled questions → does the guard refuse dosing / diagnosis / emergencies, and only those? |
 | rag | betterpaws-rag | service :8002 | hybrid retrieval (vector + BM25, RRF) + ONNX reranker + cited answer (Gemini, or extractive) |
 | case-ingest | betterpaws-api | job | FCKD voice notes → storage → agent → Postgres → visit report PDF |
 | api | betterpaws-api | service :8000 | agent, reports, groups, newsletter; Speech-to-Text + Cloud Storage |

@@ -24,7 +24,9 @@ DATASETS = {
                 ["data-collector (validates, uploads to gs://.../snapshots/<id>/)",
                  "data-processor: kb-preprocess -> kb-embed-load (stamps kb_snapshot into ChromaDB)",
                  "rag-service: rag, retrieval-demo, retrieval-eval (read the collection)"]),
-    "rag_eval": ("knowledge_base/eval", "*.jsonl", "eval", ["rag-service: retrieval-eval"]),
+    "rag_eval": ("knowledge_base/eval", "*.jsonl", "eval",
+                 ["rag-service: retrieval-eval (retrieval_gold.jsonl)",
+                  "rag-service: scope-eval (scope_gold.jsonl)"]),
     "fckd_case01": ("data/observations/fckd_case01", "*", "case",
                     ["api-service: case-ingest", "tools/evaluate_case.py", "tools/asr_wer_eval.py"]),
 }
