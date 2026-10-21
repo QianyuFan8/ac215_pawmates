@@ -1,2 +1,2 @@
-2026-10-17T23:19:23 [kb-embed-load] INFO loaded 157 chunks, kb snapshot=kb-db1ee2a637b0
-2026-10-17T23:19:38 [kb-embed-load] INFO embedded + upserted 157 vectors into 'care_kb' in 15.3s (model: all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction))
+2026-10-21T01:35:26 [kb-embed-load] INFO loaded 157 chunks, kb snapshot=kb-db1ee2a637b0
+2026-10-21T01:35:44 [kb-embed-load] INFO embedded + upserted 157 vectors into 'care_kb' in 17.8s (model: all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction))

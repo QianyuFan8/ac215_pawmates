@@ -1,14 +1,14 @@
-2026-10-17T23:19:51 [case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=local stt=gold transcripts
-2026-10-17T23:19:51 [case-ingest] INFO m01 done                 ['new']
-2026-10-17T23:19:51 [case-ingest] INFO m02 done                 ['new', 'new']
-2026-10-17T23:19:51 [case-ingest] INFO m03 done                 ['correction']
-2026-10-17T23:19:51 [case-ingest] INFO m04 done                 ['new']
-2026-10-17T23:19:52 [case-ingest] INFO m05 needs_clarification  ['clarify']
-2026-10-17T23:19:52 [case-ingest] INFO m06 done                 ['new']
-2026-10-17T23:19:52 [case-ingest] INFO m07 done                 ['new']
-2026-10-17T23:19:52 [case-ingest] INFO m08 done                 ['duplicate']
-2026-10-17T23:19:52 [case-ingest] INFO m09 done                 ['new']
-2026-10-17T23:19:52 [case-ingest] INFO m10 done                 ['conflict']
-2026-10-17T23:19:52 [case-ingest] INFO m11 done                 ['new']
-2026-10-17T23:19:52 [case-ingest] INFO m12 query                ['query']
-2026-10-17T23:19:52 [case-ingest] INFO events in DB=8  visit report -> file:///var/betterpaws/storage/ac215-project-betterpaws/reports/pets/p_mimi/rp_56e826b2.pdf (+ artifacts/case/visit_report.pdf)
+2026-10-21T01:35:59 [case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=gcs stt=google
+2026-10-21T01:36:09 [case-ingest] INFO m01 done                 ['new']
+2026-10-21T01:36:20 [case-ingest] INFO m02 done                 ['new', 'new']
+2026-10-21T01:36:35 [case-ingest] INFO m03 done                 ['correction']
+2026-10-21T01:36:45 [case-ingest] INFO m04 done                 ['new']
+2026-10-21T01:36:54 [case-ingest] INFO m05 needs_clarification  ['clarify']
+2026-10-21T01:37:02 [case-ingest] INFO m06 done                 ['new']
+2026-10-21T01:37:15 [case-ingest] INFO m07 done                 ['new', 'new']
+2026-10-21T01:37:23 [case-ingest] INFO m08 done                 ['supplement']
+2026-10-21T01:37:32 [case-ingest] INFO m09 done                 ['new']
+2026-10-21T01:37:38 [case-ingest] INFO m10 done                 ['conflict']
+2026-10-21T01:37:51 [case-ingest] INFO m11 done                 ['new', 'new', 'new']
+2026-10-21T01:37:57 [case-ingest] INFO m12 query                ['query']
+2026-10-21T01:38:09 [case-ingest] INFO events in DB=11  visit report -> gs://ac215-project-509923-betterpaws/reports/pets/p_mimi/rp_1f9e9a29.pdf (+ artifacts/case/visit_report.pdf)

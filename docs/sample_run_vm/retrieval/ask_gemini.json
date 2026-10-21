@@ -1,0 +1,29 @@
+{
+    "answer": "To help your cat with kidney disease drink more, you should ensure constant access to fresh water and replace it regularly, as cats prefer fresh water [1]. You can also offer various fresh water sources, flavored water, and water fountains [2]. Feeding wet food, or making sure at least 50 percent of their diet is wet food, is preferred over dry food to help with hydration [1][2]. In some cases, cats may need subcutaneous fluids administered at home or a drip in a hospital [2]. Please consult your veterinarian for specific recommendations regarding your pet's care.",
+    "citations": [
+        {
+            "n": 1,
+            "title": "Bladder and Kidney Stones",
+            "publisher": "Cornell Feline Health Center, Cornell University College of Veterinary Medicine",
+            "url": "https://www.vet.cornell.edu/node/4057",
+            "section": "Prevention",
+            "score": 0.696,
+            "rerank": 3.148,
+            "chunk_id": "cornell_kidney_stones::005"
+        },
+        {
+            "n": 2,
+            "title": "Chronic kidney disease (CKD) in cats",
+            "publisher": "International Cat Care",
+            "url": "https://icatcare.org/articles/chronic-kidney-disease-ckd-in-cats",
+            "section": "Treatment",
+            "score": 0.747,
+            "rerank": 2.112,
+            "chunk_id": "icatcare_ckd::004"
+        }
+    ],
+    "sufficient": true,
+    "scope": null,
+    "generator": "google/gemini-3.5-flash",
+    "latency_ms": 6816
+}

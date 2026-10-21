@@ -1,7 +1,7 @@
-betterpaws-api:local              4dfd55fef526        635MB          157MB   U    
-betterpaws-data-collector:local   94635d8cf81c        551MB          133MB   U    
-betterpaws-data-processor:local   6f5fb97115c1       1.63GB          437MB   U    
-betterpaws-frontend:local         7b3b41ad545a       73.6MB           21MB   U    
-betterpaws-rag:local              bfa90f6d54b6       1.82GB          522MB   U    
+betterpaws-api:local              cfa1c78f0855        635MB          157MB   U    
+betterpaws-data-collector:local   31ccf20735be        551MB          133MB   U    
+betterpaws-data-processor:local   10753062be3d       1.63GB          437MB   U    
+betterpaws-frontend:local         d7c7270d6992       73.7MB           21MB   U    
+betterpaws-rag:local              42ecb27ed5c1       1.82GB          522MB   U    
 chromadb/chroma:0.6.3             e0e78dc7609a        673MB          149MB   U    
 postgres:16-alpine                721873c34ceb        420MB          117MB   U    

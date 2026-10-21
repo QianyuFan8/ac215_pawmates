@@ -1,13 +1,13 @@
 # Retrieval evaluation
 
-Generated 2026-10-17T23:20:31+00:00 - 32 labelled questions (`knowledge_base/eval/retrieval_gold.jsonl`), KB snapshot `kb-db1ee2a637b0`, 157 chunks. Candidates per retriever: 20, RRF k=60.
+Generated 2026-10-21T01:36:53+00:00 - 32 labelled questions (`knowledge_base/eval/retrieval_gold.jsonl`), KB snapshot `kb-db1ee2a637b0`, 157 chunks. Candidates per retriever: 20, RRF k=60.
 
 | Mode | Hit@1 | Hit@4 | Recall@4 | MRR@20 | Hit@1 paraphrase | Hit@1 keyword | ms/query |
 |---|---|---|---|---|---|---|---|
-| vector | 0.781 | 0.969 | 0.891 | 0.868 | 0.7 | 0.917 | 132.1 |
-| bm25 | 0.594 | 0.812 | 0.75 | 0.718 | 0.6 | 0.583 | 131.1 |
-| hybrid | 0.719 | 0.906 | 0.865 | 0.808 | 0.55 | 1.0 | 207.0 |
-| rerank | 0.812 | 0.969 | 0.891 | 0.885 | 0.7 | 1.0 | 1080.8 |
+| vector | 0.781 | 0.969 | 0.891 | 0.868 | 0.7 | 0.917 | 209.0 |
+| bm25 | 0.594 | 0.812 | 0.75 | 0.718 | 0.6 | 0.583 | 173.5 |
+| hybrid | 0.719 | 0.906 | 0.865 | 0.808 | 0.55 | 1.0 | 198.6 |
+| rerank | 0.812 | 0.969 | 0.891 | 0.885 | 0.7 | 1.0 | 1411.5 |
 
 ## First relevant rank per question
 

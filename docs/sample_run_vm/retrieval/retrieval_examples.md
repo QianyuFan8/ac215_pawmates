@@ -1,6 +1,6 @@
 # Retrieval examples
 
-Generated 2026-10-17T23:19:42+00:00 - collection `care_kb` (157 chunks), KB snapshot `kb-db1ee2a637b0`, embeddings: all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction). Pipeline: dense top-20 + BM25 top-20 -> RRF (k=60) -> reranker: cross-encoder/ms-marco-MiniLM-L6-v2 (onnx); top-3 shown.
+Generated 2026-10-21T01:35:48+00:00 - collection `care_kb` (157 chunks), KB snapshot `kb-db1ee2a637b0`, embeddings: all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction). Pipeline: dense top-20 + BM25 top-20 -> RRF (k=60) -> reranker: cross-encoder/ms-marco-MiniLM-L6-v2 (onnx); top-3 shown.
 Columns: `cos` = cosine similarity (the answer step needs >= 0.35), `vec`/`bm25` = rank in each retriever (- = not in its top 20), `rerank` = cross-encoder score.
 
 

@@ -1,6 +1,6 @@
 {
   "step": "data-collector",
-  "created_at": "2026-10-17T23:19:20+00:00",
+  "created_at": "2026-10-21T01:35:17+00:00",
   "mode": "curated",
   "snapshot_id": "kb-db1ee2a637b0",
   "files": 23,
@@ -239,5 +239,5 @@
       "errors": []
     }
   ],
-  "gcs_snapshot": null
+  "gcs_snapshot": "gs://ac215-project-509923-betterpaws/snapshots/kb-db1ee2a637b0/"
 }
