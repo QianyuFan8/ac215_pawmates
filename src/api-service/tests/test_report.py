@@ -1,5 +1,7 @@
 """Visit report summary citation check, no database:  cd src/api-service && uv run pytest"""
-from app.report import _check_citations
+from datetime import date
+
+from app.report import _check_citations, pet_profile
 
 VALID = {"m01", "m02", "m03", "m11"}
 
@@ -22,3 +24,15 @@ def test_sentence_citing_an_unknown_id_is_dropped():
 def test_nothing_left_returns_empty_so_the_template_is_used():
     assert _check_citations("Mimi seems fine overall. No changes noted.", VALID) == ""
     assert _check_citations("[m01][m03] [m11]", VALID) == ""     # bare ids are not a summary
+
+
+def test_pet_profile_names_the_pet_with_sex_and_age():
+    pet = {"name": "Mimi", "species": "cat", "breed": "Domestic shorthair", "sex": "female (spayed)",
+           "birth_date": date(2013, 5, 1), "conditions": [{"name": "chronic kidney disease"}]}
+    line = pet_profile(pet, date(2026, 10, 1))
+    assert line == "Pet: Mimi (Domestic shorthair cat, female (spayed), 13 years old)"
+    assert "kidney" not in line                     # diagnoses stay out of the summary prompt
+
+
+def test_pet_profile_with_only_a_name():
+    assert pet_profile({"name": "Tom", "species": None}, date(2026, 10, 1)) == "Pet: Tom (pet)"

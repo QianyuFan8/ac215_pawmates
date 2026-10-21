@@ -1,7 +1,7 @@
 # BetterPaws Lite
 
 Single-user, voice + text prototype of BetterPaws (no images, no roles) for a cat with chronic kidney disease,
-on Google Cloud (`ac215-project`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
+on Google Cloud (`ac215-project-509923`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
 RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it (and Gemini via Vertex AI)
@@ -112,7 +112,7 @@ Files in [docs/screenshots/](docs/screenshots/). The first three are from the GC
 | Source data (care pages, demo case, labelled questions) | git: `knowledge_base/`, `data/observations/` |
 | Outputs of each run (raw snapshot, chunks, retrieval results, report, logs) | `artifacts/` on the machine (not in git); our VM run is copied to `docs/sample_run_vm/` |
 | Database rows, vectors | Docker volumes `pg-data` (PostgreSQL), `chroma-data` (ChromaDB); `docker compose down -v` deletes them |
-| Voice notes, report PDFs, KB copies | `STORAGE_BACKEND=local` (default, used in our VM run): Docker volume `local-storage`. `gcs`: private, versioned bucket `gs://ac215-project-betterpaws` (`audio/`, `reports/`, `kb/docs/`, `snapshots/<id>/`) |
+| Voice notes, report PDFs, KB copies | `STORAGE_BACKEND=local` (default, used in our VM run): Docker volume `local-storage`. `gcs`: private, versioned bucket `gs://ac215-project-509923-betterpaws` (`audio/`, `reports/`, `kb/docs/`, `snapshots/<id>/`) |
 | Dataset versions | `data/VERSIONS.json` (see PIPELINE.md §4) |
 
 Postgres stores only the location + sha256 of each audio file and report, not the file itself.

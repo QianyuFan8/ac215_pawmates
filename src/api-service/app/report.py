@@ -88,12 +88,27 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
     return "\n".join(lines), evidence
 
 
-SYS = """You write a concise pre-visit summary for a veterinarian from caregiver observations of a cat.
+SYS = """You write a concise pre-visit summary for a veterinarian from caregiver observations of a pet.
+The first line gives the pet's profile: refer to the pet by its name (not "the cat"), with pronouns that match its sex.
 Use ONLY the facts given. Every sentence must cite the bracketed message ids that support it, placed before the
-final period, e.g. "She vomited twice [m01][m03]." Plain sentences only: no Markdown, no bullet lists.
+final period, e.g. "Mimi vomited twice [m01][m03]." Plain sentences only: no Markdown, no bullet lists.
 Do not diagnose, interpret lab values, or recommend treatment. Keep uncertainties explicit. 4-7 sentences."""
 
 CITE = r"\[(m[\w-]+)\]"
+
+
+def pet_profile(pet: dict, on: date) -> str:
+    """One line naming the pet for the summary prompt. Diagnoses are left out on purpose, so the model
+    does not tie observations to a condition (the prompt forbids diagnosis)."""
+    parts = [pet.get("breed"), pet.get("species") or "pet"]
+    desc = " ".join(p for p in parts if p)
+    if pet.get("sex"):
+        desc += f", {pet['sex']}"
+    bd = pet.get("birth_date")
+    if bd:
+        years = on.year - bd.year - ((on.month, on.day) < (bd.month, bd.day))
+        desc += f", {years} years old"
+    return f"Pet: {pet['name']} ({desc})"
 
 
 def _check_citations(text: str, valid: set[str]) -> str:
@@ -115,7 +130,7 @@ def build(pet_id: str, start: date, end: date) -> dict:
     summary = ""
     if llm.available():
         try:
-            summary = _check_citations(llm.chat_text(SYS, facts), valid)
+            summary = _check_citations(llm.chat_text(SYS, f"{pet_profile(d['pet'], end)}\n\n{facts}"), valid)
         except Exception:
             summary = ""
     if not summary:

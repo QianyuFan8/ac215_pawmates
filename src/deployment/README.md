@@ -1,13 +1,13 @@
 # deployment
 
-Infrastructure for Google Cloud (project `ac215-project`), packaged as a container so nobody has to install
+Infrastructure for Google Cloud (project `ac215-project-509923`), packaged as a container so nobody has to install
 the Google Cloud CLI: the image has a pinned `google-cloud-cli` and ssh; the steps are short bash scripts.
 It is a tool, not part of the pipeline, so `docker compose up` does not start it (compose profile `deploy`).
 
 ```bash
 docker compose run --rm --service-ports deployment
 # inside the container (the repo is mounted at /app, your gcloud login is kept in ~/.config/gcloud on the laptop)
-gcloud auth login && gcloud config set project ac215-project
+gcloud auth login && gcloud config set project ac215-project-509923
 bash src/deployment/create_vm.sh rita   # then: bash src/deployment/ssh_vm.sh rita
 ```
 
