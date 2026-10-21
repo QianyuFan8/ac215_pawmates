@@ -1,7 +1,7 @@
 """Visit report summary citation check, no database:  cd src/api-service && uv run pytest"""
 from datetime import date
 
-from app.report import _check_citations, pet_profile
+from app.report import _check_citations, _fmt_attrs, pet_profile
 
 VALID = {"m01", "m02", "m03", "m11"}
 
@@ -47,3 +47,17 @@ def test_report_dates_are_caregiver_calendar_days(monkeypatch):
     sql, params = calls[1]
     assert "AT TIME ZONE %s)::date BETWEEN" in sql
     assert params == ("p1", config.TZ.key, date(2026, 6, 30), date(2026, 10, 20))
+
+
+def test_appetite_trend_without_amount_is_not_reported_as_zero():
+    # m11 "Her appetite is much better today" -> a trend-only event; it used to render as "ate ~0% (meal)"
+    assert _fmt_attrs("appetite", {"trend": "better"}) == "trend better"
+    assert "0%" not in _fmt_attrs("appetite", {"trend": "better"})
+
+
+def test_appetite_with_amount_meal_and_trend():
+    assert _fmt_attrs("appetite", {"meal": "breakfast", "fraction_eaten": 1.0}) == "ate ~100% (breakfast)"
+    assert _fmt_attrs("appetite", {"meal": "dinner", "fraction_eaten": 0.8}) == "ate ~80% (dinner)"
+    assert _fmt_attrs("appetite", {"meal": "breakfast", "fraction_eaten": 0.5, "trend": "decreased"}) \
+        == "ate ~50% (breakfast); trend decreased"
+    assert _fmt_attrs("appetite", {"fraction_eaten": 0.0}) == "ate ~0%"          # a reported 0% stays 0%

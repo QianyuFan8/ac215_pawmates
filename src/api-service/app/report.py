@@ -27,7 +27,15 @@ def _fmt_attrs(et, a):
     if et == "vomiting":
         return ", ".join(x for x in [a.get("content"), f"amount {a['amount']}" if a.get("amount") else None, a.get("context")] if x)
     if et == "appetite":
-        return f"ate ~{int(a.get('fraction_eaten', 0) * 100)}% ({a.get('meal', 'meal')}); trend {a.get('trend', 'n/a')}"
+        # only what was reported: a trend-only note ("appetite is better") must not become "ate ~0%"
+        parts = []
+        if a.get("fraction_eaten") is not None:
+            parts.append(f"ate ~{round(a['fraction_eaten'] * 100)}%" + (f" ({a['meal']})" if a.get("meal") else ""))
+        elif a.get("meal"):
+            parts.append(a["meal"])
+        if a.get("trend"):
+            parts.append(f"trend {a['trend']}")
+        return "; ".join(parts) or "appetite noted"
     if et == "urination":
         return f"{a.get('clump_count', '?')} {a.get('clump_size', '')} clumps; {a.get('trend', '')}".strip("; ")
     if et == "water_intake":
