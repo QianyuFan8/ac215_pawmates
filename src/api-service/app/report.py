@@ -9,8 +9,9 @@ import re
 import uuid
 from datetime import date, datetime
 
+from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
-from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
@@ -54,7 +55,11 @@ def collect(pet_id: str, start: date, end: date) -> dict:
                   GROUP BY e.event_id ORDER BY e.occurred_start""", (pet_id, config.TZ.key, start, end))
     pending = q("""SELECT p.* FROM pending_actions p JOIN messages m USING (message_id)
                    WHERE m.pet_id=%s AND p.state='open'""", (pet_id,))
-    return {"pet": pet, "events": events, "pending": pending, "start": start, "end": end}
+    # the notes behind every [m..] marker, so the exported PDF carries its own evidence
+    cited = sorted({m for e in events for m in e["msgs"]} | {p["message_id"] for p in pending})
+    messages = q("""SELECT message_id, submitted_at, modality, transcript, asr_confidence
+                    FROM messages WHERE message_id = ANY(%s) ORDER BY submitted_at""", (cited,)) if cited else []
+    return {"pet": pet, "events": events, "pending": pending, "messages": messages, "start": start, "end": end}
 
 
 def facts_markdown(d: dict) -> tuple[str, dict]:
@@ -144,7 +149,7 @@ def build(pet_id: str, start: date, end: date) -> dict:
           f"## Summary\n{summary}\n\n{facts}\n\n_Caregiver-reported observations; not a diagnosis. "
           f"Bracketed ids link to the original voice notes._")
     rid = "rp_" + uuid.uuid4().hex[:8]
-    pdf = render_pdf(md)
+    pdf = render_pdf(md, d["messages"])
     key = f"reports/pets/{pet_id}/{rid}.pdf"
     storage.put_bytes(config.GCS_BUCKET_FILES, key, pdf, "application/pdf")
     q("""INSERT INTO reports(report_id, pet_id, period_start, period_end, summary_md, evidence_map, pdf_bucket, pdf_key)
@@ -152,17 +157,53 @@ def build(pet_id: str, start: date, end: date) -> dict:
     return {"report_id": rid, "markdown": md, "evidence": evidence, "pdf_key": key}
 
 
-def render_pdf(md: str) -> bytes:
+def _xml_escape(t: str) -> str:
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def evidence_markdown(messages: list[dict]) -> str:
+    """An appendix carrying the note behind every [m..] marker.
+
+    The PDF leaves the app - it goes to a vet, by email or on paper - so a citation that only works
+    inside BetterPaws is not evidence. Each entry is a named destination the markers jump to."""
+    if not messages:
+        return ""
+    lines = ["", "## Evidence", "", "_The caregiver notes behind the citations above. "
+             "Each heading is the target of its [id] marker._", ""]
+    for m in messages:
+        kind = "voice note" if m["modality"] == "audio" else "typed note"
+        conf = f", ASR confidence {float(m['asr_confidence']):.2f}" if m.get("asr_confidence") else ""
+        lines.append(f"ANCHOR:{m['message_id']}|{m['submitted_at'].astimezone(config.TZ):%a %-d %b, %-I:%M %p} "
+                     f"- {kind}{conf}")
+        lines.append(f'> {(m["transcript"] or "(no transcript)").strip()}')
+        lines.append("")
+    return "\n".join(lines)
+
+
+def render_pdf(md: str, messages: list[dict] | None = None) -> bytes:
     ss = getSampleStyleSheet()
+    quote = ParagraphStyle("quote", parent=ss["Normal"], leftIndent=14, textColor=colors.HexColor("#333333"),
+                           spaceBefore=2, spaceAfter=8, fontName="Helvetica-Oblique")
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch)
+    doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
+                            title="Visit report", author="BetterPaws")
     flow = []
-    for line in md.splitlines():
+    for line in (md + evidence_markdown(messages or [])).splitlines():
         if not line.strip():
             flow.append(Spacer(1, 6)); continue
         html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", line)
         html = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"<i>\1</i>", html)   # not the _ inside ids like [msg_80292e28]
-        html = re.sub(r"(\[m[\w-]+\])", r'<font color="#2a7f62" size="8">\1</font>', html)
+        # [m01] jumps to the matching entry in the Evidence appendix, inside the PDF, with no server needed
+        html = re.sub(r"\[(m[\w-]+)\]",
+                      r'<link href="#\1" color="#2a7f62"><font size="8">[\1]</font></link>', html)
+        if line.startswith("ANCHOR:"):
+            mid, _, label = line[len("ANCHOR:"):].partition("|")
+            flow.append(Paragraph(f'<a name="{mid}"/><b>[{mid}]</b> <font size="8" color="#6b7b75">'
+                                  f'{_xml_escape(label)}</font>', ss["Normal"]))
+            continue
+        if line.startswith("> "):
+            flow.append(Paragraph(_xml_escape(line[2:]), quote))
+            continue
         if line.startswith("# "):
             flow.append(Paragraph(html[2:], ss["Title"]))
         elif line.startswith("## "):
