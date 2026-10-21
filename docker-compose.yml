@@ -197,7 +197,7 @@ services:
     image: betterpaws-deployment:${TAG:-local}
     pull_policy: build             # `docker compose up` always rebuilds from current code (cached)
     environment:
-      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-ac215-project}
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT:-ac215-project-509923}
     volumes:
       - ./:/app                                        # justfile + scripts
       - ${HOME}/.config/gcloud:/root/.config/gcloud    # your gcloud login stays on your laptop, outside the repo

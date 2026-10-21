@@ -109,12 +109,12 @@ files. The same files give the same ID on every machine, and any edit gives a ne
 * At run time every job recomputes the ID and stamps it into its output: `artifacts/kb/manifest.json`,
   the ChromaDB collection metadata (`kb_snapshot`, `embed_model`, `chunker`), and `artifacts/case/case_ingest.json`.
   So `GET /stats` on rag shows exactly which KB version the vector DB holds.
-* On GCP (`STORAGE_BACKEND=gcs`) data-collector freezes the KB in `gs://ac215-project-betterpaws/snapshots/<snapshot-id>/`.
+* On GCP (`STORAGE_BACKEND=gcs`) data-collector freezes the KB in `gs://ac215-project-509923-betterpaws/snapshots/<snapshot-id>/`.
 * Code version: the evidence in `docs/sample_run_vm/` is committed to the `milestone2` branch, so git history
   ties each run to its code. To also stamp images with the commit:
   `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d` (label `org.opencontainers.image.revision`; default `dev`).
 * Why not DVC yet: the data is 2.9 MB and lives in git. Once the team records real audio (hundreds of MB),
-  move `data/observations` to DVC with remote `gs://ac215-project-betterpaws/dvc`; the snapshot IDs stay as
+  move `data/observations` to DVC with remote `gs://ac215-project-509923-betterpaws/dvc`; the snapshot IDs stay as
   the cross-check.
 
 ## 5. RAG pipeline

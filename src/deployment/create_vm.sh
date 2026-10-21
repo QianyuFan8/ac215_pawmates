@@ -2,7 +2,7 @@
 # Create your own dev VM (Ubuntu 24.04; Docker + git installed at first boot):  bash src/deployment/create_vm.sh rita
 set -euo pipefail
 NAME="${1:?usage: create_vm.sh <your name>}"
-PROJECT="${GOOGLE_CLOUD_PROJECT:-ac215-project}"
+PROJECT="${GOOGLE_CLOUD_PROJECT:-ac215-project-509923}"
 ZONE="${GCP_ZONE:-us-east1-b}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 gcloud compute instances create "bp-dev-$NAME" --project="$PROJECT" --zone="$ZONE" \

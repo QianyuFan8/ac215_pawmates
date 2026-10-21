@@ -3,7 +3,7 @@
 # Inside the deployment container FORWARD_BIND=0.0.0.0, so `docker compose run --service-ports` passes the ports through.
 set -euo pipefail
 NAME="${1:?usage: ssh_vm.sh <your name>}"
-PROJECT="${GOOGLE_CLOUD_PROJECT:-ac215-project}"
+PROJECT="${GOOGLE_CLOUD_PROJECT:-ac215-project-509923}"
 ZONE="${GCP_ZONE:-us-east1-b}"
 B="${FORWARD_BIND:+$FORWARD_BIND:}"
 gcloud compute ssh "bp-dev-$NAME" --project="$PROJECT" --zone="$ZONE" -- \

@@ -3,7 +3,7 @@
 #   - APIs, one shared bucket (audio/ reports/ kb/ snapshots/), Artifact Registry repo,
 #   - service account `bp-vm` that every team VM runs as (no JSON keys anywhere).
 set -euo pipefail
-PROJECT="${1:-ac215-project}"; REGION="${2:-us-east1}"; BUCKET="${3:-${PROJECT}-betterpaws}"
+PROJECT="${1:-ac215-project-509923}"; REGION="${2:-us-east1}"; BUCKET="${3:-${PROJECT}-betterpaws}"
 gcloud config set project "$PROJECT"
 
 gcloud services enable compute.googleapis.com storage.googleapis.com speech.googleapis.com aiplatform.googleapis.com \
