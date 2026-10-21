@@ -46,8 +46,15 @@ async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(N
     data = await file.read()
     mid = "msg_" + uuid.uuid4().hex[:8]
     now = datetime.now(config.TZ)
+    if config.STT_BACKEND == "none":
+        # the default in .env.example: the feature exists but this deployment has no speech backend
+        raise HTTPException(503, "Voice notes are turned off in this deployment (STT_BACKEND=none). "
+                                 "Type the note instead.")
     aid, uri = store_audio(mid, config.DEMO_PET_ID, now, data, content_type=file.content_type or "audio/wav")  # 1. raw audio -> Cloud Storage
-    asr = stt.transcribe(data, uri)                                                                          # 2. Google Speech-to-Text v2
+    try:
+        asr = stt.transcribe(data, uri)                                                                      # 2. Google Speech-to-Text v2
+    except Exception as e:
+        raise HTTPException(502, f"Speech-to-Text failed ({type(e).__name__}). Type the note instead.")
     save_message(mid, config.DEMO_PET_ID, now, "audio", asr["text"], aid, reply_to, asr.get("model"), asr.get("confidence"))
     return {"transcript": asr["text"], "low_confidence_words": asr.get("low_confidence_words", []),
             **run_agent(mid, config.DEMO_PET_ID, asr["text"], now, reply_to)}
