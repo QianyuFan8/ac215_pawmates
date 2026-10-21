@@ -2,8 +2,18 @@
 server {
   listen ${PORT};
   client_max_body_size 25m;
+
+  # Docker gives the api container a new IP every time it is recreated, and nginx resolves a literal
+  # upstream once at start-up and then caches it for the life of the process. So `docker compose up -d
+  # --build api` - which recreates api but leaves frontend alone - left every /api/ call returning 502
+  # until the frontend happened to be restarted too. Resolving through a variable defers the lookup to
+  # request time. DNS_RESOLVER is Docker's embedded DNS by default; on Cloud Run there is no Docker
+  # network, so the deployment overrides it with the metadata resolver.
+  resolver ${DNS_RESOLVER} ipv6=off valid=10s;
+
   location /api/ {
-    proxy_pass ${API_URL};
+    set $upstream ${API_URL};
+    proxy_pass $upstream$request_uri;          # $request_uri keeps the /api/ prefix and the query string
     proxy_ssl_server_name on;
     proxy_set_header Host $proxy_host;
     proxy_read_timeout 180s;

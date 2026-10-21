@@ -113,7 +113,7 @@ jobs:
           gcloud run deploy bp-frontend --region "$REGION" --image "$REGISTRY/frontend:$TAG" --port 8080 \
             --memory 256Mi --allow-unauthenticated \
             --service-account "bp-frontend@${PROJECT_ID}.iam.gserviceaccount.com" \
-            --set-env-vars "API_URL=${API_URL}"
+            --set-env-vars "API_URL=${API_URL},DNS_RESOLVER=169.254.169.254"
           echo "App: $(gcloud run services describe bp-frontend --region "$REGION" --format='value(status.url)')" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Seed job (schema + demo case + KB upload/ingest)
