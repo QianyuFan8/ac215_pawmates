@@ -267,7 +267,7 @@ voice note, then export PDF), Ask (cited RAG answers), Groups / Newsletter.
 | Report | builds the visit report from Postgres; every line cites its voice notes | [05_app_report.png](docs/screenshots/05_app_report.png) |
 | Ask | rag: hybrid retrieval + rerank → cited answer | [06_app_ask.png](docs/screenshots/06_app_ask.png) |
 | Groups | recommends support groups from the pet's conditions | [07_app_groups.png](docs/screenshots/07_app_groups.png) |
-| Newsletter | local pet news by ZIP code | [08_app_newsletter.png](docs/screenshots/08_app_newsletter.png) |
+| Newsletter | ZIP → town (zippopotam.us) → Google News RSS for adoption events, shelters, cats (last 30 days); the searches take turns so each contributes, repeats removed, 30 items, cached 6 h. Google News has no location filter, so the radius sets the search area: 5 mi = town name required, 10 mi = town + state, 25 mi = plus state-wide | [08_app_newsletter.png](docs/screenshots/08_app_newsletter.png) |
 
 **Changes since Milestone 1:** single user and no photos (roles and image evidence moved to later
 milestones). Speech-to-text runs on Google Speech-to-Text instead of a self-hosted model; Whisper is kept

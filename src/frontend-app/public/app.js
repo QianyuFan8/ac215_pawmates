@@ -307,7 +307,9 @@ $("#loadnews").onclick = () => busy($("#loadnews"), "Loading", async () => {
   $("#newslist").innerHTML = `<span class="spin"></span>Fetching local news...`;
   try {
     const r = await api(`/api/newsletter?zip=${encodeURIComponent($("#zip").value)}&radius=${encodeURIComponent($("#radius").value)}`, { timeout: 40000 });
-    $("#newslist").innerHTML = (r.fallback ? "<p class='muted small'>Live sources unavailable - showing saved items.</p>" : "") +
+    const area = (r.items[0] && r.items[0].area) || `ZIP ${r.zip}`;
+    $("#newslist").innerHTML = `<p class='muted small'>Within ${esc(r.radius)} mi: ${esc(area)} (${esc(r.scope || "")})</p>` +
+      (r.fallback ? "<p class='muted small'>Live sources unavailable - showing saved items.</p>" : "") +
       (r.items.map((i) => `<div class="card"><a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.title)}</a><div class="small muted">${esc(i.source || "")} - ${esc(i.published || "")} - ${esc(i.area || "")}</div></div>`).join("")
         || "<p class='muted'>No items for this area.</p>");
   } catch (e) {

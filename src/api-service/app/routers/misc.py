@@ -146,6 +146,40 @@ def report_msg(msg_id: int):
 # ---------------- newsletter ----------------
 NEWS_TIMEOUT_S = 5        # per request
 NEWS_BUDGET_S = 18        # total, so a slow network cannot hang the Newsletter tab
+NEWS_TOPICS = ("pet adoption event", "animal shelter", "cats")
+
+
+def news_scope(radius: int) -> str:
+    return "town only" if radius <= 5 else "town and surroundings" if radius <= 10 else "town and the whole state"
+
+
+def news_queries(city: str, state_abbr: str, state_name: str, radius: int) -> list[str]:
+    """Google News RSS searches by keyword only: it does not know where an article happened, so a distance
+    cannot be measured. The radius widens the search area instead:
+      <= 5 mi   the town's name must appear ("Boston" in quotes)
+      <= 10 mi  town + state, unquoted (Google also returns nearby places)
+      >  10 mi  the same, plus state-wide searches"""
+    if radius <= 5:
+        return [f'{t} "{city}" {state_abbr}' for t in NEWS_TOPICS]
+    queries = [f"{t} {city} {state_abbr}" for t in NEWS_TOPICS]
+    if radius > 10:
+        queries += [f"{t} {state_name}" for t in NEWS_TOPICS[:2]]
+    return queries
+
+
+def merge_news(per_query: list[list[dict]], limit: int = 30) -> list[dict]:
+    """Take results from each search in turn (1st of each, then 2nd of each, ...), dropping repeated titles,
+    so every search contributes before the cap - otherwise the first search alone fills all 30 slots."""
+    seen, out = set(), []
+    for rank in range(max((len(x) for x in per_query), default=0)):
+        for results in per_query:
+            if rank < len(results):
+                it = results[rank]
+                key = (it["title"] or "").split(" - ")[0].lower()   # same story from another outlet
+                if key not in seen:
+                    seen.add(key)
+                    out.append(it)
+    return out[:limit]
 
 
 def _fetch_news(zip_code: str, radius: int) -> list[dict]:
@@ -153,8 +187,8 @@ def _fetch_news(zip_code: str, radius: int) -> list[dict]:
     z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S).json()
     place = z["places"][0]
     city, state = place["place name"], place["state abbreviation"]
-    items = []
-    for query in (f"pet adoption event {city} {state}", f"animal shelter {city} {state}", f"cats {city} {state}"):
+    per_query = []
+    for query in news_queries(city, state, place["state"], radius):
         if time.time() > deadline:        # keep whatever we already have
             break
         url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
@@ -162,16 +196,10 @@ def _fetch_news(zip_code: str, radius: int) -> list[dict]:
             root = ET.fromstring(httpx.get(url, timeout=NEWS_TIMEOUT_S).text)
         except Exception:                 # one bad feed must not lose the others
             continue
-        for it in root.iter("item"):
-            items.append({"title": it.findtext("title"), "link": it.findtext("link"),
-                          "published": it.findtext("pubDate"), "source": it.findtext("source"),
-                          "query": query, "area": f"{city}, {state}"})
-    seen, out = set(), []
-    for it in items:  # dedupe by normalized title
-        key = (it["title"] or "").split(" - ")[0].lower()
-        if key not in seen:
-            seen.add(key); out.append(it)
-    return out[:30]
+        per_query.append([{"title": it.findtext("title"), "link": it.findtext("link"),
+                           "published": it.findtext("pubDate"), "source": it.findtext("source"),
+                           "query": query, "area": f"{city}, {state}"} for it in root.iter("item")])
+    return merge_news(per_query)
 
 
 @router.get("/newsletter", tags=["newsletter"])
@@ -179,15 +207,16 @@ def newsletter(zip: str | None = None, radius: int = 10):
     zip_code = zip or q("SELECT zip_code FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)["zip_code"]
     c = q("SELECT * FROM newsletter_cache WHERE zip_code=%s AND radius_mi=%s", (zip_code, radius), one=True)
     if c and c["fetched_at"] > datetime.now(timezone.utc) - timedelta(hours=6):
-        return {"zip": zip_code, "cached": True, "items": c["items"]}
+        return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": True, "items": c["items"]}
     try:
         items = _fetch_news(zip_code, radius)
     except Exception as e:  # offline / API down -> fallback file
         import json, os
         fp = os.path.join(config.DATA_DIR, "newsletter_fallback.json")
         items = json.load(open(fp)) if os.path.exists(fp) else []
-        return {"zip": zip_code, "cached": False, "fallback": True, "error": str(e), "items": items}
+        return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "fallback": True,
+                "error": str(e), "items": items}
     q("""INSERT INTO newsletter_cache(zip_code, radius_mi, items) VALUES (%s,%s,%s)
          ON CONFLICT (zip_code, radius_mi) DO UPDATE SET items=EXCLUDED.items, fetched_at=now()""",
       (zip_code, radius, J(items)))
-    return {"zip": zip_code, "cached": False, "items": items}
+    return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "items": items}
