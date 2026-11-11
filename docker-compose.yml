@@ -159,6 +159,7 @@ services:
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
       RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.35}
       RAG_MODE: ${RAG_MODE:-rerank}
     depends_on:

@@ -17,6 +17,9 @@ import vectordb
 RAG_MODE = os.getenv("RAG_MODE", "rerank")                          # vector | bm25 | hybrid | rerank
 MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.35"))
 LLM_KEY = "" if os.getenv("LLM_API_KEY", "") in ("", "none") else os.getenv("LLM_API_KEY")
+# How much Gemini "thinks" before answering. Writing a cited summary of given passages needs no reasoning:
+# minimal skips it (about half the time, same answers). Empty = the model's default (e.g. for OpenAI models).
+REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "")
 _creds = None
 
 app = FastAPI(title="BetterPaws RAG")
@@ -203,6 +206,7 @@ def answer(body: AskIn):
             from openai import OpenAI
             cli = OpenAI(base_url=os.getenv("LLM_BASE_URL"), api_key=llm_api_key())
             r = cli.chat.completions.create(model=os.getenv("LLM_MODEL", "gpt-4o-mini"), temperature=0.1,
+                                            **({"reasoning_effort": REASONING_EFFORT} if REASONING_EFFORT else {}),
                                             messages=[{"role": "system", "content": SYS},
                                                       {"role": "user", "content": f"QUESTION: {body.question}\n\nPASSAGES:\n{ctx}"}])
             text, generator = r.choices[0].message.content, os.getenv("LLM_MODEL")

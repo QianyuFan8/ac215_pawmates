@@ -82,3 +82,17 @@ def test_search_fills_stage_timings(monkeypatch):
     tm = {}
     retrieval.search("water", mode="rerank", timings=tm)
     assert set(tm) == {"vector_ms", "bm25_ms", "rerank_ms"}
+
+
+def test_reasoning_effort_sent_only_when_set(monkeypatch):
+    from types import SimpleNamespace as NS
+    import openai
+    seen = []
+    completion = NS(choices=[NS(message=NS(content="Offer water [1]."))])
+    monkeypatch.setattr(openai, "OpenAI", lambda **kw: NS(chat=NS(completions=NS(
+        create=lambda **k: seen.append(k) or completion))))
+    monkeypatch.setattr(app, "llm_api_key", lambda: "static-key")
+    for effort in ("minimal", ""):
+        monkeypatch.setattr(app, "REASONING_EFFORT", effort)
+        _client(monkeypatch, "static-key").post("/answer", json={"question": "How can my cat drink more water?"})
+    assert seen[0]["reasoning_effort"] == "minimal" and "reasoning_effort" not in seen[1]

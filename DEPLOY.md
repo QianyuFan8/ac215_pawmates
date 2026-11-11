@@ -24,7 +24,7 @@ jobs: bp-kb-load (knowledge base → chromadb)   betterpaws-seed (schema + demo 
 |---|---|---|---|---|---|
 | `bp-frontend` | `frontend` (nginx) | service | public | `bp-frontend` | 1 CPU, 256 MiB, 0–2 instances |
 | `bp-api` | `api` (FastAPI) | service | public | `bp-api` | 1 CPU, 1 GiB, 0–3 instances, 20 requests each |
-| `bp-rag` | `rag` (FastAPI) | service | private: only `bp-api` | `bp-rag` | 1 CPU, 2 GiB, 0–2 instances |
+| `bp-rag` | `rag` (FastAPI) | service | private: only `bp-api` | `bp-rag` | 2 CPU, 2 GiB, 0–2 instances |
 | `bp-chromadb` | `chromadb/chroma:0.6.3` | service | private: only `bp-rag` | `bp-chroma` | 1 CPU, 1 GiB, exactly 1 instance |
 | `bp-kb-load` | `data-processor` | job | — | `bp-rag` | chunk + embed + load the knowledge base |
 | `betterpaws-seed` | `api` | job | — | `bp-api` | schema + demo user/pet + case01 → visit report |
@@ -146,6 +146,7 @@ service → **Revisions** → pick an older one → **Manage traffic**. Or deplo
 | Image tag | `TAG` env, default the git commit (`-dirty` if uncommitted changes) | `abc1234` |
 | Gemini | `LLM_API_KEY=adc`, `LLM_MODEL=google/gemini-3.5-flash`, `LLM_BASE_URL` = Vertex OpenAI-compatible endpoint | bp-api, bp-rag |
 | Retrieval | `RAG_MODE=rerank`, `RAG_MIN_SCORE=0.35`, `RAG_COLLECTION=care_kb` | bp-rag |
+| Answer speed | `LLM_REASONING_EFFORT=minimal` (Gemini skips its thinking phase), 2 CPUs for the reranker | bp-rag |
 | Storage, speech | `STORAGE_BACKEND=gcs`, `GCS_BUCKET=ac215-project-509923-betterpaws`, `STT_BACKEND=google` | bp-api |
 | Database | `DATABASE_URL` from secret `betterpaws-db-url` (Cloud SQL socket `/cloudsql/...`) | bp-api, seed |
 | Service URLs | `CHROMA_URL`, `RAG_URL`, `API_URL`: looked up with `gcloud run services describe` at deploy time | |

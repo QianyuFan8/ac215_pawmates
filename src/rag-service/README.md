@@ -28,7 +28,7 @@ docker compose up --build rag retrieval-demo retrieval-eval      # starts data-c
 
 Environment: `CHROMA_URL`, `RAG_COLLECTION` (care_kb), `EMBED_BACKEND` (must match data-processor),
 `RAG_MODE` (vector | bm25 | hybrid | rerank, default rerank), `RAG_CANDIDATES` (20), `RAG_RRF_K` (60),
-`RAG_RERANK` (1/0), `RERANK_MODEL_DIR`, `RAG_MIN_SCORE`, `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` (empty key = extractive answers).
+`RAG_RERANK` (1/0), `RERANK_MODEL_DIR`, `RAG_MIN_SCORE`, `LLM_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL` (empty key = extractive answers), `LLM_REASONING_EFFORT` (`minimal` for Gemini: no thinking phase, about twice as fast; empty = model default).
 
 ## Dependencies and tests
 
