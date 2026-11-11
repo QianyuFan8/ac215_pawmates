@@ -5,8 +5,18 @@
 
 `store` is any object implementing the Store protocol below: PgStore (app/agent/pg_store.py)
 in the service, MemStore (tools/evaluate_case.py) for offline evaluation.
+
+Several caregivers per pet (msg["user_id"] = the note's author):
+  - decide + apply for one pet run under `store.pet_lock(pet_id)` (when the store has one), so two caregivers
+    reporting the same episode at the same moment cannot both create it; the slow extraction stays outside the lock
+  - a pending item records who should answer it (`assignees`); a correction of another caregiver's value is a
+    conflict assigned to them (reconcile.decide)
+  - confirming a "new" proposal re-checks the history first: if another caregiver logged the episode meanwhile,
+    the note is added to their event as a duplicate instead of creating a second one
+  - a proposal made against an older version of its target event is refused (StaleProposal), except discarding it
 """
 import copy
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from typing import Protocol
 
@@ -14,6 +24,20 @@ from . import extract as ex
 from . import reconcile, timeparse
 
 AUTO_COMMIT = {"duplicate"}   # everything else waits for a tap on "Confirm" unless auto_confirm=True
+LEAVES_EVENT_AS_IS = {"discard", "keep_existing"}
+
+
+class StaleProposal(Exception):
+    """The target event changed after the proposal was made (another caregiver updated it)."""
+
+    def __init__(self, current: int, proposed: int):
+        super().__init__(f"Someone updated this event since (now v{current}, this proposal was made against "
+                         f"v{proposed}). Discard it and record the note again.")
+        self.current, self.proposed = current, proposed
+
+
+class AlreadyResolved(Exception):
+    """Someone else answered this pending item first."""
 
 
 class Store(Protocol):
@@ -21,16 +45,21 @@ class Store(Protocol):
     def get_event(self, event_id: str) -> dict: ...
     def create_event(self, pet_id: str, fields: dict, message_id: str, quote: str) -> str: ...
     def update_event(self, event_id: str, changes: dict, change_type: str, message_id: str, quote: str,
-                     uncertain: list[str] | None = None) -> None: ...
+                     uncertain: list[str] | None = None, changed_by: str | None = None) -> None: ...
     def add_evidence(self, event_id: str, message_id: str, relation: str, quote: str) -> None: ...
     def add_pending(self, message_id: str, kind: str, decision: str, target: str | None,
-                    candidate: dict, question: str | None, options: list) -> int: ...
+                    candidate: dict, question: str | None, options: list, assignees: list[str] = ()) -> int: ...
     def open_pending_for(self, message_id: str) -> list[dict]: ...
     def get_pending(self, pending_id: int) -> dict: ...
     def close_pending(self, pending_id: int, resolution: dict) -> None: ...
     def baseline(self, pet_id: str, m_type: str, before: datetime) -> dict | None: ...
     def events_of_type(self, pet_id: str, event_type: str, since: datetime) -> list[dict]: ...
     def conditions(self, pet_id: str) -> list: ...   # the pet's conditions -> its event types (app/conditions)
+    # optional: def pet_lock(self, pet_id: str) -> ContextManager
+
+
+def _lock(store, pet_id: str):
+    return store.pet_lock(pet_id) if hasattr(store, "pet_lock") else nullcontext()
 
 
 def _enrich(store: Store, pet_id: str, cand: dict):
@@ -43,6 +72,11 @@ def _enrich(store: Store, pet_id: str, cand: dict):
             cand["attributes"]["change_lb"] = round(v - bv, 2)
             cand["attributes"]["change_pct"] = round((v - bv) / bv * 100, 1)
         cand["attributes"].pop("stated_previous", None)
+
+
+def _history_around(store: Store, pet_id: str, cand: dict) -> list[dict]:
+    t0 = datetime.fromisoformat(cand["occurred_start"])
+    return store.history(pet_id, t0 - reconcile.WINDOW, t0 + reconcile.WINDOW)
 
 
 def _apply(store: Store, pet_id: str, msg: dict, cand: dict, d: dict) -> dict:
@@ -62,9 +96,18 @@ def _apply(store: Store, pet_id: str, msg: dict, cand: dict, d: dict) -> dict:
     raise ValueError(dec)
 
 
+def _pend_conflict(store: Store, msg: dict, cand: dict, d: dict, cues: dict) -> int:
+    pid = store.add_pending(msg["message_id"], "conflict", "conflict", d["target_event_id"],
+                            {**cand, "_decision": d, "_cues": cues}, d["question"],
+                            ["keep_existing", "use_new", "mark_uncertain"], assignees=d.get("assignees", []))
+    store.add_evidence(d["target_event_id"], msg["message_id"], "conflict", cand.get("quote", ""))
+    return pid
+
+
 def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict:
-    """msg: {message_id, pet_id, transcript, submitted_at (datetime), reply_to}"""
+    """msg: {message_id, pet_id, transcript, submitted_at (datetime), reply_to, user_id?, author_name?}"""
     pet_id, ref = msg["pet_id"], msg["submitted_at"]
+    author, author_name = msg.get("user_id"), msg.get("author_name")
     conds = store.conditions(pet_id) if hasattr(store, "conditions") else None
 
     # --- answer to an earlier clarification ---------------------------------------------
@@ -80,74 +123,120 @@ def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict
                     cand[k] = r[k]
             cand["attributes"].update({k: v for k, v in r.get("attributes", {}).items() if v})
             cand["quote"] = (cand.get("quote", "") + " | " + msg["transcript"]).strip(" |")
-            hist = store.history(pet_id, datetime.fromisoformat(cand["occurred_start"]) - reconcile.WINDOW,
-                                 datetime.fromisoformat(cand["occurred_start"]) + reconcile.WINDOW)
-            d = reconcile.decide(cand, hist, reply["cues"])
-            if d["decision"] == "clarify":
-                return {"message_id": msg["message_id"], "status": "needs_clarification", "items": [d]}
-            res = _apply(store, pet_id, msg, cand, d)
-            store.add_evidence(res["event_id"], msg["reply_to"], "clarification", p["candidate"].get("quote", ""))
-            store.close_pending(p["pending_id"], {"answered_by": msg["message_id"], **res})
+            with _lock(store, pet_id):
+                d = reconcile.decide(cand, _history_around(store, pet_id, cand), reply["cues"], author, author_name)
+                if d["decision"] == "clarify":
+                    return {"message_id": msg["message_id"], "status": "needs_clarification", "items": [d]}
+                if d["decision"] == "conflict":
+                    pid = _pend_conflict(store, msg, cand, d, reply["cues"])
+                    store.close_pending(p["pending_id"], {"answered_by": msg["message_id"], "decision": "conflict",
+                                                          "pending_id": pid})
+                    return {"message_id": msg["message_id"], "status": "needs_confirmation",
+                            "items": [{**d, "pending_id": pid}]}
+                res = _apply(store, pet_id, msg, cand, d)
+                store.add_evidence(res["event_id"], msg["reply_to"], "clarification", p["candidate"].get("quote", ""))
+                store.close_pending(p["pending_id"], {"answered_by": msg["message_id"], **res})
             return {"message_id": msg["message_id"], "status": "done", "items": [res]}
 
     # --- regular note -----------------------------------------------------------------------
-    x = ex.extract(msg["transcript"], ref, conditions=conds)
+    x = ex.extract(msg["transcript"], ref, conditions=conds)            # slow (LLM): outside the lock
     if x.get("is_question"):
         return {"message_id": msg["message_id"], "status": "query", "answer": answer_query(store, pet_id, x["query"], ref)}
 
     items, status = [], "done"
     created = set()   # events this note itself just created
-    for cand in x["candidates"]:
-        if not cand.get("event_type"):
-            continue
-        _enrich(store, pet_id, cand)
-        t0 = datetime.fromisoformat(cand["occurred_start"])
-        # facts stated together in one note (e.g. "finished her breakfast and most of her dinner") are separate
-        # facts, never a conflict or duplicate of each other: compare only against what was there before this note
-        hist = [e for e in store.history(pet_id, t0 - reconcile.WINDOW, t0 + reconcile.WINDOW) if e["event_id"] not in created]
-        d = reconcile.decide(cand, hist, x["cues"])
-        dec = d["decision"]
-        if dec == "clarify":
-            pid = store.add_pending(msg["message_id"], "clarify", dec, d.get("target_event_id"), cand, d["question"], [])
-            items.append({**d, "pending_id": pid}); status = "needs_clarification"
-        elif dec == "conflict":
-            pid = store.add_pending(msg["message_id"], "conflict", dec, d["target_event_id"], cand, d["question"],
-                                    ["keep_existing", "use_new", "mark_uncertain"])
-            store.add_evidence(d["target_event_id"], msg["message_id"], "conflict", cand.get("quote", ""))
-            items.append({**d, "pending_id": pid}); status = "needs_confirmation"
-        elif auto_confirm or dec in AUTO_COMMIT:
-            res = _apply(store, pet_id, msg, cand, d)
-            if dec == "new":
-                created.add(res["event_id"])
-            items.append(res)
-        else:
-            pid = store.add_pending(msg["message_id"], "confirm", dec, d.get("target_event_id"),
-                                    {**cand, "_decision": d}, None, ["confirm", "discard"])
-            items.append({**d, "pending_id": pid, "candidate": cand}); status = "needs_confirmation"
+    with _lock(store, pet_id):
+        for cand in x["candidates"]:
+            if not cand.get("event_type"):
+                continue
+            _enrich(store, pet_id, cand)
+            # facts stated together in one note (e.g. "finished her breakfast and most of her dinner") are separate
+            # facts, never a conflict or duplicate of each other: compare only against what was there before this note
+            hist = [e for e in _history_around(store, pet_id, cand) if e["event_id"] not in created]
+            d = reconcile.decide(cand, hist, x["cues"], author, author_name)
+            dec = d["decision"]
+            if dec == "clarify":
+                pid = store.add_pending(msg["message_id"], "clarify", dec, d.get("target_event_id"), cand, d["question"], [])
+                items.append({**d, "pending_id": pid}); status = "needs_clarification"
+            elif dec == "conflict":
+                pid = _pend_conflict(store, msg, cand, d, x["cues"])
+                items.append({**d, "pending_id": pid}); status = "needs_confirmation"
+            elif auto_confirm or dec in AUTO_COMMIT:
+                res = _apply(store, pet_id, msg, cand, d)
+                if dec == "new":
+                    created.add(res["event_id"])
+                items.append(res)
+            else:
+                pid = store.add_pending(msg["message_id"], "confirm", dec, d.get("target_event_id"),
+                                        {**cand, "_decision": d, "_cues": x["cues"]}, None, ["confirm", "discard"])
+                items.append({**d, "pending_id": pid, "candidate": cand}); status = "needs_confirmation"
     return {"message_id": msg["message_id"], "status": status, "items": items, "extraction": x}
 
 
-def resolve_pending(store: Store, pending_id: int, choice: str, msg_for_apply: dict) -> dict:
-    """choice: confirm | discard | keep_existing | use_new | mark_uncertain"""
-    p = store.get_pending(pending_id)
+def _alt_path(path: str) -> str:
+    """Where the competing values of a field are kept when the caregivers mark it uncertain."""
+    return f"{path}_alternatives" if path.startswith("attributes.") else "attributes.time_alternatives"
+
+
+def _conflicting_values(p: dict, ev: dict) -> dict:
+    """path -> [existing, proposed]. Older pending rows (before multi-caregiver) carry no _decision: recompute."""
     cand = p["candidate"]
-    if p["kind"] == "confirm":
-        if choice == "discard":
-            store.close_pending(pending_id, {"choice": "discard"}); return {"decision": "discarded"}
-        res = _apply(store, msg_for_apply["pet_id"], msg_for_apply, cand, cand["_decision"])
-    elif p["kind"] == "conflict":
-        ev = store.get_event(p["target_event_id"])
-        k = next(iter(reconcile._attr_diff(cand["attributes"], ev["attributes"])[1]))
-        if choice == "use_new":
-            store.update_event(ev["event_id"], {f"attributes.{k}": [ev["attributes"][k], cand["attributes"][k]]},
-                               "conflict_resolution", p["message_id"], cand.get("quote", ""))
-        elif choice == "mark_uncertain":
-            store.update_event(ev["event_id"], {f"attributes.{k}_alternatives": [None, [ev["attributes"][k], cand["attributes"][k]]]},
-                               "conflict_resolution", p["message_id"], cand.get("quote", ""), uncertain=[f"attributes.{k}"])
-        res = {"decision": f"conflict:{choice}", "event_id": ev["event_id"]}
-    else:
-        raise ValueError("clarifications are resolved by replying with reply_to")
-    store.close_pending(pending_id, {"choice": choice, **res})
+    cv = (cand.get("_decision") or {}).get("conflicting_values")
+    if cv:
+        return cv
+    _, changed = reconcile._attr_diff(cand["attributes"], ev["attributes"])
+    k = next(iter(changed))
+    return {f"attributes.{k}": changed[k]}
+
+
+def _current(ev: dict, path: str):
+    d = ev
+    for k in path.split("."):
+        d = (d or {}).get(k)
+    return d
+
+
+def resolve_pending(store: Store, pending_id: int, choice: str, msg_for_apply: dict) -> dict:
+    """choice: confirm | discard | keep_existing | use_new | mark_uncertain.
+    msg_for_apply: {message_id, pet_id} of the note that raised it, + user_id of whoever is resolving it."""
+    pet_id, resolver = msg_for_apply["pet_id"], msg_for_apply.get("user_id")
+    with _lock(store, pet_id):
+        p = store.get_pending(pending_id)          # read under the lock: two caregivers may tap at the same moment
+        if p["state"] != "open":
+            raise AlreadyResolved(pending_id)
+        if p["kind"] not in ("confirm", "conflict"):
+            raise ValueError("clarifications are resolved by replying with reply_to")
+        cand = p["candidate"]
+        if p.get("target_event_id") and p.get("target_version") and choice not in LEAVES_EVENT_AS_IS:
+            cur = store.get_event(p["target_event_id"])["version"]
+            if cur != p["target_version"]:
+                raise StaleProposal(cur, p["target_version"])
+        if p["kind"] == "confirm":
+            if choice == "discard":
+                store.close_pending(pending_id, {"choice": "discard"}); return {"decision": "discarded"}
+            d = cand["_decision"]
+            if d["decision"] == "new":
+                # another caregiver may have logged this episode while the proposal waited (events this same note
+                # created - another fact confirmed a moment ago - are not "someone else's" and are left out)
+                hist = [e for e in _history_around(store, pet_id, cand) if p["message_id"] not in e.get("_messages", [])]
+                again = reconcile.decide(cand, hist, cand.get("_cues") or {})
+                if again["decision"] == "duplicate":
+                    res = {**_apply(store, pet_id, msg_for_apply, cand, again), "redecided_from": "new"}
+                    store.close_pending(pending_id, {"choice": choice, **res})
+                    return res
+            res = _apply(store, pet_id, msg_for_apply, cand, d)
+        else:
+            ev = store.get_event(p["target_event_id"])
+            cv = _conflicting_values(p, ev)
+            if choice == "use_new":
+                store.update_event(ev["event_id"], {k: [_current(ev, k), new] for k, (_, new) in cv.items()},
+                                   "conflict_resolution", p["message_id"], cand.get("quote", ""), changed_by=resolver)
+            elif choice == "mark_uncertain":
+                alts = {_alt_path(k): [None, [_current(ev, k), new]] for k, (_, new) in cv.items() if k != "time_text"}
+                store.update_event(ev["event_id"], alts, "conflict_resolution", p["message_id"], cand.get("quote", ""),
+                                   uncertain=[k for k in cv if k != "time_text"], changed_by=resolver)
+            res = {"decision": f"conflict:{choice}", "event_id": ev["event_id"]}
+        store.close_pending(pending_id, {"choice": choice, **res})
     return res
 
 

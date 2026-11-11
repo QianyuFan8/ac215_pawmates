@@ -2,6 +2,15 @@
 
 Pure function (no DB) so it can be unit-tested against data/observations/*/events_gold.jsonl.
 decision ∈ new | duplicate | supplement | correction | conflict | clarify
+
+Several caregivers per pet. A history event may carry `_authors` (PgStore adds it, the offline MemStore does not):
+    {"created_by": user_id, "fields": {path: user_id who stated the current value}, "names": {user_id: name}}
+With it, and the note's `author`:
+  - a correction of a value another caregiver reported is NOT applied: it becomes a conflict for them to settle
+    (`assignees`), so nobody silently overwrites someone else's observation;
+  - a conflict with another caregiver's value is assigned to them, and the question names both people.
+A duplicate from another caregiver stays a duplicate: it corroborates the event (their note is added as evidence).
+Without `_authors` (single caregiver, offline evaluation) every decision is exactly as before.
 """
 from datetime import datetime, timedelta
 
@@ -30,6 +39,10 @@ def _overlap(a, b, slack=timedelta(0)):
     return as_ - slack <= be and bs - slack <= ae
 
 
+def _whole_days(a, b):
+    return a.get("time_certainty") == "day" and b.get("time_certainty") == "day"
+
+
 def _distance(a, b):
     (as_, ae), (bs, be) = _span(a), _span(b)
     ma, mb = as_ + (ae - as_) / 2, bs + (be - bs) / 2
@@ -53,8 +66,52 @@ def _attr_diff(cand_attrs: dict, ev_attrs: dict):
     return added, changed
 
 
-def decide(cand: dict, history: list[dict], cues: dict) -> dict:
-    """history: confirmed events of the same pet (any type), dicts with event fields."""
+def field_owner(e: dict, path: str) -> str | None:
+    """Who reported the current value at `path` (the creator unless a later version changed that field)."""
+    a = e.get("_authors") or {}
+    return (a.get("fields") or {}).get(path) or a.get("created_by")
+
+
+def _name(e: dict, uid: str | None, fallback: str = "someone") -> str:
+    return ((e.get("_authors") or {}).get("names") or {}).get(uid) or fallback
+
+
+def decide(cand: dict, history: list[dict], cues: dict, author: str | None = None,
+           author_name: str | None = None) -> dict:
+    """history: confirmed events of the same pet (any type), dicts with event fields.
+    author: user_id of the caregiver whose note this is (None = unknown, single-caregiver behaviour)."""
+    d = _decide(cand, history, cues)
+    if not author or d["decision"] not in ("correction", "conflict"):
+        return d
+    e = next(x for x in history if x["event_id"] == d["target_event_id"])
+    if not e.get("_authors"):
+        return d
+    paths = d.get("changes") if d["decision"] == "correction" else d["conflicting_values"]
+    # a value that was missing is not anyone's report: filling it in is fine
+    others = sorted({field_owner(e, p) for p, (old, _) in paths.items() if old not in (None, "")} - {author, None})
+    if not others:
+        return d                                    # correcting / contradicting only your own report
+    conflicting = {p: v for p, v in paths.items() if v[0] not in (None, "")}
+    return {"decision": "conflict", "target_event_id": e["event_id"], "conflicting_values": conflicting,
+            "reporter": cues.get("reporter", "self"), "assignees": others,
+            "reason": ["corrects_another_caregiver" if d["decision"] == "correction" else "contradicts_another_caregiver"],
+            "question": _named_conflict_q(e, conflicting, others, author_name or "this note", cues)}
+
+
+def _named_conflict_q(e, conflicting, others, author_name, cues):
+    path, (old, new) = next(iter(conflicting.items()))
+    field = path.split(".")[-1].replace("_", " ").replace("occurred start", "time")
+    if path == "occurred_start":
+        old, new = f"{_dt(old):%-I:%M %p}", f"{_dt(new):%-I:%M %p}"
+    who_old = " and ".join(_name(e, u) for u in others)
+    who_new = f"{author_name}'s {cues['reporter']}" if cues.get("hearsay") else author_name
+    extra = len([p for p in conflicting if p not in (path, "time_text")])     # time_text travels with occurred_start
+    more = f" (and {extra} more detail{'s' if extra > 1 else ''})" if extra else ""
+    return (f"{who_old} logged {e['event_type'].replace('_', ' ')} on {_dt(e['occurred_start']):%b %-d} with {field} = {old}; "
+            f"{who_new} says {new}{more}. Which is right, or should it be marked uncertain?")
+
+
+def _decide(cand: dict, history: list[dict], cues: dict) -> dict:
     same = [e for e in history if e["event_type"] == cand["event_type"] and e.get("status", "confirmed") == "confirmed"]
 
     if cand.get("time_certainty") == "ambiguous":
@@ -82,7 +139,9 @@ def decide(cand: dict, history: list[dict], cues: dict) -> dict:
                 changes["time_text"] = [e.get("time_text"), cand.get("time_text")]
             return {"decision": "correction", "target_event_id": e["event_id"], "changes": changes}
 
-    matches = [e for e in same if _overlap(cand, e, slack=SAME_EPISODE)]
+    # two whole-day reports ("today", "yesterday") are the same episode only on the same calendar day: with the
+    # 2 h slack, yesterday 00:00-23:59 used to touch today 00:00-23:59 and "2 bowls yesterday" merged into today
+    matches = [e for e in same if _overlap(cand, e, slack=timedelta(0) if _whole_days(cand, e) else SAME_EPISODE)]
     if cues.get("different") and not cues.get("maybe_logged"):
         matches = [e for e in matches if _distance(cand, e) < SAME_EPISODE] if cand.get("time_certainty") in ("exact", "approx") else []
     if not matches:

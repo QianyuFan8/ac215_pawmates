@@ -10,38 +10,11 @@ The agent runs rule-based (no LLM), so a note becomes a pending "confirm" propos
 """
 import os
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 DB = os.getenv("TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not DB, reason="set TEST_DATABASE_URL to a scratch database to run")
-INIT = Path(__file__).resolve().parents[4] / "db" / "init"
-
-
-@pytest.fixture(scope="module")
-def api():
-    import psycopg
-
-    from app import config, db, llm
-    with psycopg.connect(DB, autocommit=True) as conn:
-        conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-        for f in sorted(INIT.glob("*.sql")):
-            conn.execute(f.read_text())
-        conn.execute((INIT / "003_multi_caregiver.sql").read_text())      # migrations must be re-runnable
-        conn.execute("""INSERT INTO users(user_id, display_name, zip_code) VALUES
-                        ('u_rita','Rita','02115'), ('u_dan','Dan','02115'), ('u_sam','Sam',NULL), ('u_lee','Lee',NULL)""")
-    old_url, old_pool, old_avail = config.DATABASE_URL, db._pool, llm.available
-    config.DATABASE_URL, db._pool, llm.available = DB, None, lambda: False
-    from app.main import app
-    client = TestClient(app)
-
-    def call(user, method, path, **kw):
-        return client.request(method, path, headers={"X-User-Id": user}, **kw)
-    yield call
-    db.pool().close()
-    config.DATABASE_URL, db._pool, llm.available = old_url, old_pool, old_avail
 
 
 @pytest.fixture(scope="module")

@@ -127,6 +127,22 @@ not care for is a 404, a role that is too low a 403. A temporary caregiver's acc
 A pending item is answered by the caregiver who wrote the note (or its `assignees`) or the owner; if someone
 changed the event since the proposal was made, applying it is a 409 (discarding still works).
 
+**The agent with several caregivers** (`app/agent/reconcile.py`, `pipeline.py`):
+
+* The same episode reported by a second caregiver is a **duplicate**: their note is added to the existing event as
+  evidence, and the visit report says _(reported by Dan and Rita)_.
+* Nobody silently overwrites someone else's observation. A correction ("actually it was twice") or a contradiction
+  of a value another caregiver reported becomes a **conflict assigned to them**, with both names in the question:
+  _"Rita logged vomiting on Nov 10 with count = 1; Dan says 2. Which is right, or should it be marked uncertain?"_
+  Correcting your own report is still a plain correction. A value belongs to whoever stated it last.
+* Decide + apply run under a per-pet Postgres advisory lock, so two caregivers reporting at the same moment
+  cannot both create the episode, and one pending item cannot be applied twice (the second tap is a 409).
+* Confirming a "new" proposal re-checks the history: if someone logged the episode while it waited, the note joins
+  their event instead (`redecided_from: "new"`).
+* A note that names another pet the caregiver records for, and not the selected one ("Oliver threw up" while Mimi
+  is selected), is saved but held (`status: "wrong_pet"`) until they pick the pet.
+* Speech-to-Text gets the caller's pet names and conditions as phrase hints.
+
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/health` | liveness + whether Gemini is configured (used by the uptime check) |
@@ -145,6 +161,7 @@ changed the event since the proposal was made, applying it is a 409 (discarding 
 | GET | `/api/pets/{pet_id}/timeline` | confirmed events, newest first, each with the notes and authors it came from (`limit`, `offset`) |
 | GET | `/api/pets/{pet_id}/events/{event_id}/versions` | how an event changed over time, which note and which caregiver changed it |
 | GET | `/api/pets/{pet_id}/messages`, `.../messages/{id}`, `.../messages/{id}/audio` | notes, one note, its audio |
+| POST | `/api/pets/{pet_id}/messages/{id}/process` | run the agent on a held (`wrong_pet`) note, here or moved to `to_pet_id` (its author) |
 | POST | `/api/pets/{pet_id}/reports` | visit report for a date range: summary + itemized observations with evidence, PDF (editor) |
 | GET | `/api/pets/{pet_id}/reports/{report_id}.pdf` | download the PDF |
 | POST | `/api/ask` | Ask BetterPaws: cited answer from the curated knowledge base (bp-rag → Gemini) |

@@ -137,17 +137,18 @@ def main():
                 mf = manifest.get(m["message_id"], {})
                 aid, uri = store_audio(m["message_id"], p["pet_id"], ts, audio, mf.get("duration_s"), mf.get("sample_rate"))
                 if USE_ASR:
-                    a = stt.transcribe(audio, uri)
+                    a = stt.transcribe(audio, uri, phrases=config.STT_PHRASES + [p["name"]])
                     text, model, conf = a["text"], a["model"], a.get("confidence")
             save_message(m["message_id"], p["pet_id"], ts, "audio" if has_audio else "text", text, aid, m["reply_to"],
                          model if has_audio else None, conf, user_id=u["user_id"])
             res = pipeline.process_message(store, {"message_id": m["message_id"], "pet_id": p["pet_id"], "transcript": text,
-                                                   "submitted_at": ts, "reply_to": m["reply_to"]},
+                                                   "submitted_at": ts, "reply_to": m["reply_to"],
+                                                   "user_id": u["user_id"], "author_name": u["display_name"]},
                                            auto_confirm=(RESOLVE == "gold"))
             for it in res.get("items", []):
                 if it.get("decision") == "conflict" and RESOLVE == "gold" and gold_res.get(m["message_id"]):
                     pipeline.resolve_pending(store, it["pending_id"], gold_res[m["message_id"]],
-                                             {"message_id": m["message_id"], "pet_id": p["pet_id"]})
+                                             {"message_id": m["message_id"], "pet_id": p["pet_id"], "user_id": u["user_id"]})
                     res["status"] = "done"
             q("UPDATE messages SET status=%s WHERE message_id=%s", (res["status"], m["message_id"]))
             dec = [i.get("decision") for i in res.get("items", [])] or ["query"]

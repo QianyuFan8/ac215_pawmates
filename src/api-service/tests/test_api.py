@@ -104,7 +104,7 @@ def test_ask_without_question_is_422(client):
 def test_text_note_runs_the_agent_and_returns_its_decision(client, monkeypatch, caplog):
     saved, statuses, seen = [], [], {}
     monkeypatch.setattr(observations, "save_message", lambda *a, **k: saved.append(a))
-    monkeypatch.setattr(observations, "q", lambda sql, params=(), one=False: statuses.append(params))
+    monkeypatch.setattr(observations, "q", lambda sql, params=(), one=False: statuses.append(params) or (None if one else []))
     monkeypatch.setattr(observations.pipeline, "process_message", lambda store, msg: seen.update(msg) or {
         "message_id": msg["message_id"], "status": "needs_clarification", "extraction": {"_meta": {}},
         "items": [{"decision": "clarify", "reason": ["ambiguous_time"], "question": "Which day did this happen?",

@@ -1,6 +1,7 @@
 """Record & Confirm endpoints. Every route is scoped to one pet: /api/pets/{pet_id}/...
 Read routes need viewer access, recording needs editor, see app/access.py."""
 import logging
+import re
 import time
 import uuid
 from datetime import datetime
@@ -10,7 +11,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from .. import config, obs, storage, stt
-from ..access import PetAccess, can_resolve, pet_role
+from ..access import PetAccess, active, can_resolve, check, pet_role
 from ..agent import pipeline
 from ..agent.pg_store import PgStore
 from ..db import q
@@ -40,10 +41,11 @@ def store_audio(message_id, pet_id, submitted_at, data: bytes, duration=None, sr
     return aid, storage.uri(config.GCS_BUCKET_AUDIO, key)
 
 
-def run_agent(message_id, pet_id, transcript, submitted_at, reply_to, modality="text", user_id=None):
+def run_agent(message_id, pet_id, transcript, submitted_at, reply_to, modality="text", user_id=None, author_name=None):
     t0 = time.time()
     res = pipeline.process_message(store, {"message_id": message_id, "pet_id": pet_id, "transcript": transcript,
-                                           "submitted_at": submitted_at, "reply_to": reply_to, "user_id": user_id})
+                                           "submitted_at": submitted_at, "reply_to": reply_to, "user_id": user_id,
+                                           "author_name": author_name})
     q("UPDATE messages SET status=%s WHERE message_id=%s", (res["status"], message_id))
     x = res.pop("extraction", None) or {}
     extractor = "rules_fallback" if x.get("_fallback_reason") else "llm" if "_meta" in x else "rules"
@@ -52,6 +54,40 @@ def run_agent(message_id, pet_id, transcript, submitted_at, reply_to, modality="
     for it in res.get("items", []):   # one line per decision: the agent_decisions metric counts them by type
         obs.event("agent_decision", decision=it.get("decision"), extractor=extractor)
     return res
+
+
+def stt_phrases(acc: PetAccess) -> list[str]:
+    """Speech hints for this caller: the names of the pets they care for (a name the recognizer does not know
+    comes out as "me me" or "Oliver's" -> "all of us") and their conditions, on top of the care vocabulary."""
+    rows = q(f"""SELECT p.name, p.conditions FROM pet_caregivers c JOIN pets p USING (pet_id)
+                 WHERE c.user_id=%s AND {active('c')}""", (acc.user_id,))
+    out = [r["name"] for r in rows] + [c["name"] for r in rows for c in r["conditions"] or [] if c.get("name")]
+    return list(dict.fromkeys(config.STT_PHRASES + out))
+
+
+def other_pet_mentioned(acc: PetAccess, transcript: str) -> dict | None:
+    """A note recorded for this pet that names another pet the caller records for, and not this one, was probably
+    meant for that pet ("Oliver threw up" while Mimi is selected). None when it names this pet or no other."""
+    pets = q(f"""SELECT p.pet_id, p.name FROM pet_caregivers c JOIN pets p USING (pet_id)
+                 WHERE c.user_id=%s AND c.role IN ('owner','editor') AND {active('c')}""", (acc.user_id,))
+    said = lambda name: re.search(rf"\b{re.escape(name)}\b", transcript, re.IGNORECASE)  # noqa: E731
+    if any(p["pet_id"] == acc.pet_id and said(p["name"]) for p in pets):
+        return None
+    return next(({"pet_id": p["pet_id"], "name": p["name"]} for p in pets
+                 if p["pet_id"] != acc.pet_id and said(p["name"])), None)
+
+
+def _hold_for_wrong_pet(acc: PetAccess, mid: str, transcript: str) -> dict | None:
+    """The note is saved but not processed: the caller picks the pet (POST .../messages/{mid}/process)."""
+    other = other_pet_mentioned(acc, transcript)
+    if not other:
+        return None
+    this = q("SELECT name FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True)["name"]
+    obs.event("wrong_pet_hold", pet_id=acc.pet_id)
+    return {"message_id": mid, "status": "wrong_pet", "items": [], "other_pet": other, "this_pet": this,
+            "question": f"This note mentions {other['name']}. Record it for {other['name']} instead of {this}?",
+            "options": [{"choice": "other_pet", "label": f"Record for {other['name']}"},
+                        {"choice": "this_pet", "label": f"Keep it for {this}"}]}
 
 
 def _check_reply_to(pet_id: str, reply_to: str | None):
@@ -73,7 +109,7 @@ async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(N
     aid, uri = store_audio(mid, acc.pet_id, now, data, content_type=file.content_type or "audio/wav")  # 1. raw audio -> Cloud Storage
     t0 = time.time()
     try:
-        asr = stt.transcribe(data, uri)                                                                   # 2. Google Speech-to-Text v2
+        asr = stt.transcribe(data, uri, phrases=stt_phrases(acc))                                        # 2. Google Speech-to-Text v2
     except Exception as e:
         obs.event("stt", logging.ERROR, outcome="error", error=type(e).__name__, bytes=len(data))
         raise HTTPException(502, f"Speech-to-Text failed ({type(e).__name__}). Type the note instead.")
@@ -81,8 +117,12 @@ async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(N
               confidence=asr.get("confidence"), low_confidence_words=len(asr.get("low_confidence_words", [])))
     save_message(mid, acc.pet_id, now, "audio", asr["text"], aid, reply_to, asr.get("model"), asr.get("confidence"),
                  user_id=acc.user_id)
-    return {"transcript": asr["text"], "low_confidence_words": asr.get("low_confidence_words", []),
-            **run_agent(mid, acc.pet_id, asr["text"], now, reply_to, modality="audio", user_id=acc.user_id)}
+    head = {"transcript": asr["text"], "low_confidence_words": asr.get("low_confidence_words", [])}
+    held = None if reply_to else _hold_for_wrong_pet(acc, mid, asr["text"])
+    if held:
+        return {**head, **held}
+    return {**head, **run_agent(mid, acc.pet_id, asr["text"], now, reply_to, modality="audio", user_id=acc.user_id,
+                       author_name=acc.user["display_name"])}
 
 
 class TextIn(BaseModel):
@@ -96,14 +136,39 @@ def post_text(body: TextIn, acc: PetAccess = editor):
     mid = "msg_" + uuid.uuid4().hex[:8]
     now = datetime.now(config.TZ)
     save_message(mid, acc.pet_id, now, "text", body.text, reply_to=body.reply_to, user_id=acc.user_id)
-    return {"transcript": body.text, **run_agent(mid, acc.pet_id, body.text, now, body.reply_to, user_id=acc.user_id)}
+    held = None if body.reply_to else _hold_for_wrong_pet(acc, mid, body.text)
+    if held:
+        return {"transcript": body.text, **held}
+    return {"transcript": body.text, **run_agent(mid, acc.pet_id, body.text, now, body.reply_to, user_id=acc.user_id,
+                                                    author_name=acc.user["display_name"])}
+
+
+class ProcessIn(BaseModel):
+    to_pet_id: str | None = None      # move the note to this pet first (the caller must be able to record for it)
+
+
+@router.post("/messages/{message_id}/process")
+def process_held(message_id: str, body: ProcessIn, acc: PetAccess = editor):
+    """Run the agent on a note that was held (status "wrong_pet"), for this pet or, with to_pet_id, for another one.
+    The note's audio stays where it was stored; only the message row moves."""
+    m = q("""SELECT message_id, user_id, submitted_at, transcript, modality, status FROM messages
+             WHERE message_id=%s AND pet_id=%s""", (message_id, acc.pet_id), one=True)
+    if not m or m["user_id"] != acc.user_id:
+        raise HTTPException(404, "message not found")
+    if m["status"] != "transcribed":
+        raise HTTPException(409, "this note was already processed")
+    target = acc
+    if body.to_pet_id and body.to_pet_id != acc.pet_id:
+        target = check(body.to_pet_id, acc.user, "editor")
+        q("UPDATE messages SET pet_id=%s, reply_to=NULL WHERE message_id=%s", (target.pet_id, message_id))
+    obs.event("wrong_pet_resolved", moved=target is not acc)
+    return {"transcript": m["transcript"], "pet_id": target.pet_id,
+            **run_agent(message_id, target.pet_id, m["transcript"], m["submitted_at"], None, modality=m["modality"],
+                        user_id=acc.user_id, author_name=acc.user["display_name"])}
 
 
 class Resolve(BaseModel):
     choice: str  # confirm | discard | keep_existing | use_new | mark_uncertain
-
-
-LEAVES_EVENT_AS_IS = {"discard", "keep_existing"}
 
 
 @router.post("/pending/{pending_id}")
@@ -114,15 +179,15 @@ def resolve(pending_id: int, body: Resolve, acc: PetAccess = editor):
     m = q("SELECT message_id, pet_id, user_id FROM messages WHERE message_id=%s", (p["message_id"],), one=True)
     if not can_resolve(acc, p, m["user_id"]):
         raise HTTPException(403, "this item is waiting for another caregiver")
-    if p.get("target_event_id") and p.get("target_version") and body.choice not in LEAVES_EVENT_AS_IS:
+    try:
+        res = pipeline.resolve_pending(store, pending_id, body.choice,
+                                       {"message_id": m["message_id"], "pet_id": m["pet_id"], "user_id": acc.user_id})
+    except pipeline.AlreadyResolved:
+        raise HTTPException(409, "Another caregiver already answered this.")
+    except pipeline.StaleProposal as e:
         # another caregiver changed the event after this proposal was made: applying it would overwrite their
-        # change with a diff computed against the old version. Discarding (or keeping the event) is always allowed.
-        cur = q("SELECT current_version FROM events WHERE event_id=%s", (p["target_event_id"],), one=True)
-        if cur and cur["current_version"] != p["target_version"]:
-            raise HTTPException(409, f"Someone updated this event since (now v{cur['current_version']}, this proposal "
-                                     f"was made against v{p['target_version']}). Discard it and record the note again.")
-    res = pipeline.resolve_pending(store, pending_id, body.choice,
-                                   {"message_id": m["message_id"], "pet_id": m["pet_id"], "user_id": acc.user_id})
+        # change with a diff computed against the old version. Discarding (or keeping the event) still works.
+        raise HTTPException(409, str(e))
     q("UPDATE pending_actions SET resolved_by=%s WHERE pending_id=%s", (acc.user_id, pending_id))
     return res
 
@@ -131,7 +196,9 @@ def resolve(pending_id: int, body: Resolve, acc: PetAccess = editor):
 def list_pending(acc: PetAccess = viewer):
     rows = q("""SELECT p.pending_id, p.message_id, p.kind, p.decision, p.question, p.options, p.candidate,
                        p.assignees, p.target_event_id, p.target_version, m.transcript, m.user_id AS author_id,
-                       u.display_name AS author
+                       u.display_name AS author,
+                       (SELECT array_agg(a.display_name ORDER BY a.display_name) FROM users a
+                        WHERE a.user_id = ANY(p.assignees)) AS assignee_names
                 FROM pending_actions p JOIN messages m USING (message_id) JOIN users u ON u.user_id = m.user_id
                 WHERE p.pet_id=%s AND p.state='open' ORDER BY p.pending_id""", (acc.pet_id,))
     for r in rows:

@@ -341,6 +341,11 @@ function showAgent(r) {
   replyTo = null; $("#micstate").textContent = "Hold to record";
   let h = `<div class="card"><div class="muted small">You said</div>"${esc(r.transcript)}"<hr>`;
   if (r.status === "query") h += `<pre>${esc(r.answer.text)}</pre>`;
+  if (r.status === "wrong_pet") {
+    // held, not processed: the caregiver picks the pet it is about
+    h += `<div>${esc(r.question)}</div><div class="row">${r.options.map((o) =>
+      `<button class="ghost" data-route="${esc(o.choice)}">${esc(o.label)}</button>`).join("")}</div>`;
+  }
   for (const it of r.items || []) {
     h += `<div><span class="tag">${esc(it.decision)}</span>`;
     if (it.decision === "clarify") { h += esc(it.question) + " <i class='muted'>(answer by recording or typing now)</i>"; replyTo = r.message_id; }
@@ -350,7 +355,24 @@ function showAgent(r) {
     h += "</div>";
   }
   $("#agentout").innerHTML = h + "</div>";
+  if (r.status === "wrong_pet") bindRoute(r);
   loadPending();
+}
+function bindRoute(r) {
+  document.querySelectorAll("[data-route]").forEach((b) => b.onclick = () => busy(b, "Saving", async () => {
+    const move = b.dataset.route === "other_pet";
+    try {
+      const res = await api(P(`/messages/${encodeURIComponent(r.message_id)}/process`), {
+        method: "POST", body: JSON.stringify(move ? { to_pet_id: r.other_pet.pet_id } : {}), timeout: 60000 });
+      if (move) {   // follow the note to the pet it is about
+        PET = ME.pets.find((p) => p.pet_id === res.pet_id) || PET;
+        remember(PET_KEY, PET.pet_id);
+        $("#petsel").value = PET.pet_id;
+        applyRole();
+      }
+      showAgent(res);
+    } catch (e) { toast(e.message); }
+  }));
 }
 async function loadPending() {
   try {
@@ -363,10 +385,12 @@ async function loadPending() {
       <div>${esc(p.question || (p.candidate.event_type + " - " + JSON.stringify(p.candidate.attributes)))}</div>
       ${p.can_resolve
         ? `<div class="row">${(p.options || []).map((o) => `<button class="ghost" data-pid="${p.pending_id}" data-choice="${esc(o)}">${esc(o.replace("_", " "))}</button>`).join("")}</div>`
-        : `<div class="small muted">Waiting for ${esc(p.author_id === ME.user.user_id ? "the owner" : p.author)}.</div>`}</div>`).join("") || "<p class='muted'>Nothing pending.</p>";
+        : `<div class="small muted">Waiting for ${esc(p.assignee_names?.join(" or ") || (p.author_id === ME.user.user_id ? "the owner" : p.author))}.</div>`}</div>`).join("") || "<p class='muted'>Nothing pending.</p>";
     document.querySelectorAll("[data-pid]").forEach((b) => b.onclick = () => busy(b, "Saving", async () => {
-      try { await api(P(`/pending/${b.dataset.pid}`), { method: "POST", body: JSON.stringify({ choice: b.dataset.choice }) }); }
-      catch (e) { toast(e.message); }
+      try {
+        const res = await api(P(`/pending/${b.dataset.pid}`), { method: "POST", body: JSON.stringify({ choice: b.dataset.choice }) });
+        if (res.redecided_from) toast("Someone else logged this in the meantime - your note was added to their entry.");
+      } catch (e) { toast(e.message); }
       loadPending();
     }));
   } catch (e) {
