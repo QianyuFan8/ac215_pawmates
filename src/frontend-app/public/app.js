@@ -189,7 +189,7 @@ function showAgent(r) {
 async function loadPending() {
   try {
     const ps = await api("/api/pending");
-    $("#pending").innerHTML = ps.map((p) => `<div class="card pend"><span class="tag">${esc(p.kind)}</span> <span class="tag">${esc(p.decision)}</span>
+    $("#pending").innerHTML = ps.map((p) => `<div class="card pend"><span class="tag">${esc(p.kind)}</span>${p.decision && p.decision !== p.kind ? ` <span class="tag">${esc(p.decision)}</span>` : ""}
       <div class="small muted">"${esc(p.transcript)}"</div>
       <div>${esc(p.question || (p.candidate.event_type + " - " + JSON.stringify(p.candidate.attributes)))}</div>
       <div class="row">${(p.options || []).map((o) => `<button class="ghost" data-pid="${p.pending_id}" data-choice="${o}">${o.replace("_", " ")}</button>`).join("")}</div></div>`).join("") || "<p class='muted'>Nothing pending.</p>";

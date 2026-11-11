@@ -34,3 +34,27 @@ def test_gold_case_regression(capsys):
     evaluate_case.main(str(CASE))
     m = re.search(r"Decision accuracy: (\d+)/(\d+)\s+Final timeline events matched: (\d+)/(\d+)", capsys.readouterr().out)
     assert m and m[1] == m[2] and m[3] == m[4]
+
+
+def test_two_facts_in_one_note_do_not_conflict_with_each_other(monkeypatch):
+    """Gemini split "She finished her whole breakfast and most of her dinner" into two appetite candidates on the
+    same day; the second must not be reconciled against the event the first one just created (seen on Cloud Run)."""
+    import evaluate_case
+    from app.agent import pipeline
+
+    def two_meals(text, ref, **kw):
+        day = {"occurred_start": "2026-09-30T00:00:00-04:00", "occurred_end": "2026-09-30T23:59:00-04:00",
+               "time_certainty": "day", "time_text": "today", "quote": text}
+        return {"is_question": False, "cues": {}, "candidates": [
+            {**day, "event_type": "appetite", "attributes": {"meal": "breakfast", "fraction_eaten": 1.0}},
+            {**day, "event_type": "appetite", "attributes": {"meal": "dinner", "fraction_eaten": 0.8}}]}
+
+    monkeypatch.setattr(pipeline.ex, "extract", two_meals)
+    store = evaluate_case.MemStore([])
+    store.pet_conditions = []
+    res = pipeline.process_message(store, {"message_id": "m11", "pet_id": "p_mimi", "reply_to": None,
+                                           "transcript": "She finished her whole breakfast and most of her dinner.",
+                                           "submitted_at": datetime(2026, 9, 30, 18, 45, tzinfo=timezone(timedelta(hours=-4)))},
+                                   auto_confirm=True)
+    assert [i["decision"] for i in res["items"]] == ["new", "new"] and res["status"] == "done"
+    assert not store.pending

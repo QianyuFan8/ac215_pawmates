@@ -96,12 +96,15 @@ def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict
         return {"message_id": msg["message_id"], "status": "query", "answer": answer_query(store, pet_id, x["query"], ref)}
 
     items, status = [], "done"
+    created = set()   # events this note itself just created
     for cand in x["candidates"]:
         if not cand.get("event_type"):
             continue
         _enrich(store, pet_id, cand)
         t0 = datetime.fromisoformat(cand["occurred_start"])
-        hist = store.history(pet_id, t0 - reconcile.WINDOW, t0 + reconcile.WINDOW)
+        # facts stated together in one note (e.g. "finished her breakfast and most of her dinner") are separate
+        # facts, never a conflict or duplicate of each other: compare only against what was there before this note
+        hist = [e for e in store.history(pet_id, t0 - reconcile.WINDOW, t0 + reconcile.WINDOW) if e["event_id"] not in created]
         d = reconcile.decide(cand, hist, x["cues"])
         dec = d["decision"]
         if dec == "clarify":
@@ -113,7 +116,10 @@ def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict
             store.add_evidence(d["target_event_id"], msg["message_id"], "conflict", cand.get("quote", ""))
             items.append({**d, "pending_id": pid}); status = "needs_confirmation"
         elif auto_confirm or dec in AUTO_COMMIT:
-            items.append(_apply(store, pet_id, msg, cand, d))
+            res = _apply(store, pet_id, msg, cand, d)
+            if dec == "new":
+                created.add(res["event_id"])
+            items.append(res)
         else:
             pid = store.add_pending(msg["message_id"], "confirm", dec, d.get("target_event_id"),
                                     {**cand, "_decision": d}, None, ["confirm", "discard"])

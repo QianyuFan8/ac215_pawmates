@@ -22,7 +22,7 @@
 #   first      = build chroma rag kb api frontend seed urls smoke
 #   all        = build chroma rag kb api frontend urls smoke
 #
-# Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR
+# Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR SEED_RESET (1 = replay the case from scratch)
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
@@ -33,6 +33,7 @@ CLOUDSQL="${PROJECT_ID}:${REGION}:betterpaws-pg"
 CHROMA_IMAGE="docker.io/chromadb/chroma:0.6.3"
 SEED_CASE="${SEED_CASE:-case01}"
 SEED_USE_ASR="${SEED_USE_ASR:-0}"
+SEED_RESET="${SEED_RESET:-0}"
 G="gcloud --project=$PROJECT_ID --quiet"
 sa() { echo "$1@${PROJECT_ID}.iam.gserviceaccount.com"; }
 url() { $G run services describe "$1" --region="$REGION" --format='value(status.url)'; }
@@ -130,7 +131,7 @@ seed() {
     --service-account="$(sa bp-api)" --command=python --args="-m,app.scripts.seed" \
     --cpu=1 --memory=1Gi --task-timeout=900 --max-retries=0 \
     --set-cloudsql-instances="$CLOUDSQL" \
-    --set-env-vars="$(api_env),SEED_CASE=${SEED_CASE},SEED_USE_ASR=${SEED_USE_ASR}" \
+    --set-env-vars="$(api_env),SEED_CASE=${SEED_CASE},SEED_USE_ASR=${SEED_USE_ASR},SEED_RESET=${SEED_RESET}" \
     --set-secrets="DATABASE_URL=betterpaws-db-url:latest"
   $G run jobs execute betterpaws-seed --region="$REGION" --wait
 }

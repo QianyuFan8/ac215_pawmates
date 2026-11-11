@@ -101,6 +101,8 @@ without `seed`):
 `seed` (first deploy only) creates the tables and runs case01 (Mimi, 12 voice notes) through the agent into Cloud SQL, with the
 audio in Cloud Storage and a visit report. Use `SEED_CASE=case03` (any case) or `SEED_USE_ASR=1`
 (transcribe with Speech-to-Text) to change it, e.g. `SEED_CASE=case03 bash src/deployment/deploy_cloudrun.sh seed`.
+After an agent fix, `SEED_RESET=1 bash src/deployment/deploy_cloudrun.sh seed` deletes that pet's messages, events,
+pending questions and reports and replays the case (the user, groups and Ask history stay).
 
 ## Step 4: check it
 

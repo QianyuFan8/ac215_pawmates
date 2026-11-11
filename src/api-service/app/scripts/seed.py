@@ -10,6 +10,8 @@ Env:
     SEED_CASE=case01      case folder under $DATA_DIR/observations (text-only cases have no audio: messages are typed notes)
     SEED_USE_ASR=0|1           1 = transcribe the WAVs with Google Speech-to-Text instead of using gold transcripts
     SEED_RESOLVE=gold|open     gold = auto-confirm + apply the gold conflict resolution; open = leave pending for the UI
+    SEED_RESET=0|1             1 = first delete this case's pet records (messages, events, pending, reports, audio rows)
+                               and replay it, e.g. after an agent fix; the user, the pet, groups and chat history stay
 """
 import json
 import os
@@ -30,6 +32,7 @@ from ..routers.observations import save_message, store_audio
 CASE = Path(config.DATA_DIR) / "observations" / os.getenv("SEED_CASE", "case01")
 USE_ASR = os.getenv("SEED_USE_ASR", "0") == "1"
 RESOLVE = os.getenv("SEED_RESOLVE", "gold")
+RESET = os.getenv("SEED_RESET", "0") == "1"
 ARTIFACTS = Path(os.getenv("ARTIFACTS_DIR", "/artifacts"))
 
 
@@ -65,6 +68,29 @@ def apply_schema():
             log.info("applied schema %s", f.name)
 
 
+def reset_pet(pet_id: str):
+    """Delete one pet's observation records, children before parents, in one transaction."""
+    msgs = "SELECT message_id FROM messages WHERE pet_id=%s"
+    evs = "SELECT event_id FROM events WHERE pet_id=%s"
+    with pool().connection() as conn:
+        audio = [r["audio_id"] for r in conn.execute("SELECT audio_id FROM messages WHERE pet_id=%s AND audio_id IS NOT NULL",
+                                            (pet_id,)).fetchall()]
+        for sql, n in [
+            (f"DELETE FROM pending_actions WHERE message_id IN ({msgs}) OR target_event_id IN ({evs})", 2),
+            (f"DELETE FROM event_evidence WHERE event_id IN ({evs}) OR message_id IN ({msgs})", 2),
+            (f"DELETE FROM event_versions WHERE event_id IN ({evs}) OR source_message_id IN ({msgs})", 2),
+            ("DELETE FROM events WHERE pet_id=%s", 1),
+            ("UPDATE messages SET reply_to=NULL WHERE pet_id=%s", 1),
+            ("DELETE FROM messages WHERE pet_id=%s", 1),
+            ("DELETE FROM reports WHERE pet_id=%s", 1),
+            ("DELETE FROM baseline_measurements WHERE pet_id=%s", 1),
+        ]:
+            conn.execute(sql, (pet_id,) * n)
+        if audio:
+            conn.execute("DELETE FROM audio_files WHERE audio_id = ANY(%s)", (audio,))
+    log.info("reset: deleted the observation records of %s (%d audio rows)", pet_id, len(audio))
+
+
 def main():
     t0 = time.time()
     snap = snapshot_id(CASE, "case")
@@ -75,6 +101,8 @@ def main():
     prof = json.load(open(CASE / "pet_profile.json"))
     u, p = prof["user"], prof["pet"]
     decisions = []
+    if RESET:
+        reset_pet(p["pet_id"])
     if q("SELECT 1 FROM messages WHERE pet_id=%s LIMIT 1", (p["pet_id"],)):
         log.info("case already in the database - skipping replay (docker compose down -v to start clean)")
     else:
