@@ -1,0 +1,31 @@
+# CI: every push and pull request runs the checks below (no GCP access needed).
+# Deployment to Cloud Run is manual, like the course tutorial: src/deployment/deploy_cloudrun.sh (DEPLOY.md).
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - name: Compile all services
+        run: python -m compileall -q src tools
+      - name: Agent smoke test on the FCKD gold case (no DB, no GCP)
+        run: python tools/evaluate_case.py data/observations/case01
+      - name: Every observation case is consistent (profile, messages, gold spec vs condition packs; gold files current)
+        run: python tools/validate_case.py --all
+      - name: Data versions recorded (data/VERSIONS.json matches the files)
+        run: python tools/data_version.py --check
+      - name: docker compose file is valid
+        run: docker compose config -q
+      - uses: astral-sh/setup-uv@v5
+      - name: Unit tests (each container's tests/ folder)
+        run: |
+          for S in data-collector data-processor rag-service api-service deployment; do (cd src/$S && uv run pytest -q); done
+          bash src/frontend-app/tests/check_static.sh

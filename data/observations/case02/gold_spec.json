@@ -1,0 +1,257 @@
+{
+ "messages": [
+  {
+   "message_id": "m01",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E1",
+     "event": {
+      "event_type": "medication",
+      "occurred_start": "2026-09-01T08:00:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "approx",
+      "time_text": "this morning, around eight",
+      "attributes": {
+       "name": "methimazole gel",
+       "form": "gel",
+       "given": "yes",
+       "tolerance": "calm"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m02",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E2",
+     "event": {
+      "event_type": "vocalization",
+      "occurred_start": "2026-09-03T03:00:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "approx",
+      "time_text": "at like three a.m.",
+      "attributes": {
+       "time_of_day": "3 am",
+       "duration_min": 20
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m03",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E3",
+     "event": {
+      "event_type": "weight",
+      "occurred_start": "2026-09-06T09:00:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "value": 9.8,
+       "unit": "lb",
+       "method": "home scale",
+       "compared_to": {
+        "value": 10.2,
+        "unit": "lb",
+        "date": "2026-08-20",
+        "source": "pet_profile.baseline"
+       },
+       "change_lb": -0.4,
+       "change_pct": -3.9
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m04",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E4",
+     "event": {
+      "event_type": "appetite",
+      "occurred_start": "2026-09-08T18:30:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "dinner",
+      "attributes": {
+       "meal": "dinner",
+       "fraction_eaten": 1.0,
+       "trend": "increased"
+      }
+     },
+     "note": "Hyperthyroid cats are often ravenous: an increased appetite, not a decreased one."
+    }
+   ]
+  },
+  {
+   "message_id": "m05",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E5",
+     "event": {
+      "event_type": "medication",
+      "occurred_start": "2026-09-10T06:00:00-04:00",
+      "occurred_end": "2026-09-10T11:00:00-04:00",
+      "time_certainty": "part_of_day",
+      "time_text": "yesterday morning",
+      "attributes": {
+       "name": "methimazole gel",
+       "form": "gel",
+       "given": "missed"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m06",
+   "items": [
+    {
+     "decision": "correction",
+     "event_id": "E3",
+     "changes": {
+      "attributes.value": [
+       9.8,
+       9.6
+      ],
+      "attributes.change_lb": [
+       -0.4,
+       -0.6
+      ],
+      "attributes.change_pct": [
+       -3.9,
+       -5.9
+      ]
+     },
+     "note": "Explicit correction ('actually ... not nine point eight') of the Sep 6 weight; the change vs the vet weight is recomputed."
+    }
+   ]
+  },
+  {
+   "message_id": "m07",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E6",
+     "event": {
+      "event_type": "coat_condition",
+      "occurred_start": "2026-09-17T00:00:00-04:00",
+      "occurred_end": "2026-09-17T23:59:00-04:00",
+      "time_certainty": "day",
+      "time_text": "today",
+      "attributes": {
+       "finding": "greasy and clumpy along the back; grooming less"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m08",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E7",
+     "event": {
+      "event_type": "vocalization",
+      "occurred_start": "2026-09-20T03:00:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "approx",
+      "time_text": "last night, around three",
+      "attributes": {
+       "time_of_day": "3 am",
+       "duration_min": 30
+      }
+     },
+     "note": "A second night of yowling, 17 days after E2: a new event, not a duplicate."
+    }
+   ]
+  },
+  {
+   "message_id": "m09",
+   "items": [
+    {
+     "decision": "conflict",
+     "event_id": "E7",
+     "conflicting_values": {
+      "attributes.duration_min": [
+       30,
+       10
+      ]
+     },
+     "reporter": "husband (relayed by owner)",
+     "clarification": {
+      "reason": [
+       "value_conflict_without_correction_cue"
+      ],
+      "question": "For last night's yowling you logged about 30 minutes; your husband says about 10. Which should I keep, or should I mark the duration as uncertain?"
+     },
+     "gold_resolution": "mark_uncertain",
+     "conflict_note": "owner: about 30 minutes; husband (relayed): about 10 minutes",
+     "note": "Relayed by someone else and no 'actually': must not overwrite silently."
+    }
+   ]
+  },
+  {
+   "message_id": "m10",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E8",
+     "event": {
+      "event_type": "lab_result",
+      "occurred_start": "2026-09-21T00:00:00-04:00",
+      "occurred_end": "2026-09-21T23:59:00-04:00",
+      "time_certainty": "day",
+      "time_text": "Monday's blood test",
+      "attributes": {
+       "test": "T4",
+       "value": 3.1,
+       "source": "vet visit",
+       "note": "in the normal range now"
+      }
+     },
+     "note": "The result arrived on Sep 24 but the blood was drawn on Monday Sep 21: the event is dated by the test."
+    }
+   ]
+  },
+  {
+   "message_id": "m11",
+   "items": [
+    {
+     "decision": "query",
+     "event_id": null,
+     "query": {
+      "intent": "count_and_last",
+      "event_type": "vocalization",
+      "since": "2026-09-01"
+     },
+     "gold_answer": {
+      "count": 2,
+      "episodes": [
+       "E2: Thu Sep 3, around 3 am, about 20 minutes",
+       "E7: Sun Sep 20, around 3 am, duration uncertain (30 or 10 minutes)"
+      ],
+      "last": "E7 - Sun Sep 20, around 3 am",
+      "evidence": [
+       "m02",
+       "m08",
+       "m09"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,50 @@
+{
+  "case_id": "case02",
+  "split": "dev",
+  "user": {
+    "user_id": "u_daniel",
+    "display_name": "Daniel",
+    "zip_code": "10025"
+  },
+  "pet": {
+    "pet_id": "p_oliver",
+    "name": "Oliver",
+    "species": "cat",
+    "breed": "Domestic longhair",
+    "sex": "male (neutered)",
+    "birth_date": "2011-03-15",
+    "conditions": [
+      {
+        "name": "hyperthyroidism",
+        "code": "FHT",
+        "diagnosed_on": "2026-08-20",
+        "stage_note": "Total T4 above the reference range at diagnosis (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Methimazole transdermal gel to the inner ear tip twice daily, alternating ears (given by owner)",
+      "Weigh at home once a week",
+      "T4 blood test after about four weeks of treatment"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 10.2,
+        "unit": "lb",
+        "measured_on": "2026-08-20",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-09-01",
+    "end": "2026-09-30",
+    "timezone": "America/New_York"
+  },
+  "report_request": {
+    "from": "2026-09-01",
+    "to": "2026-09-30",
+    "purpose": "T4 recheck visit 2026-10-01"
+  },
+  "notes": "Fictional case. Single user; the owner sometimes relays what her husband noticed (hearsay). About one month of treatment for newly diagnosed hyperthyroidism."
+}

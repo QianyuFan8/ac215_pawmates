@@ -1,0 +1,1 @@
+{"message_id": "m11", "reason": ["value_conflict_without_correction_cue"], "question": "For Friday night (Oct 2) you logged one hairball; your roommate says he threw up twice. Should I keep one, change it to two, or mark the count as uncertain?", "gold_resolution": "mark_uncertain"}

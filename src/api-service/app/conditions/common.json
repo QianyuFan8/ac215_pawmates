@@ -1,0 +1,178 @@
+{
+  "code": "COMMON",
+  "condition": "all pets",
+  "kb_docs": [],
+  "description": "Observation types every pet can have. Priority = order the keyword fallback checks them in; the first nine keep the original CKD extractor's order.",
+  "event_types": [
+    {
+      "type": "vomiting",
+      "label": [
+        "vomiting episode",
+        "vomiting episodes"
+      ],
+      "section": "Vomiting",
+      "attributes": {
+        "count": "number",
+        "content": "what came up, e.g. undigested food; white foam; hairball; bile",
+        "amount": "small | medium | large",
+        "context": "e.g. after dinner"
+      },
+      "priority": 10,
+      "keywords": "\\b(threw up|throw(?:ing)? up|vomit\\w*|puk\\w*)\\b"
+    },
+    {
+      "type": "weight",
+      "label": [
+        "weight check",
+        "weight checks"
+      ],
+      "section": "Weight",
+      "attributes": {
+        "value": "number",
+        "unit": "lb | kg",
+        "method": "home scale | vet scale",
+        "stated_previous": "number"
+      },
+      "priority": 30,
+      "keywords": "\\b(weigh\\w*|pounds?|lbs?|kilograms?|kg)\\b"
+    },
+    {
+      "type": "water_intake",
+      "label": [
+        "water-intake note",
+        "water-intake notes"
+      ],
+      "section": "Water intake",
+      "attributes": {
+        "amount_bowls": "number",
+        "trend": "increased | decreased | normal",
+        "basis": "how the owner knows"
+      },
+      "priority": 40,
+      "keywords": "\\b(drink\\w*|drank|water bowl|bowls? of water)\\b"
+    },
+    {
+      "type": "urination",
+      "label": [
+        "urination note",
+        "urination notes"
+      ],
+      "section": "Urination",
+      "attributes": {
+        "clump_count": "number",
+        "clump_size": "small | big",
+        "trend": "increased | decreased | normal"
+      },
+      "priority": 50,
+      "keywords": "\\b(pee|urin\\w*|clumps?|litter)\\b"
+    },
+    {
+      "type": "appetite",
+      "label": [
+        "appetite note",
+        "appetite notes"
+      ],
+      "section": "Appetite",
+      "attributes": {
+        "meal": "breakfast | dinner | breakfast+dinner",
+        "fraction_eaten": "0-1",
+        "food": "what was offered",
+        "trend": "increased | decreased | improved | normal"
+      },
+      "priority": 60,
+      "keywords": "\\b(ate|eat(?:ing)?|appetite|finished (?:her|his) (?:whole )?(?:breakfast|dinner|food))\\b"
+    },
+    {
+      "type": "stool",
+      "label": [
+        "stool note",
+        "stool notes"
+      ],
+      "section": "Stool",
+      "attributes": {
+        "consistency": "normal | soft | diarrhea | hard | dry",
+        "size": "small | normal | large",
+        "count": "number",
+        "trend": "more | less | normal"
+      },
+      "priority": 70,
+      "keywords": "\\b(poop\\w*|stool|diarrh\\w*|constipat\\w*)\\b"
+    },
+    {
+      "type": "medication",
+      "label": [
+        "medication note",
+        "medication notes"
+      ],
+      "section": "Medication",
+      "attributes": {
+        "name": "drug or product named by the owner",
+        "form": "pill | liquid | gel | injection | other",
+        "given": "yes | missed | partial",
+        "tolerance": "calm | resisted | vomited after"
+      },
+      "priority": 80,
+      "keywords": "\\b(pill|tablet|medication|meds|dose)\\b"
+    },
+    {
+      "type": "lab_result",
+      "label": [
+        "lab result",
+        "lab results"
+      ],
+      "section": "Lab results",
+      "attributes": {
+        "test": "e.g. creatinine, T4, PCV",
+        "value": "number or text",
+        "unit": "text",
+        "source": "vet visit | lab report",
+        "note": "what the vet said, verbatim"
+      },
+      "priority": 85,
+      "keywords": "\\b(lab|labs|bloodwork|blood (?:test|work|panel)|creatinine|sdma|pcv|hematocrit|t4)\\b"
+    },
+    {
+      "type": "behavior",
+      "label": [
+        "behavior note",
+        "behavior notes"
+      ],
+      "section": "Behavior",
+      "attributes": {
+        "description": "what the owner saw",
+        "trend": "more | less | new"
+      },
+      "priority": 90,
+      "keywords": "\\b(letharg\\w*|hiding|sleep\\w* (?:a lot|more))\\b"
+    },
+    {
+      "type": "diet_change",
+      "label": [
+        "diet change",
+        "diet changes"
+      ],
+      "section": "Diet",
+      "attributes": {
+        "food": "new food",
+        "from_food": "previous food",
+        "acceptance": "ate well | picky | refused",
+        "day": "day of the transition"
+      },
+      "priority": 95,
+      "keywords": "\\b(new food|switch\\w* (?:her|him|to)|diet)\\b"
+    },
+    {
+      "type": "other",
+      "label": [
+        "other note",
+        "other notes"
+      ],
+      "section": "Other",
+      "attributes": {
+        "label": "a short name for what was observed",
+        "description": "what the owner saw"
+      },
+      "priority": 999
+    }
+  ]
+}

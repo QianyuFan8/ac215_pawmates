@@ -1,0 +1,41 @@
+{
+  "code": "FOA",
+  "condition": "osteoarthritis",
+  "kb_docs": [
+    "cornell_slowing_down",
+    "cornell_senior_cat"
+  ],
+  "event_types": [
+    {
+      "type": "mobility",
+      "label": [
+        "mobility note",
+        "mobility notes"
+      ],
+      "section": "Mobility",
+      "attributes": {
+        "activity": "jump onto couch | jump onto bed | stairs | walking",
+        "outcome": "did it | hesitated | failed | avoided",
+        "height": "text",
+        "trend": "better | worse | same"
+      },
+      "priority": 23,
+      "keywords": "\\b(jump\\w*|stairs|limp\\w*|stiff\\w*|climb\\w*)\\b",
+      "example": "He tried to jump onto the couch twice and gave up"
+    },
+    {
+      "type": "grooming",
+      "label": [
+        "grooming note",
+        "grooming notes"
+      ],
+      "section": "Grooming",
+      "attributes": {
+        "area": "e.g. lower back, hind legs",
+        "finding": "matted | not grooming | over-grooming"
+      },
+      "priority": 25,
+      "keywords": "\\b(groom\\w*|matted|mats)\\b"
+    }
+  ]
+}

@@ -21,9 +21,10 @@ reaches http://localhost:8080 on the laptop. Do not run the local stack at the s
 | `create_vm.sh <name>` | each teammate | VM `bp-dev-<name>`: e2-standard-4, Ubuntu 24.04, 50 GB, runs as `bp-vm` |
 | `ssh_vm.sh <name>` | each teammate | ssh with ports 8080 + 8000 forwarded to the laptop |
 | `vm_startup.sh` | every dev VM at boot (passed by `create_vm.sh`) | installs Docker, git |
-| `setup_gcp.sh` | owner, later milestone | Cloud Run + Cloud SQL + Workload Identity for `.github/workflows/deploy.yml` |
+| `setup_gcp.sh` | project owner, once | Cloud Run prerequisites: APIs, registry, bucket, Cloud SQL, DB secret, one runtime service account per service |
+| `deploy_cloudrun.sh <step>` | owner, on the VM | build + push images, deploy the 4 Cloud Run services and 2 jobs, smoke test, cleanup ([DEPLOY.md](../../DEPLOY.md)) |
 
-No service-account JSON keys are created anywhere: VMs run as `bp-vm`, GitHub Actions uses Workload Identity.
+No service-account JSON keys are created anywhere: VMs run as `bp-vm`, each Cloud Run service runs as its own `bp-*` account.
 
 ```bash
 docker build -f src/deployment/Dockerfile -t betterpaws-deployment .   # from the repo root

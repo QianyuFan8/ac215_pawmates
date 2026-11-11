@@ -1,0 +1,64 @@
+{
+  "case_id": "case03",
+  "split": "dev",
+  "user": {
+    "user_id": "u_grace",
+    "display_name": "Grace",
+    "zip_code": "60614"
+  },
+  "pet": {
+    "pet_id": "p_pearl",
+    "name": "Pearl",
+    "species": "cat",
+    "breed": "Siamese",
+    "sex": "female (spayed)",
+    "birth_date": "2010-04-02",
+    "conditions": [
+      {
+        "name": "systemic hypertension",
+        "code": "FHTN",
+        "diagnosed_on": "2026-09-29",
+        "stage_note": "Systolic about 190 mmHg on two clinic visits; high risk for target-organ damage (fictional)"
+      },
+      {
+        "name": "chronic kidney disease",
+        "code": "FCKD",
+        "diagnosed_on": "2025-11-18",
+        "stage_note": "IRIS stage 2, creatinine mildly above the reference range (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Amlodipine tablet once daily, hidden in a pill pocket (given by owner)",
+      "Sub-Q fluids, 100 mL every other evening (given by owner)",
+      "Blood-pressure and eye recheck about four weeks after starting amlodipine",
+      "Weigh at home every couple of weeks; kidney bloodwork in November"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 8.4,
+        "unit": "lb",
+        "measured_on": "2026-09-29",
+        "source": "vet visit"
+      },
+      {
+        "type": "blood_pressure",
+        "value": 190,
+        "unit": "mmHg",
+        "measured_on": "2026-09-29",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-10-05",
+    "end": "2026-12-04",
+    "timezone": "America/Chicago"
+  },
+  "report_request": {
+    "from": "2026-10-05",
+    "to": "2026-12-04",
+    "purpose": "Blood-pressure and kidney recheck visit 2026-12-07"
+  },
+  "notes": "Fictional case. Single user; her adult daughter is staying with her and sometimes reports what she saw (hearsay). About two months after starting amlodipine for hypertension in a cat with existing CKD; the window crosses the end of daylight saving time (Nov 1)."
+}

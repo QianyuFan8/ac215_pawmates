@@ -26,6 +26,9 @@ RAG_URL = os.getenv("RAG_URL", "http://localhost:8002")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
+# visit-report summary: counts+llm = the count sentence + an LLM paragraph on trends when an LLM is configured
+# (default) | counts = the count sentence only
+REPORT_SUMMARY = os.getenv("REPORT_SUMMARY", "counts+llm")
 
 DEMO_USER_ID = os.getenv("DEMO_USER_ID", "u_rita")
 DEMO_PET_ID = os.getenv("DEMO_PET_ID", "p_mimi")

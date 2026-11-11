@@ -1,0 +1,25 @@
+{
+  "code": "FCON",
+  "condition": "chronic constipation (megacolon)",
+  "kb_docs": [
+    "cornell_constipation"
+  ],
+  "event_types": [
+    {
+      "type": "straining",
+      "label": [
+        "straining episode",
+        "straining episodes"
+      ],
+      "section": "Straining",
+      "attributes": {
+        "duration_min": "number",
+        "produced_stool": "yes | no | small amount",
+        "vocalized": "true | false"
+      },
+      "priority": 21,
+      "keywords": "\\b(strain\\w*|push\\w* (?:hard|in the box))\\b",
+      "example": "She sat in the box straining for five minutes and nothing came out"
+    }
+  ]
+}

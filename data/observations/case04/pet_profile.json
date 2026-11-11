@@ -1,0 +1,51 @@
+{
+  "case_id": "case04",
+  "split": "dev",
+  "user": {
+    "user_id": "u_priya",
+    "display_name": "Priya",
+    "zip_code": "98103"
+  },
+  "pet": {
+    "pet_id": "p_saffron",
+    "name": "Saffron",
+    "species": "cat",
+    "breed": "Persian",
+    "sex": "female (intact)",
+    "birth_date": "2019-06-14",
+    "conditions": [
+      {
+        "name": "polycystic kidney disease",
+        "code": "FPKD",
+        "diagnosed_on": "2024-03-12",
+        "stage_note": "Several small cysts in both kidneys on ultrasound, genetic test positive; kidney values normal at diagnosis (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Yearly kidney ultrasound and bloodwork (creatinine, SDMA)",
+      "Watch water intake and litter-box clumps; report a clear increase",
+      "Weigh at home every two weeks",
+      "Not to be bred (carrier of the PKD gene)"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 8.8,
+        "unit": "lb",
+        "measured_on": "2026-05-14",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-11-09",
+    "end": "2026-11-23",
+    "timezone": "America/Los_Angeles"
+  },
+  "report_request": {
+    "from": "2026-11-09",
+    "to": "2026-11-23",
+    "purpose": "Follow-up visit 2026-11-24 to discuss the ultrasound and bloodwork"
+  },
+  "notes": "Fictional case. Single user, short terse notes. Two weeks around the yearly PKD ultrasound, when the owner first notices more thirst and urination."
+}

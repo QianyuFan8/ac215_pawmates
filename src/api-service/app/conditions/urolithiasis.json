@@ -1,0 +1,26 @@
+{
+  "code": "FURO",
+  "condition": "bladder stones (urolithiasis)",
+  "kb_docs": [
+    "cornell_kidney_stones"
+  ],
+  "event_types": [
+    {
+      "type": "urinary_signs",
+      "label": [
+        "urinary-sign note",
+        "urinary-sign notes"
+      ],
+      "section": "Urinary signs",
+      "attributes": {
+        "straining": "true | false",
+        "blood_in_urine": "true | false",
+        "outside_box": "true | false",
+        "frequency": "normal | frequent small amounts"
+      },
+      "priority": 45,
+      "keywords": "\\b(blood in (?:his|her|the) (?:urine|pee)|pink (?:urine|pee|clumps?)|peed (?:on|outside)|tiny (?:clumps?|amounts?)|squatting)\\b",
+      "example": "Tiny pink clumps again and he kept going back to the box"
+    }
+  ]
+}

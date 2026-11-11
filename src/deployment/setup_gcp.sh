@@ -1,91 +1,92 @@
 #!/usr/bin/env bash
-# One-time Google Cloud setup for the Cloud Run DEPLOYMENT (milestone 4+). Dev VMs: src/deployment/setup_team.sh.
-#   export PROJECT_ID=my-project REGION=us-east1 GITHUB_REPO=org/betterpaws
-#   bash src/deployment/setup_gcp.sh
-# Afterwards every push to main is deployed by .github/workflows/deploy.yml.
+# One-time Google Cloud setup for the Cloud Run deployment. Run ONCE by a project owner (DEPLOY.md step 2):
+#
+#     bash src/deployment/setup_gcp.sh                      # project ac215-project-509923, region us-central1
+#     PROJECT_ID=... REGION=... bash src/deployment/setup_gcp.sh
+#
+# Safe to run again: everything that exists is kept (the database password is NOT reset).
+# Creates what deploy_cloudrun.sh needs, the same pieces as the course tutorial (APIs, runtime identities
+# with only the roles they use, no keys) plus a database:
+#   APIs | Artifact Registry repo `betterpaws` | bucket <project>-betterpaws | Cloud SQL Postgres `betterpaws-pg`
+#   secret `betterpaws-db-url` | runtime service accounts bp-api, bp-rag, bp-chroma, bp-frontend
 set -euo pipefail
 
-: "${PROJECT_ID:?set PROJECT_ID}"
-: "${GITHUB_REPO:?set GITHUB_REPO as owner/repo}"
-REGION="${REGION:-us-east1}"
+PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
+REGION="${REGION:-us-central1}"
 AR_REPO=betterpaws
+BUCKET="${PROJECT_ID}-betterpaws"   # shared with the dev VMs: audio/ reports/ kb/
 SQL_INSTANCE=betterpaws-pg
 DB_NAME=betterpaws
 DB_USER=betterpaws
-BUCKET="${PROJECT_ID}-betterpaws"   # shared with the dev VMs: audio/ reports/ kb/ snapshots/
-PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
-
-gcloud config set project "$PROJECT_ID"
-
-echo "== APIs"
-gcloud services enable run.googleapis.com artifactregistry.googleapis.com sqladmin.googleapis.com \
-  secretmanager.googleapis.com speech.googleapis.com storage.googleapis.com iamcredentials.googleapis.com \
-  sts.googleapis.com cloudbuild.googleapis.com
-
-echo "== Artifact Registry"
-gcloud artifacts repositories create "$AR_REPO" --repository-format=docker --location="$REGION" \
-  --description="BetterPaws images" || true
-
-echo "== Cloud Storage (one private, versioned bucket)"
-gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access \
-  --public-access-prevention || true
-gcloud storage buckets update "gs://$BUCKET" --versioning
-
-echo "== Cloud SQL (PostgreSQL 16, smallest shared-core tier; PG16 defaults to Enterprise Plus, so set ENTERPRISE)"
-gcloud sql instances create "$SQL_INSTANCE" --database-version=POSTGRES_16 --edition=ENTERPRISE \
-  --tier=db-f1-micro --region="$REGION" --storage-size=10 --storage-auto-increase || true
-gcloud sql databases create "$DB_NAME" --instance="$SQL_INSTANCE" || true
-DB_PASS=$(openssl rand -base64 24 | tr -d '/+=')
-gcloud sql users create "$DB_USER" --instance="$SQL_INSTANCE" --password="$DB_PASS" || \
-  gcloud sql users set-password "$DB_USER" --instance="$SQL_INSTANCE" --password="$DB_PASS"
-CONN="${PROJECT_ID}:${REGION}:${SQL_INSTANCE}"
-# psycopg connects through the Cloud SQL unix socket that Cloud Run mounts at /cloudsql/<conn>
-DB_URL="postgresql://${DB_USER}:${DB_PASS}@/${DB_NAME}?host=/cloudsql/${CONN}"
-
-echo "== Secrets"
-printf '%s' "$DB_URL" | gcloud secrets create betterpaws-db-url --data-file=- || \
-  printf '%s' "$DB_URL" | gcloud secrets versions add betterpaws-db-url --data-file=-
-gcloud secrets describe betterpaws-llm-key >/dev/null 2>&1 || \
-  printf '%s' "${LLM_API_KEY:-none}" | gcloud secrets create betterpaws-llm-key --data-file=-
-
-echo "== Runtime service accounts (least privilege, one per service)"
-for SA in bp-api bp-rag bp-chroma bp-frontend bp-deployer; do
-  gcloud iam service-accounts create "$SA" --display-name="BetterPaws $SA" || true
-done
+SECRET=betterpaws-db-url
+G="gcloud --project=$PROJECT_ID --quiet"
 sa() { echo "$1@${PROJECT_ID}.iam.gserviceaccount.com"; }
+role() { $G projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$(sa "$1")" --role="$2" \
+           --condition=None >/dev/null && echo "   $1: $2"; }
 
-# api: Cloud SQL, its two buckets, Speech-to-Text, secrets
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$(sa bp-api)" --role=roles/cloudsql.client --condition=None
-gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$(sa bp-api)" --role=roles/speech.client --condition=None
-gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$(sa bp-api)" --role=roles/storage.objectAdmin
-for S in betterpaws-db-url betterpaws-llm-key; do
-  gcloud secrets add-iam-policy-binding "$S" --member="serviceAccount:$(sa bp-api)" --role=roles/secretmanager.secretAccessor
+echo "== 1/6 APIs (a few minutes the first time)"
+$G services enable run.googleapis.com artifactregistry.googleapis.com sqladmin.googleapis.com \
+  secretmanager.googleapis.com speech.googleapis.com storage.googleapis.com aiplatform.googleapis.com \
+  iam.googleapis.com logging.googleapis.com monitoring.googleapis.com
+
+echo "== 2/6 Artifact Registry repository for our images: ${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}"
+$G artifacts repositories describe "$AR_REPO" --location="$REGION" >/dev/null 2>&1 \
+  && echo "   exists" \
+  || $G artifacts repositories create "$AR_REPO" --repository-format=docker --location="$REGION" --description="BetterPaws images"
+
+echo "== 3/6 Cloud Storage bucket gs://$BUCKET (private)"
+$G storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 \
+  && echo "   exists" \
+  || $G storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access --public-access-prevention
+
+echo "== 4/6 Cloud SQL: PostgreSQL 16, smallest shared-core tier (creating it takes ~10 minutes)"
+if $G sql instances describe "$SQL_INSTANCE" >/dev/null 2>&1; then
+  echo "   instance exists"
+else
+  # PG16 defaults to the Enterprise Plus edition, which has no shared-core tier: ask for ENTERPRISE
+  $G sql instances create "$SQL_INSTANCE" --database-version=POSTGRES_16 --edition=ENTERPRISE \
+    --tier=db-f1-micro --region="$REGION" --storage-size=10 --storage-auto-increase
+fi
+$G sql databases describe "$DB_NAME" --instance="$SQL_INSTANCE" >/dev/null 2>&1 \
+  || $G sql databases create "$DB_NAME" --instance="$SQL_INSTANCE"
+
+echo "== 5/6 Database password -> Secret Manager (the password is never printed)"
+if $G secrets describe "$SECRET" >/dev/null 2>&1; then
+  echo "   secret $SECRET exists: keeping the current password"
+else
+  DB_PASS=$(openssl rand -base64 24 | tr -d '/+=')
+  $G sql users create "$DB_USER" --instance="$SQL_INSTANCE" --password="$DB_PASS" >/dev/null 2>&1 \
+    || $G sql users set-password "$DB_USER" --instance="$SQL_INSTANCE" --password="$DB_PASS" >/dev/null
+  CONN="${PROJECT_ID}:${REGION}:${SQL_INSTANCE}"
+  # Cloud Run mounts the Cloud SQL unix socket at /cloudsql/<connection name>; psycopg connects through it
+  printf '%s' "postgresql://${DB_USER}:${DB_PASS}@/${DB_NAME}?host=/cloudsql/${CONN}" \
+    | $G secrets create "$SECRET" --data-file=- >/dev/null
+  unset DB_PASS
+  echo "   created secret $SECRET"
+fi
+
+echo "== 6/6 Runtime identities: one service account per Cloud Run service, only the roles it uses"
+for A in bp-api bp-rag bp-chroma bp-frontend; do
+  $G iam service-accounts describe "$(sa $A)" >/dev/null 2>&1 \
+    || $G iam service-accounts create "$A" --display-name="BetterPaws $A runtime"
 done
-gcloud secrets add-iam-policy-binding betterpaws-llm-key --member="serviceAccount:$(sa bp-rag)" --role=roles/secretmanager.secretAccessor
-# (run.invoker api->rag and rag->chromadb are granted per service in the workflow after the services exist)
-
-echo "== Deployer SA for GitHub Actions"
-for R in roles/run.admin roles/artifactregistry.writer roles/iam.serviceAccountUser; do
-  gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$(sa bp-deployer)" --role="$R" --condition=None
-done
-
-echo "== Workload Identity Federation (keyless GitHub -> GCP)"
-gcloud iam workload-identity-pools create github --location=global --display-name="GitHub" || true
-gcloud iam workload-identity-pools providers create-oidc github-oidc --location=global --workload-identity-pool=github \
-  --issuer-uri="https://token.actions.githubusercontent.com" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
-  --attribute-condition="assertion.repository=='${GITHUB_REPO}'" || true
-gcloud iam service-accounts add-iam-policy-binding "$(sa bp-deployer)" --role=roles/iam.workloadIdentityUser \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/${GITHUB_REPO}"
+# api: database, audio/report files, Speech-to-Text, Gemini, its DB secret
+role bp-api roles/cloudsql.client
+role bp-api roles/speech.client
+role bp-api roles/aiplatform.user
+role bp-api roles/serviceusage.serviceUsageConsumer
+$G storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$(sa bp-api)" \
+  --role=roles/storage.objectAdmin >/dev/null && echo "   bp-api: storage.objectAdmin on gs://$BUCKET"
+$G secrets add-iam-policy-binding "$SECRET" --member="serviceAccount:$(sa bp-api)" \
+  --role=roles/secretmanager.secretAccessor >/dev/null && echo "   bp-api: secretAccessor on $SECRET"
+# rag: Gemini for the cited answers (also runs the knowledge-base load job)
+role bp-rag roles/aiplatform.user
+role bp-rag roles/serviceusage.serviceUsageConsumer
+# bp-chroma and bp-frontend call no Google API: no roles.
+# Who may CALL a private service (api -> rag, rag -> chromadb) is granted by deploy_cloudrun.sh once they exist.
 
 cat <<EOF
 
-Done. Add these GitHub repository variables (Settings > Secrets and variables > Actions > Variables):
-  GCP_PROJECT_ID      = ${PROJECT_ID}
-  GCP_REGION          = ${REGION}
-  GCP_WIF_PROVIDER    = projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/github-oidc
-  GCP_DEPLOYER_SA     = $(sa bp-deployer)
-  CLOUDSQL_CONNECTION = ${CONN}
-  GCS_BUCKET          = ${BUCKET}
-Set the real LLM key later with:  printf '%s' 'sk-...' | gcloud secrets versions add betterpaws-llm-key --data-file=-
+Done. Next (DEPLOY.md step 3), from the repository root on the VM:
+  bash src/deployment/deploy_cloudrun.sh first     # everything + database tables and the demo case
 EOF

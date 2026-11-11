@@ -1,5 +1,5 @@
 {
-  "generated": "2026-10-20",
+  "generated": "2026-11-10",
   "algorithm": "sha256(relpath + sha256(file)), 12 hex",
   "datasets": {
     "care_kb": {
@@ -152,14 +152,15 @@
         }
       ]
     },
-    "fckd_case01": {
-      "path": "data/observations/fckd_case01",
-      "snapshot_id": "case-f112152f5b18",
-      "files": 19,
-      "bytes": 2833837,
+    "case01": {
+      "path": "data/observations/case01",
+      "snapshot_id": "case-a023d57ea13f",
+      "files": 20,
+      "bytes": 2840988,
       "consumed_by": [
-        "api-service: case-ingest",
+        "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
+        "tools/validate_case.py",
         "tools/asr_wer_eval.py"
       ],
       "files_detail": [
@@ -235,18 +236,23 @@
         },
         {
           "path": "events_gold.jsonl",
-          "sha256": "b9fb89fa72f09bff",
-          "bytes": 5293
+          "sha256": "8683af8433d30bda",
+          "bytes": 5355
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "07de774c94e2d7a6",
+          "bytes": 7018
         },
         {
           "path": "messages.jsonl",
-          "sha256": "9564d5cdf3ed1abf",
-          "bytes": 4523
+          "sha256": "7e0a44910e369861",
+          "bytes": 4463
         },
         {
           "path": "pet_profile.json",
-          "sha256": "98385654cd85b1e5",
-          "bytes": 1156
+          "sha256": "74ffff61d4d60bcd",
+          "bytes": 1287
         },
         {
           "path": "queries_gold.jsonl",
@@ -257,6 +263,997 @@
           "path": "timeline_gold.jsonl",
           "sha256": "a4b2f556a4e292e1",
           "bytes": 24563
+        }
+      ]
+    },
+    "case02": {
+      "path": "data/observations/case02",
+      "snapshot_id": "case-73af85159425",
+      "files": 19,
+      "bytes": 2084885,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "f8f02abd6bd63e8f",
+          "bytes": 240214
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "0382c65751af56a5",
+          "bytes": 189698
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "5744ed602a8f83c9",
+          "bytes": 145324
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "bb4219cdb108568d",
+          "bytes": 212226
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "92f379f663b348c0",
+          "bytes": 120748
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "8627061f70a6d131",
+          "bytes": 277078
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "92154b9366bef28d",
+          "bytes": 204716
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "0beb8b9bcecb4b8a",
+          "bytes": 135766
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "5d04c45174472aa1",
+          "bytes": 169900
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "a409445c55e9c739",
+          "bytes": 230658
+        },
+        {
+          "path": "audio/m11.wav",
+          "sha256": "6724775dcc2f4ad0",
+          "bytes": 118018
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "46d6c7654132eba6",
+          "bytes": 3035
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "646e53a18723b911",
+          "bytes": 274
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "4dde6e8d469ce312",
+          "bytes": 4410
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "046df89661bcd8cf",
+          "bytes": 5845
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "4e5312f7f197c05d",
+          "bytes": 3970
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "342653b938f0bdd1",
+          "bytes": 1380
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "377104357d80958c",
+          "bytes": 339
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "64190adde4e9e646",
+          "bytes": 21286
+        }
+      ]
+    },
+    "case03": {
+      "path": "data/observations/case03",
+      "snapshot_id": "case-b98e60e6ec0e",
+      "files": 23,
+      "bytes": 3978072,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "ef4635d12edba11c",
+          "bytes": 429314
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "39478b47fd8fdde7",
+          "bytes": 336470
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "5cd80061db0c03ae",
+          "bytes": 416342
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "c46d8d62916597e5",
+          "bytes": 249090
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "af6244a422bdffab",
+          "bytes": 181506
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "ceb54dda66d24397",
+          "bytes": 272982
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "61a4a986f5320d43",
+          "bytes": 199254
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "170b9d48226b73d7",
+          "bytes": 217004
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "89407e845374a57e",
+          "bytes": 165122
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "d26869f2198f2aa1",
+          "bytes": 229292
+        },
+        {
+          "path": "audio/m11.wav",
+          "sha256": "3aaf21af54127519",
+          "bytes": 257282
+        },
+        {
+          "path": "audio/m12.wav",
+          "sha256": "c205b06b4a4b3953",
+          "bytes": 203350
+        },
+        {
+          "path": "audio/m13.wav",
+          "sha256": "a1e84ac0f997477a",
+          "bytes": 271618
+        },
+        {
+          "path": "audio/m14.wav",
+          "sha256": "58fc90c1ef538984",
+          "bytes": 289366
+        },
+        {
+          "path": "audio/m15.wav",
+          "sha256": "26da879c87b67d84",
+          "bytes": 184918
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "2eb448edd4f9dabf",
+          "bytes": 4188
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "f8292b3e70126521",
+          "bytes": 729
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "bb5f718cdc01ee8c",
+          "bytes": 7203
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "4d5e44c42a4e2cd3",
+          "bytes": 9336
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "567fde4b25d4c8d8",
+          "bytes": 5766
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "1bb55fc058bf1791",
+          "bytes": 2015
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "ad8b98e6503f8c10",
+          "bytes": 345
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "346de50e06cb8463",
+          "bytes": 45580
+        }
+      ]
+    },
+    "case04": {
+      "path": "data/observations/case04",
+      "snapshot_id": "case-3d0221beb0f5",
+      "files": 15,
+      "bytes": 1732310,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "3296863bcb17e578",
+          "bytes": 186966
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "0cbddb2887bb3103",
+          "bytes": 184236
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "2eb81bbcbbe0e7a2",
+          "bytes": 266838
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "1bb4d0fdbd1c4b90",
+          "bytes": 251138
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "c33957dc7a011227",
+          "bytes": 334422
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "ab5beb4287455a56",
+          "bytes": 221100
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "2665fd420a98fe64",
+          "bytes": 264108
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "e7d20ec7b5409a2f",
+          "bytes": 1940
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "90094bbe2b516d77",
+          "bytes": 3285
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "4eda2024f0e14322",
+          "bytes": 3377
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "b2937b92625b16d9",
+          "bytes": 2691
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "d1adb33177761dc4",
+          "bytes": 1504
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "7259ea15c092b644",
+          "bytes": 10705
+        }
+      ]
+    },
+    "case05": {
+      "path": "data/observations/case05",
+      "snapshot_id": "case-00ba4a5aa794",
+      "files": 22,
+      "bytes": 5049692,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "3958f232e9fc0ed3",
+          "bytes": 378114
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "1837032dba7b7b55",
+          "bytes": 632066
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "46db2e3142b67bc9",
+          "bytes": 326230
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "03281c64cf3d3d9d",
+          "bytes": 204034
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "8182c0ad7fbfe0ac",
+          "bytes": 393132
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "9adc82fdeffbabc1",
+          "bytes": 384258
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "566f17eadedccf44",
+          "bytes": 402690
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "0863ab05ec629270",
+          "bytes": 346028
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "c523da518f6a9b7b",
+          "bytes": 481878
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "e81a949d0c6a51ed",
+          "bytes": 235436
+        },
+        {
+          "path": "audio/m11.wav",
+          "sha256": "59211ac69c4c53c4",
+          "bytes": 248406
+        },
+        {
+          "path": "audio/m12.wav",
+          "sha256": "8b13868bd479edc8",
+          "bytes": 320770
+        },
+        {
+          "path": "audio/m13.wav",
+          "sha256": "7528b96702ba467f",
+          "bytes": 369922
+        },
+        {
+          "path": "audio/m14.wav",
+          "sha256": "20e8bb46c9e3416e",
+          "bytes": 261378
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "80205110da9e4d66",
+          "bytes": 3902
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "718a382cc9fa717d",
+          "bytes": 5942
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "3cfeebd839aa37a4",
+          "bytes": 7844
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "f654e26bca3b4245",
+          "bytes": 5336
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "2ef6cc258c226112",
+          "bytes": 1686
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "6d72e36ae5d221d9",
+          "bytes": 593
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "e0ad6c8dff233d3a",
+          "bytes": 40047
+        }
+      ]
+    },
+    "case06": {
+      "path": "data/observations/case06",
+      "snapshot_id": "case-4b9d64b4663a",
+      "files": 17,
+      "bytes": 1691158,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "ad651b5b88d77f82",
+          "bytes": 189698
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "fe56ef341506546b",
+          "bytes": 281858
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "b76234e8f2e7f679",
+          "bytes": 221100
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "d5ded9ea82efa10e",
+          "bytes": 201986
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "26f091b62bdd30da",
+          "bytes": 77058
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "aa8892ab4086d181",
+          "bytes": 186966
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "883c09b19f6ebaa1",
+          "bytes": 154198
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "ea002031e5f8c1ce",
+          "bytes": 115286
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "de9d8ae3c9e64268",
+          "bytes": 229974
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "ce3e4a2247114aa5",
+          "bytes": 2492
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "9a20f7d906b806d2",
+          "bytes": 673
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "887f24af0d6c967f",
+          "bytes": 3953
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "99cd6b852b102829",
+          "bytes": 5152
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "b7a40545acf987c8",
+          "bytes": 3180
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "f7b770e0ad5c6e63",
+          "bytes": 1660
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "39dff9c499f550c6",
+          "bytes": 15924
+        }
+      ]
+    },
+    "case07": {
+      "path": "data/observations/case07",
+      "snapshot_id": "case-bf17c0cf3b94",
+      "files": 16,
+      "bytes": 1800425,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "62b31f03581f091d",
+          "bytes": 208812
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "888bbf0831d8b903",
+          "bytes": 253868
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "d96a0ea5be829645",
+          "bytes": 204716
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "86acf38f7e65e499",
+          "bytes": 197890
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "e5c276ff78f5193c",
+          "bytes": 272300
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "3844107c8913634d",
+          "bytes": 177410
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "0d4c36ee04077db0",
+          "bytes": 249090
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "553e869a5854c601",
+          "bytes": 208812
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "45470328bc5150e2",
+          "bytes": 2207
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "06e862189c9c8c0e",
+          "bytes": 3283
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "4dc0e6d98db4b843",
+          "bytes": 4336
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "d1d7d0e6180e8b10",
+          "bytes": 3156
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "9c58620c7227a45f",
+          "bytes": 1680
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "5a93a70e9b8aafc8",
+          "bytes": 12865
+        }
+      ]
+    },
+    "case08": {
+      "path": "data/observations/case08",
+      "snapshot_id": "case-4e0f3785fa2a",
+      "files": 19,
+      "bytes": 2827369,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "1d21db19bbb889a0",
+          "bytes": 301654
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "5ed558943645191a",
+          "bytes": 253186
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "6caf89c67d5ff350",
+          "bytes": 230658
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "6659d94567a4d8e5",
+          "bytes": 238166
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "d5aa3c1ec84735b3",
+          "bytes": 237484
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "e2c7917a08c11e60",
+          "bytes": 235436
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "335117c0912a7ece",
+          "bytes": 234754
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "a2a6c732e4c6116e",
+          "bytes": 337836
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "f7370ba64a092f73",
+          "bytes": 241580
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "454e6fbdec5b78a2",
+          "bytes": 262742
+        },
+        {
+          "path": "audio/m11.wav",
+          "sha256": "f101edaa0fb3fe2f",
+          "bytes": 212226
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "26d0a62129aabbba",
+          "bytes": 3037
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "ad06ef2ac1cce16e",
+          "bytes": 316
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "7ee4f443b0e29990",
+          "bytes": 4693
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "e166a7a3f5ab4cb2",
+          "bytes": 5996
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "566e09f69d988f5c",
+          "bytes": 4366
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "3c49e378766c9789",
+          "bytes": 1593
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "cf656d2d37497dcc",
+          "bytes": 490
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "ffa3d1266232ba10",
+          "bytes": 21156
+        }
+      ]
+    },
+    "case09": {
+      "path": "data/observations/case09",
+      "snapshot_id": "case-cb8cd8276f5e",
+      "files": 18,
+      "bytes": 2538249,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "d0e699fa390af8d7",
+          "bytes": 376066
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "ce2f021769abb88b",
+          "bytes": 240898
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "a0d8ecab805c336b",
+          "bytes": 168534
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "153e1b22719b9dbb",
+          "bytes": 290050
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "01975536068c1db7",
+          "bytes": 255234
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "570b05578a90efcb",
+          "bytes": 154198
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "d238ca55c5dcb127",
+          "bytes": 97538
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "1846ce2564b16a4b",
+          "bytes": 265474
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "1e45d566d8c55505",
+          "bytes": 311894
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "07b7008c5cc23b93",
+          "bytes": 331010
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "4636f9cd5e3acc0f",
+          "bytes": 2762
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "86608b08169da469",
+          "bytes": 437
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "47fe40b8f1c7b339",
+          "bytes": 5672
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "3167748ced328435",
+          "bytes": 7493
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "2b321815d68c6965",
+          "bytes": 4081
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "513ec93648afbc51",
+          "bytes": 1725
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "e3b0c44298fc1c14",
+          "bytes": 0
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "db26d329b14ea0f8",
+          "bytes": 25183
+        }
+      ]
+    },
+    "case10": {
+      "path": "data/observations/case10",
+      "snapshot_id": "case-9b91d5ae49c3",
+      "files": 24,
+      "bytes": 3407889,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py",
+        "tools/asr_wer_eval.py"
+      ],
+      "files_detail": [
+        {
+          "path": "audio/m01.wav",
+          "sha256": "74ad88de204295e7",
+          "bytes": 226562
+        },
+        {
+          "path": "audio/m02.wav",
+          "sha256": "cd1998cc4805c676",
+          "bytes": 270252
+        },
+        {
+          "path": "audio/m03.wav",
+          "sha256": "1ab13a4002a540fa",
+          "bytes": 174678
+        },
+        {
+          "path": "audio/m04.wav",
+          "sha256": "0028664a0efbfda1",
+          "bytes": 169900
+        },
+        {
+          "path": "audio/m05.wav",
+          "sha256": "db959fb5a36132c2",
+          "bytes": 224514
+        },
+        {
+          "path": "audio/m06.wav",
+          "sha256": "c39759fb4ba8741c",
+          "bytes": 206764
+        },
+        {
+          "path": "audio/m07.wav",
+          "sha256": "1d93f360da00a30c",
+          "bytes": 187650
+        },
+        {
+          "path": "audio/m08.wav",
+          "sha256": "f1d565908f3adb9d",
+          "bytes": 204034
+        },
+        {
+          "path": "audio/m09.wav",
+          "sha256": "db1033a8a4ade4c9",
+          "bytes": 217004
+        },
+        {
+          "path": "audio/m10.wav",
+          "sha256": "904de8b9934fdb98",
+          "bytes": 299606
+        },
+        {
+          "path": "audio/m11.wav",
+          "sha256": "47857ad085b46a24",
+          "bytes": 210860
+        },
+        {
+          "path": "audio/m12.wav",
+          "sha256": "68d355cc5f5f5cc5",
+          "bytes": 195842
+        },
+        {
+          "path": "audio/m13.wav",
+          "sha256": "35ba301526943cab",
+          "bytes": 162390
+        },
+        {
+          "path": "audio/m14.wav",
+          "sha256": "c1a1b0f4f5b95271",
+          "bytes": 184236
+        },
+        {
+          "path": "audio/m15.wav",
+          "sha256": "8c09da727b5d9317",
+          "bytes": 229974
+        },
+        {
+          "path": "audio/m16.wav",
+          "sha256": "7b5235f2272f9431",
+          "bytes": 158294
+        },
+        {
+          "path": "audio_manifest.jsonl",
+          "sha256": "b8ee6dce22d747a0",
+          "bytes": 4416
+        },
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "7abec266d880a6f4",
+          "bytes": 284
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "948685a98fff566a",
+          "bytes": 7201
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "fe973273295389da",
+          "bytes": 9510
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "b3e2ccceaa488638",
+          "bytes": 5779
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "a0bd837e1a28427c",
+          "bytes": 1706
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "12d5301af50227ab",
+          "bytes": 477
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "62c0179c846fe226",
+          "bytes": 55956
         }
       ]
     }

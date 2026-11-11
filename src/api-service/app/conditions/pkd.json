@@ -1,0 +1,25 @@
+{
+  "code": "FPKD",
+  "condition": "polycystic kidney disease",
+  "kb_docs": [
+    "cornell_pkd"
+  ],
+  "event_types": [
+    {
+      "type": "imaging_result",
+      "label": [
+        "imaging result",
+        "imaging results"
+      ],
+      "section": "Imaging",
+      "attributes": {
+        "test": "ultrasound | x-ray",
+        "finding": "what the vet said",
+        "cyst_note": "text"
+      },
+      "priority": 26,
+      "keywords": "\\b(ultrasound|scan|cysts?|x-?ray)\\b",
+      "example": "The ultrasound showed the cysts in both kidneys are a bit bigger"
+    }
+  ]
+}

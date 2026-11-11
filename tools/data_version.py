@@ -27,9 +27,12 @@ DATASETS = {
     "rag_eval": ("knowledge_base/eval", "*.jsonl", "eval",
                  ["rag-service: retrieval-eval (retrieval_gold.jsonl)",
                   "rag-service: scope-eval (scope_gold.jsonl)"]),
-    "fckd_case01": ("data/observations/fckd_case01", "*", "case",
-                    ["api-service: case-ingest", "tools/evaluate_case.py", "tools/asr_wer_eval.py"]),
 }
+# every observation case is its own dataset (one folder per case under data/observations)
+for _case in sorted(ROOT.glob("data/observations/*/pet_profile.json")):
+    DATASETS[_case.parent.name] = (str(_case.parent.relative_to(ROOT)), "*", "case",
+                                   ["api-service: case-ingest (SEED_CASE)", "tools/evaluate_case.py", "tools/validate_case.py"]
+                                   + (["tools/asr_wer_eval.py"] if (_case.parent / "audio").exists() else []))
 
 
 def snapshot(folder: Path, pattern: str, prefix: str) -> dict:

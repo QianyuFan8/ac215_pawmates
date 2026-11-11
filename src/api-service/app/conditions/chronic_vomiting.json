@@ -1,0 +1,26 @@
+{
+  "code": "FIBD",
+  "condition": "chronic vomiting (suspected inflammatory bowel disease)",
+  "kb_docs": [
+    "cornell_vomiting"
+  ],
+  "event_types": [
+    {
+      "type": "diet_trial",
+      "label": [
+        "diet-trial note",
+        "diet-trial notes"
+      ],
+      "section": "Diet trial",
+      "attributes": {
+        "food": "trial food",
+        "day": "number",
+        "response": "better | same | worse",
+        "deviation": "anything else eaten"
+      },
+      "priority": 24,
+      "keywords": "\\b(trial|hydrolyzed|novel protein|elimination diet)\\b",
+      "example": "Day 10 of the hydrolyzed diet, no vomiting since Tuesday"
+    }
+  ]
+}

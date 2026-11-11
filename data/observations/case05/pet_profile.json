@@ -1,0 +1,51 @@
+{
+  "case_id": "case05",
+  "split": "dev",
+  "user": {
+    "user_id": "u_marisol",
+    "display_name": "Marisol",
+    "zip_code": "78704"
+  },
+  "pet": {
+    "pet_id": "p_bruno",
+    "name": "Bruno",
+    "species": "cat",
+    "breed": "Maine Coon",
+    "sex": "male (neutered)",
+    "birth_date": "2012-05-02",
+    "conditions": [
+      {
+        "name": "osteoarthritis",
+        "code": "FOA",
+        "diagnosed_on": "2026-08-28",
+        "stage_note": "X-rays showed arthritis in both hips and the lower spine; overweight (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Solensia (frunevetmab) pain injection at the clinic once a month, starting 2026-09-18",
+      "Pet steps up to the bed and couch; a low-entry litter box on the ground floor",
+      "Gradual weight loss: measured meals, weigh at home every two weeks",
+      "Note jumping, stairs and grooming at home so the response to treatment can be judged"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 18.4,
+        "unit": "lb",
+        "measured_on": "2026-08-28",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-09-14",
+    "end": "2026-11-13",
+    "timezone": "America/Chicago"
+  },
+  "report_request": {
+    "from": "2026-09-14",
+    "to": "2026-11-13",
+    "purpose": "Third Solensia injection and arthritis recheck 2026-11-13"
+  },
+  "notes": "Fictional case. Single user writing short text notes. About two months around the start of a monthly pain injection for osteoarthritis; mobility improves after the first shots. The window crosses the end of US daylight saving time (Nov 1): -05:00 before, -06:00 after."
+}

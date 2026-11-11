@@ -3,11 +3,11 @@ stored (raw audio -> Cloud Storage / local volume), transcribed (gold or Speech-
 Record & Reconcile agent into Postgres -> visit report PDF for the case window.
 
     local:      part of `docker compose up` (service case-ingest)
-    Cloud Run:  gcloud run jobs execute betterpaws-seed --wait   (created by the GitHub Actions workflow)
+    Cloud Run:  gcloud run jobs execute betterpaws-seed --wait   (created by src/deployment/deploy_cloudrun.sh seed)
 Outputs ($ARTIFACTS_DIR): case/case_ingest.json (snapshot id, per-message decisions), case/visit_report.pdf/.md,
 logs/case-ingest.log
 Env:
-    SEED_CASE=fckd_case01      case folder under $DATA_DIR/observations
+    SEED_CASE=case01      case folder under $DATA_DIR/observations (text-only cases have no audio: messages are typed notes)
     SEED_USE_ASR=0|1           1 = transcribe the WAVs with Google Speech-to-Text instead of using gold transcripts
     SEED_RESOLVE=gold|open     gold = auto-confirm + apply the gold conflict resolution; open = leave pending for the UI
 """
@@ -27,7 +27,7 @@ from ..agent.pg_store import PgStore
 from ..db import J, pool, q
 from ..routers.observations import save_message, store_audio
 
-CASE = Path(config.DATA_DIR) / "observations" / os.getenv("SEED_CASE", "fckd_case01")
+CASE = Path(config.DATA_DIR) / "observations" / os.getenv("SEED_CASE", "case01")
 USE_ASR = os.getenv("SEED_USE_ASR", "0") == "1"
 RESOLVE = os.getenv("SEED_RESOLVE", "gold")
 ARTIFACTS = Path(os.getenv("ARTIFACTS_DIR", "/artifacts"))
@@ -88,20 +88,24 @@ def main():
             q("INSERT INTO baseline_measurements(pet_id, m_type, value, unit, measured_on, source) VALUES (%s,%s,%s,%s,%s,%s)",
               (p["pet_id"], b["type"], b["value"], b["unit"], b["measured_on"], b["source"]))
 
-        manifest = {r["message_id"]: r for r in map(json.loads, open(CASE / "audio_manifest.jsonl"))}
+        mpath = CASE / "audio_manifest.jsonl"
+        manifest = {r["message_id"]: r for r in map(json.loads, open(mpath))} if mpath.exists() else {}
         gold_res = {c["message_id"]: c.get("gold_resolution") for c in map(json.loads, open(CASE / "clarifications_gold.jsonl"))}
         store = PgStore()
         for line in open(CASE / "messages.jsonl"):
             m = json.loads(line)
             ts = datetime.fromisoformat(m["submitted_at"])
-            audio = (CASE / m["audio_file"]).read_bytes()
-            mf = manifest.get(m["message_id"], {})
-            aid, uri = store_audio(m["message_id"], p["pet_id"], ts, audio, mf.get("duration_s"), mf.get("sample_rate"))
-            text, model, conf = m["transcript"], "gold", None
-            if USE_ASR:
-                a = stt.transcribe(audio, uri)
-                text, model, conf = a["text"], a["model"], a.get("confidence")
-            save_message(m["message_id"], p["pet_id"], ts, "audio", text, aid, m["reply_to"], model, conf)
+            text, model, conf, aid = m["transcript"], "gold", None, None
+            has_audio = m.get("modality") == "audio" and m.get("audio_file") and (CASE / m["audio_file"]).exists()
+            if has_audio:
+                audio = (CASE / m["audio_file"]).read_bytes()
+                mf = manifest.get(m["message_id"], {})
+                aid, uri = store_audio(m["message_id"], p["pet_id"], ts, audio, mf.get("duration_s"), mf.get("sample_rate"))
+                if USE_ASR:
+                    a = stt.transcribe(audio, uri)
+                    text, model, conf = a["text"], a["model"], a.get("confidence")
+            save_message(m["message_id"], p["pet_id"], ts, "audio" if has_audio else "text", text, aid, m["reply_to"],
+                         model if has_audio else None, conf, user_id=u["user_id"])
             res = pipeline.process_message(store, {"message_id": m["message_id"], "pet_id": p["pet_id"], "transcript": text,
                                                    "submitted_at": ts, "reply_to": m["reply_to"]},
                                            auto_confirm=(RESOLVE == "gold"))
@@ -113,7 +117,7 @@ def main():
             q("UPDATE messages SET status=%s WHERE message_id=%s", (res["status"], m["message_id"]))
             dec = [i.get("decision") for i in res.get("items", [])] or ["query"]
             decisions.append({"message_id": m["message_id"], "audio": storage.uri(config.GCS_BUCKET_AUDIO, storage.audio_key(
-                p["pet_id"], m["message_id"], ts)), "status": res["status"], "decisions": dec,
+                p["pet_id"], m["message_id"], ts)) if has_audio else None, "status": res["status"], "decisions": dec,
                 "answer": res.get("answer", {}).get("text")})
             log.info("%s %-20s %s", m["message_id"], res["status"], dec)
 

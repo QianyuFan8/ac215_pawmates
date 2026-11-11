@@ -1,0 +1,410 @@
+{
+ "messages": [
+  {
+   "message_id": "m01",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E1",
+     "event": {
+      "event_type": "vomiting",
+      "occurred_start": "2026-09-07T06:00:00-07:00",
+      "occurred_end": "2026-09-07T11:59:00-07:00",
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "count": 1,
+       "content": "undigested kibble"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E2",
+     "event": {
+      "event_type": "vomiting",
+      "occurred_start": "2026-09-07T18:00:00-07:00",
+      "occurred_end": null,
+      "time_certainty": "approx",
+      "time_text": "around six",
+      "attributes": {
+       "count": 1,
+       "content": "bile (yellow foam)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m02",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E3",
+     "event": {
+      "event_type": "diet_change",
+      "occurred_start": "2026-09-08T07:30:00-07:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "food": "hydrolyzed-protein prescription diet",
+       "from_food": "chicken kibble",
+       "acceptance": "ate well",
+       "day": 1
+      }
+     },
+     "note": "Start of the elimination diet trial (day 1)."
+    }
+   ]
+  },
+  {
+   "message_id": "m03",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E4",
+     "event": {
+      "event_type": "stool",
+      "occurred_start": "2026-09-08T21:00:00-07:00",
+      "occurred_end": "2026-09-09T07:30:00-07:00",
+      "time_certainty": "window",
+      "time_text": "litter box this morning (overnight)",
+      "attributes": {
+       "consistency": "soft",
+       "count": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m04",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E5",
+     "event": {
+      "event_type": "vomiting",
+      "occurred_start": "2026-09-11T21:00:00-07:00",
+      "occurred_end": null,
+      "time_certainty": "approx",
+      "time_text": "tonight around nine",
+      "attributes": {
+       "count": 1,
+       "content": "hairball",
+       "amount": "large"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m05",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E6",
+     "event": {
+      "event_type": "diet_trial",
+      "occurred_start": "2026-09-14T00:00:00-07:00",
+      "occurred_end": "2026-09-14T19:00:00-07:00",
+      "time_certainty": "day",
+      "time_text": "day seven",
+      "attributes": {
+       "food": "hydrolyzed-protein prescription diet",
+       "day": 7,
+       "response": "same",
+       "deviation": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m06",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E7",
+     "event": {
+      "event_type": "vomiting",
+      "occurred_start": "2026-09-17T05:00:00-07:00",
+      "occurred_end": null,
+      "time_certainty": "approx",
+      "time_text": "early this morning, like five a.m.",
+      "attributes": {
+       "count": 1,
+       "content": "bile (yellow liquid)",
+       "amount": "small"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m07",
+   "items": [
+    {
+     "decision": "duplicate",
+     "event_id": "E7",
+     "note": "Repeats E7 (Thu Sep 17, very early, yellow). No new fields; add m07 as evidence only."
+    }
+   ]
+  },
+  {
+   "message_id": "m08",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E8",
+     "event": {
+      "event_type": "diet_trial",
+      "occurred_start": "2026-09-23T12:00:00-07:00",
+      "occurred_end": "2026-09-23T17:00:00-07:00",
+      "time_certainty": "part_of_day",
+      "time_text": "yesterday afternoon",
+      "attributes": {
+       "food": "hydrolyzed-protein prescription diet",
+       "day": 16,
+       "deviation": "chicken skin from the trash"
+      }
+     },
+     "note": "A diet-trial deviation: the vet needs to know because it can trigger a flare."
+    }
+   ]
+  },
+  {
+   "message_id": "m09",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E9",
+     "event": {
+      "event_type": "weight",
+      "occurred_start": "2026-09-26T09:00:00-07:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "value": 12.5,
+       "unit": "lb",
+       "method": "home scale",
+       "compared_to": {
+        "value": 12.8,
+        "unit": "lb",
+        "date": "2026-08-28",
+        "source": "pet_profile.baseline"
+       },
+       "change_lb": -0.3,
+       "change_pct": -2.3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m10",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E10",
+     "event": {
+      "event_type": "diet_trial",
+      "occurred_start": "2026-10-06T00:00:00-07:00",
+      "occurred_end": "2026-10-06T20:15:00-07:00",
+      "time_certainty": "day",
+      "time_text": "day twenty-nine",
+      "attributes": {
+       "food": "hydrolyzed-protein prescription diet",
+       "day": 29,
+       "response": "better"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E11",
+     "event": {
+      "event_type": "vomiting",
+      "occurred_start": "2026-10-02T18:00:00-07:00",
+      "occurred_end": "2026-10-02T23:59:00-07:00",
+      "time_certainty": "part_of_day",
+      "time_text": "last Friday night",
+      "attributes": {
+       "count": 1,
+       "content": "hairball"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E12",
+     "event": {
+      "event_type": "stool",
+      "occurred_start": "2026-10-06T06:00:00-07:00",
+      "occurred_end": "2026-10-06T11:59:00-07:00",
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "consistency": "normal"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m11",
+   "items": [
+    {
+     "decision": "conflict",
+     "event_id": "E11",
+     "conflicting_values": {
+      "attributes.count": [
+       1,
+       2
+      ]
+     },
+     "reporter": "roommate (relayed by owner)",
+     "clarification": {
+      "reason": [
+       "value_conflict_without_correction_cue"
+      ],
+      "question": "For Friday night (Oct 2) you logged one hairball; your roommate says he threw up twice. Should I keep one, change it to two, or mark the count as uncertain?"
+     },
+     "gold_resolution": "mark_uncertain",
+     "conflict_note": "owner: 1 vomit; roommate (relayed): 2 (one more in the hallway)",
+     "note": "Relayed by someone else with no correction cue from the owner: must not overwrite silently."
+    }
+   ]
+  },
+  {
+   "message_id": "m12",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E13",
+     "event": {
+      "event_type": "diet_trial",
+      "occurred_start": "2026-10-20T00:00:00-07:00",
+      "occurred_end": "2026-10-20T19:00:00-07:00",
+      "time_certainty": "day",
+      "time_text": "day forty-three",
+      "attributes": {
+       "food": "hydrolyzed-protein prescription diet",
+       "day": 43,
+       "response": "better",
+       "deviation": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m13",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E14",
+     "event": {
+      "event_type": "weight",
+      "occurred_start": "2026-10-24T08:00:00-07:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "value": 12.9,
+       "unit": "lb",
+       "method": "home scale",
+       "compared_to": {
+        "value": 12.8,
+        "unit": "lb",
+        "date": "2026-08-28",
+        "source": "pet_profile.baseline"
+       },
+       "change_lb": 0.1,
+       "change_pct": 0.8
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m14",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E15",
+     "event": {
+      "event_type": "vomiting",
+      "occurred_start": "2026-11-01T18:00:00-08:00",
+      "occurred_end": "2026-11-01T23:59:00-08:00",
+      "time_certainty": "part_of_day",
+      "time_text": "last night after dinner",
+      "attributes": {
+       "count": 1,
+       "content": "food",
+       "amount": "small",
+       "context": "after dinner"
+      }
+     },
+     "note": "Nov 1 is after the DST change, so the offset is -08:00."
+    }
+   ]
+  },
+  {
+   "message_id": "m15",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E16",
+     "event": {
+      "event_type": "diet_trial",
+      "occurred_start": "2026-11-03T00:00:00-08:00",
+      "occurred_end": "2026-11-03T20:00:00-08:00",
+      "time_certainty": "day",
+      "time_text": "day fifty-seven",
+      "attributes": {
+       "food": "hydrolyzed-protein prescription diet",
+       "day": 57,
+       "response": "better",
+       "deviation": "none"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m16",
+   "items": [
+    {
+     "decision": "query",
+     "event_id": null,
+     "query": {
+      "intent": "count_and_last",
+      "event_type": "vomiting",
+      "since": "2026-09-08"
+     },
+     "gold_answer": {
+      "count": 4,
+      "episodes": [
+       "E5: Fri Sep 11, around 9 pm, large hairball",
+       "E7: Thu Sep 17, around 5 am, small amount of yellow bile",
+       "E11: Fri Oct 2, night, hairball (count uncertain: 1 or 2)",
+       "E15: Sun Nov 1, evening after dinner, small amount of food"
+      ],
+      "last": "E15 - Sun Nov 1, evening after dinner",
+      "evidence": [
+       "m04",
+       "m06",
+       "m07",
+       "m10",
+       "m11",
+       "m14"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

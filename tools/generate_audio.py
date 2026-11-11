@@ -4,7 +4,7 @@
     # model files (Apache-2.0), ~120 MB:
     curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
     curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
-    python tools/generate_audio.py data/observations/fckd_case01 --model-dir .
+    python tools/generate_audio.py data/observations/case01 --model-dir .
 
 Writes 16 kHz mono 16-bit WAV (what Whisper expects) and audio_manifest.jsonl.
 """

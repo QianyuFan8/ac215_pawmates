@@ -1,0 +1,1 @@
+{"message_id": "m15", "intent": "count_and_last", "event_type": "blood_pressure", "since": "2026-10-01", "gold_answer": {"count": 2, "episodes": ["E4: Thu Oct 8, afternoon, 185 mmHg at the vet (bleeds in both eyes, dose raised)", "E9: Wed Nov 4, afternoon, 152 mmHg at the vet"], "last": "E9 - Wed Nov 4, 152 mmHg", "evidence": ["m03", "m10"]}}

@@ -14,7 +14,8 @@ Ask (proxies to rag-service), support groups and newsletter. The same image also
 * `app/agent/`: `extract.py` (rule-based or LLM extraction), `timeparse.py` (relative times), `reconcile.py`
   (new / duplicate / supplement / correction / conflict / clarify), `pipeline.py`, `pg_store.py`
 * `app/stt.py` (Google Speech-to-Text v2), `app/storage.py` (local volume or GCS), `app/report.py` (PDF), `app/db.py`
-* `app/scripts/seed.py`: case-ingest pipeline step for `data/observations/fckd_case01`
+* `app/scripts/seed.py`: case-ingest pipeline step for one case, `SEED_CASE` (default `data/observations/case01`)
+* `app/conditions/`: disease config packs (event types per condition), read by the extractor and the report
 
 ## Build and run
 

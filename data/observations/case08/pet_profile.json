@@ -1,0 +1,51 @@
+{
+  "case_id": "case08",
+  "split": "dev",
+  "user": {
+    "user_id": "u_marcus",
+    "display_name": "Marcus",
+    "zip_code": "30306"
+  },
+  "pet": {
+    "pet_id": "p_bento",
+    "name": "Bento",
+    "species": "cat",
+    "breed": "Himalayan",
+    "sex": "male (neutered)",
+    "birth_date": "2020-05-10",
+    "conditions": [
+      {
+        "name": "bladder stones (urolithiasis)",
+        "code": "FURO",
+        "diagnosed_on": "2026-11-12",
+        "stage_note": "Several small bladder stones on X-ray, suspected struvite; blood in the urine, no urethral blockage (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Switch gradually over about a week to a prescription urinary (stone-dissolving) wet diet; no other food or treats",
+      "Encourage drinking: water fountain, fresh water daily",
+      "Emergency visit if he strains and produces no urine",
+      "Urinalysis in about three weeks; X-ray recheck in about five weeks"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 12.4,
+        "unit": "lb",
+        "measured_on": "2026-11-12",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-11-16",
+    "end": "2026-12-15",
+    "timezone": "America/New_York"
+  },
+  "report_request": {
+    "from": "2026-11-16",
+    "to": "2026-12-15",
+    "purpose": "X-ray and urinalysis recheck 2026-12-16"
+  },
+  "notes": "Fictional case. Single user who writes longer, slightly worried notes and sometimes relays what his girlfriend saw (hearsay). About one month on a stone-dissolving urinary diet."
+}

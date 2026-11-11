@@ -1,0 +1,24 @@
+{
+  "code": "FANE",
+  "condition": "anemia",
+  "kb_docs": [
+    "cornell_anemia"
+  ],
+  "event_types": [
+    {
+      "type": "gum_color",
+      "label": [
+        "gum-color check",
+        "gum-color checks"
+      ],
+      "section": "Gum color",
+      "attributes": {
+        "color": "pale | pink | white | yellow",
+        "location": "gums | inner eyelid"
+      },
+      "priority": 22,
+      "keywords": "\\b(gums? (?:look|looked|were|are)|pale|inner eyelid)\\b",
+      "example": "Her gums looked pale again this morning"
+    }
+  ]
+}

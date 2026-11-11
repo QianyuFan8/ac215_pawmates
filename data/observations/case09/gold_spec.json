@@ -1,0 +1,320 @@
+{
+ "messages": [
+  {
+   "message_id": "m01",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E1",
+     "event": {
+      "event_type": "gum_color",
+      "occurred_start": "2026-10-19T07:30:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "color": "pale",
+       "location": "gums"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E2",
+     "event": {
+      "event_type": "behavior",
+      "occurred_start": "2026-10-18T00:00:00-04:00",
+      "occurred_end": "2026-10-18T23:59:00-04:00",
+      "time_certainty": "day",
+      "time_text": "pretty much all day yesterday",
+      "attributes": {
+       "description": "slept on the heating pad most of the day",
+       "trend": "more"
+      }
+     },
+     "note": "Lethargy / sleeping more is often the first sign of anemia."
+    }
+   ]
+  },
+  {
+   "message_id": "m02",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E3",
+     "event": {
+      "event_type": "medication",
+      "occurred_start": "2026-10-19T18:30:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "with dinner",
+      "attributes": {
+       "name": "iron liquid",
+       "form": "liquid",
+       "given": "yes",
+       "tolerance": "resisted"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m03",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E4",
+     "event": {
+      "event_type": "appetite",
+      "occurred_start": "2026-10-22T07:30:00-04:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "breakfast",
+      "attributes": {
+       "meal": "breakfast",
+       "fraction_eaten": 0.25,
+       "trend": "decreased"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m04",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E5",
+     "event": {
+      "event_type": "lab_result",
+      "occurred_start": "2026-10-26T00:00:00-04:00",
+      "occurred_end": "2026-10-26T18:10:00-04:00",
+      "time_certainty": "day",
+      "time_text": "recheck at the vet today",
+      "attributes": {
+       "test": "PCV",
+       "value": 21,
+       "unit": "%",
+       "source": "vet visit",
+       "note": "up a little from nineteen"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E6",
+     "event": {
+      "event_type": "medication",
+      "occurred_start": "2026-10-26T00:00:00-04:00",
+      "occurred_end": "2026-10-26T18:10:00-04:00",
+      "time_certainty": "day",
+      "time_text": "at the vet today",
+      "attributes": {
+       "name": "iron shot",
+       "form": "injection",
+       "given": "yes"
+      }
+     },
+     "note": "Given by the vet, not at home, but still a medication event."
+    }
+   ]
+  },
+  {
+   "message_id": "m05",
+   "items": [
+    {
+     "decision": "correction",
+     "event_id": "E4",
+     "changes": {
+      "attributes.fraction_eaten": [
+       0.25,
+       0.5
+      ]
+     },
+     "note": "Explicit correction ('I said a quarter but actually ... more like half') of the Oct 22 breakfast."
+    }
+   ]
+  },
+  {
+   "message_id": "m06",
+   "items": [
+    {
+     "decision": "clarify",
+     "event_id": null,
+     "pending_event": {
+      "event_type": "behavior",
+      "occurred_start": "2026-10-27T00:00:00-04:00",
+      "occurred_end": "2026-10-30T21:15:00-04:00",
+      "time_certainty": "ambiguous",
+      "time_text": "the other day",
+      "attributes": {
+       "description": "hiding under the bed, would not come out for treats",
+       "trend": "new"
+      }
+     },
+     "clarification": {
+      "reason": [
+       "ambiguous_time"
+      ],
+      "question": "Which day was she hiding under the bed, and roughly what time of day?"
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m07",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E7",
+     "resolves": "m06",
+     "event": {
+      "event_type": "behavior",
+      "occurred_start": "2026-10-28T12:00:00-04:00",
+      "occurred_end": "2026-10-28T17:00:00-04:00",
+      "time_certainty": "window",
+      "time_text": "Wednesday, most of the afternoon",
+      "attributes": {
+       "description": "hiding under the bed, would not come out for treats",
+       "trend": "new"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m08",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E8",
+     "event": {
+      "event_type": "gum_color",
+      "occurred_start": "2026-11-03T07:30:00-05:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "color": "pink",
+       "location": "gums"
+      }
+     },
+     "note": "Pinker than E1 (pale): improvement after two weeks of iron."
+    },
+    {
+     "decision": "new",
+     "event_id": "E9",
+     "event": {
+      "event_type": "gum_color",
+      "occurred_start": "2026-11-03T07:30:00-05:00",
+      "occurred_end": null,
+      "time_certainty": "part_of_day",
+      "time_text": "this morning",
+      "attributes": {
+       "color": "pink",
+       "location": "inner eyelid"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m09",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E10",
+     "event": {
+      "event_type": "behavior",
+      "occurred_start": "2026-11-07T19:00:00-05:00",
+      "occurred_end": "2026-11-07T23:59:00-05:00",
+      "time_certainty": "part_of_day",
+      "time_text": "last night",
+      "attributes": {
+       "description": "chased the feather toy for about ten minutes, first time in ages",
+       "trend": "more"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E11",
+     "event": {
+      "event_type": "appetite",
+      "occurred_start": "2026-11-07T00:00:00-05:00",
+      "occurred_end": "2026-11-07T23:59:00-05:00",
+      "time_certainty": "day",
+      "time_text": "yesterday",
+      "attributes": {
+       "meal": "breakfast+dinner",
+       "fraction_eaten": 1.0,
+       "trend": "improved"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E12",
+     "event": {
+      "event_type": "gum_color",
+      "occurred_start": "2026-11-08T00:00:00-05:00",
+      "occurred_end": "2026-11-08T10:30:00-05:00",
+      "time_certainty": "day",
+      "time_text": "today",
+      "attributes": {
+       "color": "pink",
+       "location": "gums"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "message_id": "m10",
+   "items": [
+    {
+     "decision": "new",
+     "event_id": "E13",
+     "event": {
+      "event_type": "lab_result",
+      "occurred_start": "2026-11-16T00:00:00-05:00",
+      "occurred_end": "2026-11-16T17:40:00-05:00",
+      "time_certainty": "day",
+      "time_text": "today's bloodwork",
+      "attributes": {
+       "test": "PCV",
+       "value": 28,
+       "unit": "%",
+       "source": "vet visit",
+       "note": "back in the normal range"
+      }
+     }
+    },
+    {
+     "decision": "new",
+     "event_id": "E14",
+     "event": {
+      "event_type": "weight",
+      "occurred_start": "2026-11-16T00:00:00-05:00",
+      "occurred_end": "2026-11-16T17:40:00-05:00",
+      "time_certainty": "day",
+      "time_text": "on their scale (today)",
+      "attributes": {
+       "value": 8.6,
+       "unit": "lb",
+       "method": "vet scale",
+       "compared_to": {
+        "value": 8.4,
+        "unit": "lb",
+        "date": "2026-10-12",
+        "source": "pet_profile.baseline"
+       },
+       "change_lb": 0.2,
+       "change_pct": 2.4
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

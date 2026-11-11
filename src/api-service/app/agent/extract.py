@@ -17,21 +17,17 @@ import json
 import re
 from datetime import datetime
 
+from .. import conditions as packs
 from .. import llm
 from . import timeparse
 
-EVENT_PATTERNS = {
-    "vomiting": r"\b(threw up|throw(?:ing)? up|vomit\w*|puk\w*)\b",
-    "fluid_therapy": r"\b(subcutaneous|sub-?q|fluids)\b",
-    "weight": r"\b(weigh\w*|pounds?|lbs?|kilograms?|kg)\b",
-    "water_intake": r"\b(drink\w*|drank|water bowl|bowls? of water)\b",
-    "urination": r"\b(pee|urin\w*|clumps?|litter)\b",
-    "appetite": r"\b(ate|eat(?:ing)?|appetite|finished (?:her|his) (?:whole )?(?:breakfast|dinner|food))\b",
-    "stool": r"\b(poop\w*|stool|diarrh\w*|constipat\w*)\b",
-    "medication": r"\b(pill|tablet|medication|meds|dose)\b",
-    "behavior": r"\b(letharg\w*|hiding|sleep\w* (?:a lot|more))\b",
-}
-PRIORITY = ["vomiting", "fluid_therapy", "weight", "water_intake", "urination", "appetite", "stool", "medication", "behavior"]
+# The keyword fallback's patterns come from the pet's condition packs (app/conditions, "keywords" + "priority").
+# For a CKD pet they are exactly the original patterns, in the original order.
+
+
+def _patterns(conditions=None) -> list[tuple[str, str]]:
+    return [(t["type"], t["keywords"]) for t in packs.event_types(conditions) if t.get("keywords")]
+
 
 WORDNUM = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
            "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "fifty": 50,
@@ -62,9 +58,9 @@ def _sentences(text: str):
     return [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
 
 
-def _types(sentence: str):
+def _types(sentence: str, patterns: list[tuple[str, str]]):
     s = sentence.lower()
-    found = [t for t in PRIORITY if re.search(EVENT_PATTERNS[t], s)]
+    found = [t for t, pat in patterns if re.search(pat, s)]
     if "water_intake" in found and "urination" in found:
         found.remove("urination")
     if "fluid_therapy" in found and "water_intake" in found:
@@ -167,12 +163,13 @@ def _attrs(event_type: str, text: str) -> dict:
     return a
 
 
-def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = False) -> dict:
+def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None) -> dict:
     text = transcript.strip()
+    pats = _patterns(conditions)
     c = cues(text)
     is_q = text.endswith("?") or bool(re.match(r"^(how|when|what|did|has|is|was|why)\b", text.lower()))
     if is_q:
-        types = _types(text)
+        types = _types(text, pats)
         return {"is_question": True, "cues": c, "candidates": [],
                 "query": {"event_type": types[0] if types else None,
                           "intent": "count_and_last" if re.search(r"how many|last", text.lower()) else "lookup",
@@ -189,7 +186,7 @@ def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = Fa
     # group sentences into per-event spans: a sentence without an event keyword attaches to the previous event
     spans: list[tuple[str, list[str]]] = []
     for s in _sentences(text):
-        ts = _types(s)
+        ts = _types(s, pats)
         if ts:
             for t in ts:
                 existing = next((sp for sp in spans if sp[0] == t), None)
@@ -219,35 +216,38 @@ def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = Fa
     return {"is_question": False, "cues": c, "candidates": out, "query": None}
 
 
-SYSTEM = """You extract structured pet-health observations from a caregiver's voice note about a cat with chronic kidney disease.
+SYSTEM = """You extract structured pet-health observations from a caregiver's voice note about a pet with a chronic condition.
 Return JSON: {"is_question": bool, "query": null | {"event_type": str|null, "intent": "count_and_last"|"lookup", "since": ISO8601},
 "cues": {"correction": bool, "hearsay": bool, "reporter": "self"|"partner"|..., "different": bool, "maybe_logged": bool},
-"candidates": [{"event_type": one of [vomiting, appetite, urination, water_intake, weight, fluid_therapy, medication, stool, behavior, other],
+"candidates": [{"event_type": one of the TYPES below,
   "occurred_start": ISO8601 with offset, "occurred_end": ISO8601|null,
   "time_certainty": one of [exact, approx, part_of_day, window, day, ambiguous],
   "time_text": the words that gave the time, "attributes": {...}, "quote": exact span from the transcript}]}
 Rules: resolve relative times ("last night", "Tuesday morning") against SUBMITTED_AT. If the day cannot be determined ("the other day") use time_certainty "ambiguous" with a window.
-Use attribute keys: vomiting{count, content, amount, context}; appetite{meal, fraction_eaten 0-1, food, trend}; urination{clump_count, clump_size, trend};
-water_intake{amount_bowls, trend, basis}; weight{value, unit, method, stated_previous}; fluid_therapy{route, volume_ml, tolerance, prescribed}.
-Only include attributes that are stated. Never diagnose. A sentence that only references an earlier event (e.g. "different from Monday's") is not a new candidate."""
+Only include attributes that are stated, using the attribute keys listed for each type. Anything that fits no type is
+"other", with attributes {label: a short name for it, description}. Never diagnose. A sentence that only references an
+earlier event (e.g. "different from Monday's") is not a new candidate.
+TYPES (event_type: attribute keys):
+{types}"""
 
 
-def extract_llm(transcript: str, submitted_at: datetime, reply_mode: bool = False) -> dict:
+def extract_llm(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None) -> dict:
     user = json.dumps({"SUBMITTED_AT": submitted_at.isoformat(), "REPLY_TO_CLARIFICATION": reply_mode,
                        "TRANSCRIPT": transcript})
-    data, meta = llm.chat_json(SYSTEM, user)
+    data, meta = llm.chat_json(SYSTEM.replace("{types}", packs.prompt_types(conditions)), user)
     data.setdefault("candidates", [])
     data.setdefault("cues", cues(transcript))
     data["_meta"] = meta
     return data
 
 
-def extract(transcript: str, submitted_at: datetime, reply_mode: bool = False) -> dict:
+def extract(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None) -> dict:
+    """conditions: the pet's conditions (pets.conditions); they choose the event types (app/conditions)."""
     if llm.available():
         try:
-            return extract_llm(transcript, submitted_at, reply_mode)
+            return extract_llm(transcript, submitted_at, reply_mode, conditions)
         except Exception as e:  # network / parse failure -> deterministic fallback
-            res = extract_rules(transcript, submitted_at, reply_mode)
+            res = extract_rules(transcript, submitted_at, reply_mode, conditions)
             res["_fallback_reason"] = str(e)
             return res
-    return extract_rules(transcript, submitted_at, reply_mode)
+    return extract_rules(transcript, submitted_at, reply_mode, conditions)

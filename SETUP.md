@@ -92,8 +92,8 @@ curl -s localhost:8080/api/ask -H 'content-type: application/json' \
 ## 6. Google Cloud services (Speech-to-Text, Cloud Storage, Gemini)
 
 The deployment uses three Google Cloud services: Speech-to-Text (transcribes the voice notes), a Cloud
-Storage bucket (raw audio, report PDFs, KB snapshots) and Gemini on Vertex AI (event extraction, report
-summary, RAG answers). Our VM run uses all three. `.env.example` defaults to an offline fallback (local
+Storage bucket (raw audio, report PDFs, KB snapshots) and Gemini on Vertex AI (event extraction, RAG
+answers; the report summary too with `REPORT_SUMMARY=llm`). Our VM run uses all three. `.env.example` defaults to an offline fallback (local
 storage, gold transcripts, rule-based extractor, extractive answers) only so that the pipeline also runs on
 a machine without access to our project, e.g. a reviewer's laptop; steps 1–4 switch the VM to the services. Our Google Cloud organization disallows API keys, so every
 service is reached with the VM's own identity (Application Default Credentials): the code gets a short-lived
@@ -157,7 +157,7 @@ else's project and gives `PERMISSION_DENIED`. Check the ID on the VM:
    grep "case=" artifacts/logs/case-ingest.log | tail -1   # storage=gcs stt=google
    curl -s localhost:8002/answer -H 'content-type: application/json' \
      -d '{"question": "how can I help my cat drink more?"}' | python3 -m json.tool | grep -E '"generator"|"llm_error"'
-   sed -n '/## Summary/,/###/p' artifacts/case/visit_report.md   # Gemini-written summary with [mXX] citations
+   sed -n '/## Summary/,/###/p' artifacts/case/visit_report.md   # "Mimi, a spayed female cat, had ..." (REPORT_SUMMARY=llm: Gemini prose)
    gcloud storage ls gs://ac215-project-509923-betterpaws/      # audio/ kb/ snapshots/ reports (Cloud Shell)
    ```
    `generator` should be `google/gemini-3.5-flash`. If it says `extractive`, `llm_error` names the problem:
@@ -168,13 +168,30 @@ else's project and gives `PERMISSION_DENIED`. Check the ID on the VM:
    ```bash
    docker compose run --rm --entrypoint python api -c "
    import glob; from app import stt
-   r = stt.transcribe(open(sorted(glob.glob('/srv/data/observations/fckd_case01/audio/*.wav'))[0],'rb').read())
+   r = stt.transcribe(open(sorted(glob.glob('/srv/data/observations/case01/audio/*.wav'))[0],'rb').read())
    print(r['text'][:120], '|', r['model'], r['confidence'])"
    ```
    Expect the first voice note of the demo case and a confidence around 0.95. `PERMISSION_DENIED` with a
    project number you do not recognise means `GOOGLE_CLOUD_PROJECT` in `.env` is not your project's ID.
    With `STT_BACKEND=google` the app's Record tab also offers a live microphone; with `none` it says that no
    speech backend is configured, and typed notes still reach the same agent.
+
+### Measure speech-to-text accuracy (all 10 cases)
+
+With step 4's `.env` (STT_BACKEND=google), run the scoring tool inside the api image; it calls Speech-to-Text through
+the same `app/stt.py` as the app, for the 113 synthetic voice notes, and writes a report:
+
+```bash
+cd ~/betterpaws && git pull
+docker compose build api
+docker compose run --rm --no-deps -v "$PWD":/repo --entrypoint python api \
+  /repo/tools/asr_wer_eval.py --all --out /repo/artifacts/asr
+sed -n 1,20p artifacts/asr/asr_eval.md     # WER and key-term recall per case and voice
+```
+
+About 14 minutes of audio, so a few minutes to run and well under a dollar of Speech-to-Text. To test vocabulary
+hints for the new diseases, run it again with e.g. `-e STT_PHRASES="methimazole,amlodipine,Solensia,lactulose,buprenorphine"`
+added after `--no-deps` and compare the two reports.
 
 ## 7. See the app from your laptop
 

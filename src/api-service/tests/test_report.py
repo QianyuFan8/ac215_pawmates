@@ -1,7 +1,7 @@
 """Visit report summary citation check, no database:  cd src/api-service && uv run pytest"""
 from datetime import date
 
-from app.report import _check_citations, _fmt_attrs, pet_profile
+from app.report import _check_citations, _fmt_attrs, _sex_text, count_summary, pet_profile, trend_paragraph
 
 VALID = {"m01", "m02", "m03", "m11"}
 
@@ -61,3 +61,62 @@ def test_appetite_with_amount_meal_and_trend():
     assert _fmt_attrs("appetite", {"meal": "breakfast", "fraction_eaten": 0.5, "trend": "decreased"}) \
         == "ate ~50% (breakfast); trend decreased"
     assert _fmt_attrs("appetite", {"fraction_eaten": 0.0}) == "ate ~0%"          # a reported 0% stays 0%
+
+
+
+MIMI = {"name": "Mimi", "species": "cat", "sex": "female (spayed)", "conditions": [{"code": "FCKD"}]}
+
+
+def _case(pet, *types):
+    return {"pet": pet, "events": [{"event_type": t} for t in types]}
+
+
+def test_count_summary_counts_what_appears_with_sex_and_period():
+    d = _case(MIMI, "vomiting", "appetite", "vomiting", "fluid_therapy", "urination", "appetite", "weight", "water_intake")
+    assert count_summary(d, date(2026, 9, 21), date(2026, 10, 1)) == (
+        "Mimi, a spayed female cat, had 2 vomiting episodes, 1 sub-Q fluid session, 1 weight check, "
+        "1 water-intake note, 1 urination note and 2 appetite notes logged over 11 days (Sep 21 – Oct 1).")
+
+
+def test_count_summary_uses_each_pets_own_types():
+    oliver = {"name": "Oliver", "species": "cat", "sex": "male (neutered)", "conditions": [{"code": "FHT"}]}
+    s = count_summary(_case(oliver, "vocalization", "vocalization", "medication"), date(2026, 9, 1), date(2026, 9, 30))
+    assert s == "Oliver, a neutered male cat, had 2 night-vocalization notes and 1 medication note logged over 30 days (Sep 1 – Sep 30)."
+
+
+def test_count_summary_type_no_pack_knows_and_no_sex():
+    s = count_summary(_case({"name": "Tom", "species": "cat", "sex": None}, "seizure"), date(2026, 9, 1), date(2026, 9, 1))
+    assert s == "Tom had 1 seizure note logged over 1 day (Sep 1 – Sep 1)."
+
+
+def test_count_summary_with_no_events():
+    assert count_summary(_case(MIMI), date(2026, 9, 21), date(2026, 9, 27)).endswith(
+        "had no observations logged over 7 days (Sep 21 – Sep 27).")
+
+
+def test_sex_wording():
+    assert _sex_text("male (neutered)") == "neutered male"
+    assert _sex_text("Female") == "female"
+
+
+def test_trend_paragraph_off_without_llm_or_when_disabled(monkeypatch):
+    from app import config, llm
+    d = _case(MIMI, "vomiting")
+    monkeypatch.setattr(llm, "available", lambda: True)
+    monkeypatch.setattr(llm, "chat_text", lambda sys, user: "Vomiting was reported only early in the period [m01].")
+    assert trend_paragraph(d, "facts", {"m01"}, date(2026, 9, 21), date(2026, 10, 1)) == \
+        "Vomiting was reported only early in the period [m01]."
+    monkeypatch.setattr(config, "REPORT_SUMMARY", "counts")
+    assert trend_paragraph(d, "facts", {"m01"}, date(2026, 9, 21), date(2026, 10, 1)) == ""
+
+
+def test_trend_paragraph_drops_uncited_sentences(monkeypatch):
+    from app import llm
+    monkeypatch.setattr(llm, "available", lambda: True)
+    monkeypatch.setattr(llm, "chat_text", lambda sys, user: "She is probably fine. Appetite improved later [m99].")
+    assert trend_paragraph(_case(MIMI, "appetite"), "facts", {"m01"}, date(2026, 9, 21), date(2026, 10, 1)) == ""
+
+
+def test_trend_prompt_forbids_repeating_the_list():
+    from app.report import SYS
+    assert "Do not repeat those" in SYS and "no counts" in SYS

@@ -82,8 +82,8 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 | frontend | betterpaws-frontend | service :8080 | mobile web UI |
 | deployment | betterpaws-deployment | tool | gcloud + ssh for VMs and deploys (`docker compose run --rm --service-ports deployment`) |
 
-Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). Cloud deployment (Cloud Run + Cloud SQL via
-GitHub Actions): `src/deployment/setup_gcp.sh` and `.github/workflows/deploy.yml`.
+Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). Cloud deployment (Cloud Run + Cloud SQL, by hand
+like the course tutorial): [DEPLOY.md](DEPLOY.md), scripts `src/deployment/setup_gcp.sh` and `src/deployment/deploy_cloudrun.sh`.
 
 ## Screenshots
 
@@ -121,8 +121,8 @@ Postgres stores only the location + sha256 of each audio file and report, not th
 ## Repo layout
 
 ```
-docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md
-.github/workflows/deploy.yml     CI/CD (test -> build -> Cloud Run)
+docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md  DEPLOY.md
+.github/workflows/ci.yml         CI: compile, case checks, data versions, unit tests on every push
 db/init/                         schema + seeded groups
 src/                             one folder per service (Dockerfile, pyproject.toml + uv.lock, README.md, tests/)
   data-collector/                        collect.py (validate + snapshot + upload), fetch_full_text.py
@@ -130,10 +130,10 @@ src/                             one folder per service (Dockerfile, pyproject.t
   rag-service/                           app.py, retrieval.py (BM25 + RRF + rerank), vectordb.py, pipeline/{retrieve_demo, eval_retrieval}.py
   api-service/                           app/{main, stt, storage, auth, report}.py, agent/, routers/, scripts/seed.py (case-ingest)
   frontend-app/                          nginx template + public/{index.html, app.js, style.css}
-  deployment/                            Dockerfile (gcloud), setup_team.sh, add_member.sh, create_vm.sh, ssh_vm.sh, vm_startup.sh, setup_gcp.sh
-data/observations/fckd_case01    12 voice notes + gold annotations;  data/VERSIONS.json
+  deployment/                            Dockerfile (gcloud), setup_team.sh, add_member.sh, create_vm.sh, ssh_vm.sh, vm_startup.sh, setup_gcp.sh, deploy_cloudrun.sh
+data/observations/case01    12 voice notes + gold annotations;  data/VERSIONS.json
 knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
-tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold_case01.py
+tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
 docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)
 ```
 

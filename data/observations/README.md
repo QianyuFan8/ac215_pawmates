@@ -3,7 +3,33 @@
 Simulated, single-user voice-note histories for pets with chronic conditions. All people, pets and
 events are fictional. One folder per case; every case of a pet stays in the same split.
 
-## fckd_case01 - Mimi, 13 y, feline CKD (split: dev)
+## Cases
+
+Ten fictional pets, one chronic condition each (Pearl has hypertension and CKD). Each pet, owner, ZIP code, length
+(15 days to 2 months) and mix of phenomena is different, and the notes focus on what is specific to the disease.
+The event types a case may use come from its pet's condition packs (`src/api-service/app/conditions/`).
+"Rule baseline" = decisions the keyword-only extractor gets right (`tools/evaluate_case.py`, no LLM): the rules were
+written for CKD, so the other cases are where LLM extraction has to earn its place.
+
+| case | pet | condition(s) | owner, city | days | notes | events | TTS voice | rule baseline |
+|---|---|---|---|---|---|---|---|---|
+| `case01` | Mimi, Domestic shorthair, female (spayed) | chronic kidney disease (FCKD) | Rita, Boston | 11 | 12 | 8 | af_heart | 13/13 |
+| `case02` | Oliver, Domestic longhair, male (neutered) | hyperthyroidism (FHT) | Daniel, New York | 30 | 11 | 8 | am_liam | 7/11 |
+| `case03` | Pearl, Siamese, female (spayed) | systemic hypertension (FHTN) + chronic kidney disease (FCKD) | Grace, Chicago | 61 | 15 | 14 | am_michael | 12/17 |
+| `case04` | Saffron, Persian, female (intact) | polycystic kidney disease (FPKD) | Priya, Seattle | 15 | 7 | 7 | af_bella | 6/9 |
+| `case05` | Bruno, Maine Coon, male (neutered) | osteoarthritis (FOA) | Marisol, Austin | 61 | 14 | 13 | af_nicole | 9/15 |
+| `case06` | Biscuit, Domestic shorthair, male (neutered) | chronic constipation (megacolon) (FCON) | Tess, Denver | 30 | 9 | 8 | af_sarah | 7/10 |
+| `case07` | Suki, Siamese, female (spayed) | dental disease (FDEN) | Maya, Los Angeles | 15 | 8 | 8 | am_eric | 7/9 |
+| `case08` | Bento, Himalayan, male (neutered) | bladder stones (urolithiasis) (FURO) | Marcus, Atlanta | 30 | 11 | 8 | bf_emma | 8/11 |
+| `case09` | Clementine, Domestic shorthair, female (spayed) | anemia (FANE) | Nadia, Philadelphia | 31 | 10 | 14 | am_adam | 10/16 |
+| `case10` | Zephyr, Bengal, male (intact) | chronic vomiting (suspected inflammatory bowel disease) (FIBD) | Jordan, Portland | 61 | 16 | 16 | af_nova | 12/19 |
+
+Every case has `pet_profile.json`, `messages.jsonl`, the hand-written `gold_spec.json` and the four gold files built
+from it, plus one WAV per note in `audio/` and `audio_manifest.jsonl`: 16 kHz mono, Kokoro-82M TTS
+(`tools/generate_audio.py`), a different voice per owner so speech-to-text is tested on more than one voice.
+Load one into the app with `SEED_CASE=<case>` (case-ingest).
+
+## case01 - Mimi, 13 y, feline CKD (split: dev)
 
 12 voice notes, Sep 21 - Oct 1 2026, ahead of a recheck visit on Oct 2. The owner (Rita) is the only
 account; disagreements come from what she relays from her partner.
@@ -36,7 +62,7 @@ account; disagreements come from what she relays from her partner.
 | `clarifications_gold.jsonl` | expected clarification / conflict questions and gold resolution |
 | `queries_gold.jsonl` | historical question + gold answer with evidence ids |
 
-Regenerate gold: `python tools/build_gold_case01.py` - regenerate audio: `python tools/generate_audio.py data/observations/fckd_case01 --model-dir <kokoro files>` - evaluate the agent: `python tools/evaluate_case.py`.
+Regenerate gold: edit the case's `gold_spec.json`, then `python tools/build_gold.py data/observations/<case>`; check a case: `python tools/validate_case.py data/observations/<case>` - regenerate audio: `python tools/generate_audio.py data/observations/case01 --model-dir <kokoro files>` - evaluate the agent: `python tools/evaluate_case.py`.
 
 ## Event schema
 

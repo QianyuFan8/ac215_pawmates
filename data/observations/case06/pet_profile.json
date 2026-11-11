@@ -1,0 +1,51 @@
+{
+  "case_id": "case06",
+  "split": "dev",
+  "user": {
+    "user_id": "u_tess",
+    "display_name": "Tess",
+    "zip_code": "80205"
+  },
+  "pet": {
+    "pet_id": "p_biscuit",
+    "name": "Biscuit",
+    "species": "cat",
+    "breed": "Domestic shorthair",
+    "sex": "male (neutered)",
+    "birth_date": "2015-03-21",
+    "conditions": [
+      {
+        "name": "chronic constipation (megacolon)",
+        "code": "FCON",
+        "diagnosed_on": "2026-10-20",
+        "stage_note": "Recurrent hard, dry stools; X-ray showed a widened colon full of stool; overweight (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Lactulose oral liquid, 1 mL twice daily mixed into wet food (given by owner)",
+      "Switch over about a week to a high-fiber prescription food; add water to wet meals",
+      "Log straining and every stool (size, hardness)",
+      "Call the clinic if there is no stool for 48 hours or he strains repeatedly with nothing produced"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 14.6,
+        "unit": "lb",
+        "measured_on": "2026-10-20",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-11-02",
+    "end": "2026-12-01",
+    "timezone": "America/Denver"
+  },
+  "report_request": {
+    "from": "2026-11-02",
+    "to": "2026-12-01",
+    "purpose": "Constipation follow-up visit 2026-12-02"
+  },
+  "notes": "Fictional case. Single user who writes terse notes; she sometimes relays what her roommate saw (hearsay). About one month after starting a laxative and a high-fiber diet. All dates after the DST change: Mountain Standard Time, -07:00."
+}

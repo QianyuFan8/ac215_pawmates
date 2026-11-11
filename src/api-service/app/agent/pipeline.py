@@ -30,6 +30,7 @@ class Store(Protocol):
     def close_pending(self, pending_id: int, resolution: dict) -> None: ...
     def baseline(self, pet_id: str, m_type: str, before: datetime) -> dict | None: ...
     def events_of_type(self, pet_id: str, event_type: str, since: datetime) -> list[dict]: ...
+    def conditions(self, pet_id: str) -> list: ...   # the pet's conditions -> its event types (app/conditions)
 
 
 def _enrich(store: Store, pet_id: str, cand: dict):
@@ -64,13 +65,14 @@ def _apply(store: Store, pet_id: str, msg: dict, cand: dict, d: dict) -> dict:
 def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict:
     """msg: {message_id, pet_id, transcript, submitted_at (datetime), reply_to}"""
     pet_id, ref = msg["pet_id"], msg["submitted_at"]
+    conds = store.conditions(pet_id) if hasattr(store, "conditions") else None
 
     # --- answer to an earlier clarification ---------------------------------------------
     if msg.get("reply_to"):
         pend = store.open_pending_for(msg["reply_to"])
         if pend:
             p = pend[0]
-            reply = ex.extract(msg["transcript"], ref, reply_mode=True)
+            reply = ex.extract(msg["transcript"], ref, reply_mode=True, conditions=conds)
             cand = copy.deepcopy(p["candidate"])
             r = reply["candidates"][0] if reply["candidates"] else {}
             for k in ("occurred_start", "occurred_end", "time_certainty", "time_text"):
@@ -89,7 +91,7 @@ def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict
             return {"message_id": msg["message_id"], "status": "done", "items": [res]}
 
     # --- regular note -----------------------------------------------------------------------
-    x = ex.extract(msg["transcript"], ref)
+    x = ex.extract(msg["transcript"], ref, conditions=conds)
     if x.get("is_question"):
         return {"message_id": msg["message_id"], "status": "query", "answer": answer_query(store, pet_id, x["query"], ref)}
 

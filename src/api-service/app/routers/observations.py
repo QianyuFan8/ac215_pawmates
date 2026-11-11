@@ -16,10 +16,11 @@ store = PgStore()
 
 
 def save_message(message_id, pet_id, submitted_at, modality, transcript, audio_id=None, reply_to=None,
-                 asr_model=None, asr_conf=None):
+                 asr_model=None, asr_conf=None, user_id=None):
     q("""INSERT INTO messages(message_id, pet_id, user_id, submitted_at, modality, audio_id, transcript, asr_model,
          asr_confidence, reply_to, status) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'transcribed')""",
-      (message_id, pet_id, config.DEMO_USER_ID, submitted_at, modality, audio_id, transcript, asr_model, asr_conf, reply_to))
+      (message_id, pet_id, user_id or config.DEMO_USER_ID, submitted_at, modality, audio_id, transcript, asr_model, asr_conf,
+       reply_to))
 
 
 def store_audio(message_id, pet_id, submitted_at, data: bytes, duration=None, sr=None, content_type="audio/wav") -> str:

@@ -1,0 +1,52 @@
+{
+  "code": "FDEN",
+  "condition": "dental disease (periodontitis, tooth resorption)",
+  "kb_docs": [
+    "cornell_dental"
+  ],
+  "event_types": [
+    {
+      "type": "oral_signs",
+      "label": [
+        "oral-sign note",
+        "oral-sign notes"
+      ],
+      "section": "Mouth",
+      "attributes": {
+        "sign": "drooling | bad breath | pawing at mouth | bleeding gums",
+        "side": "left | right | unknown"
+      },
+      "priority": 21,
+      "keywords": "\\b(drool\\w*|breath|pawing at (?:his|her) mouth|gums?|bleed\\w*)\\b"
+    },
+    {
+      "type": "eating_difficulty",
+      "label": [
+        "eating-difficulty note",
+        "eating-difficulty notes"
+      ],
+      "section": "Eating difficulty",
+      "attributes": {
+        "finding": "drops food | chews on one side | only wet food | slow eating",
+        "food": "text"
+      },
+      "priority": 23,
+      "keywords": "\\b(drop\\w* (?:the )?(?:food|kibble)|chew\\w*|one side)\\b",
+      "example": "He keeps dropping kibble and only chews on the left"
+    },
+    {
+      "type": "tooth_brushing",
+      "label": [
+        "tooth-brushing session",
+        "tooth-brushing sessions"
+      ],
+      "section": "Tooth brushing",
+      "attributes": {
+        "done": "yes | partial | no",
+        "tolerance": "calm | resisted"
+      },
+      "priority": 27,
+      "keywords": "\\b(brush\\w* (?:his|her) teeth|toothbrush|brushing)\\b"
+    }
+  ]
+}

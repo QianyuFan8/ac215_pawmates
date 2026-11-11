@@ -1,0 +1,51 @@
+{
+  "case_id": "case10",
+  "split": "dev",
+  "user": {
+    "user_id": "u_jordan",
+    "display_name": "Jordan",
+    "zip_code": "97214"
+  },
+  "pet": {
+    "pet_id": "p_zephyr",
+    "name": "Zephyr",
+    "species": "cat",
+    "breed": "Bengal",
+    "sex": "male (intact)",
+    "birth_date": "2022-07-02",
+    "conditions": [
+      {
+        "name": "chronic vomiting (suspected inflammatory bowel disease)",
+        "code": "FIBD",
+        "diagnosed_on": "2026-08-28",
+        "stage_note": "Vomiting 2-4 times a week for three months; bloodwork, fecal test and ultrasound unremarkable; biopsy deferred pending an 8-week diet trial (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Hydrolyzed-protein prescription diet only, starting 2026-09-08, for 8 weeks; no treats or table food",
+      "Log every vomit (what came up) and any soft stool",
+      "Weigh at home every two to four weeks",
+      "Recheck 2026-11-06 to decide on biopsy or steroids"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 12.8,
+        "unit": "lb",
+        "measured_on": "2026-08-28",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-09-07",
+    "end": "2026-11-06",
+    "timezone": "America/Los_Angeles"
+  },
+  "report_request": {
+    "from": "2026-09-07",
+    "to": "2026-11-05",
+    "purpose": "diet-trial recheck visit 2026-11-06"
+  },
+  "notes": "Fictional case. Single user with a terse, casual style who sometimes relays what a roommate saw (hearsay). Two months covering an 8-week hydrolyzed-protein elimination diet trial; vomiting drops from several a week to rare. Crosses the end of US daylight saving time (Nov 1)."
+}

@@ -26,4 +26,4 @@ cd src/data-processor && uv run pytest     # chunking, sentence overlap, dedupe,
 
 Environment: `KB_DIR` (compose: `/artifacts/raw/kb`; image default: the KB baked in, for a Cloud Run job),
 `CHROMA_URL`, `RAG_COLLECTION`, `EMBED_BACKEND` (default | hash for offline tests), `ARTIFACTS_DIR`.
-On Cloud Run the same image runs as the job `bp-kb-load` (see `.github/workflows/deploy.yml`).
+On Cloud Run the same image runs as the job `bp-kb-load` (see `src/deployment/deploy_cloudrun.sh kb`).

@@ -62,6 +62,7 @@ x-api-env: &api-env
   LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
   LLM_API_KEY: ${LLM_API_KEY:-}
   LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+  REPORT_SUMMARY: ${REPORT_SUMMARY:-counts+llm}
   APP_TZ: America/New_York
   ARTIFACTS_DIR: /artifacts
 
@@ -180,6 +181,7 @@ services:
     environment:
       <<: *api-env
       SEED_USE_ASR: ${SEED_USE_ASR:-0}
+      SEED_CASE: ${SEED_CASE:-case01}     # which data/observations case to load (one per run)
     volumes:
       - ./artifacts:/artifacts
       - local-storage:/var/betterpaws/storage

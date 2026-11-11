@@ -8,7 +8,7 @@ Every job writes its outputs and a log to `./artifacts/`. A 6th image, `deployme
 ## 1. Pipeline at a glance
 
 ```
-knowledge_base/sources.csv + docs/*.md                     data/observations/fckd_case01 (12 WAV + gold, case-…)
+knowledge_base/sources.csv + docs/*.md                     data/observations/case01 (12 WAV + gold, case-…)
         │                                                            │
  [data-collector]  validate + copy ──► artifacts/raw/kb + manifest (snapshot kb-…)  (+ gs://…/snapshots/<id>/ on GCP)
         │                                                            │
@@ -102,7 +102,8 @@ files. The same files give the same ID on every machine, and any edit gives a ne
 |---|---|---|---|
 | care_kb | `knowledge_base/docs` (23 files) | `kb-db1ee2a637b0` | data-collector → data-processor (kb-preprocess → kb-embed-load) → rag-service (rag, retrieval-demo, retrieval-eval) |
 | rag_eval | `knowledge_base/eval` (2 files, 32 + 24 questions) | `eval-ea1f4b5758c0` | rag-service: retrieval-eval, scope-eval |
-| fckd_case01 | `data/observations/fckd_case01` (19 files) | `case-f112152f5b18` | api-service: case-ingest, `tools/evaluate_case.py`, `tools/asr_wer_eval.py` |
+| case01 | `data/observations/case01` (20 files) | `case-9c90e781a4ec` | api-service: case-ingest, `tools/evaluate_case.py`, `tools/asr_wer_eval.py` |
+| case02–case10 (Milestone 3) | `data/observations/caseNN` (voice notes + gold, one disease each) | one `case-…` ID each, see `data/VERSIONS.json` | case-ingest (`SEED_CASE=<case>`), `tools/evaluate_case.py`, `tools/validate_case.py` |
 
 * `data/VERSIONS.json` (written by `python3 tools/data_version.py`) records the IDs, per-file hashes and consumers. CI fails
   if data changes without updating it (`python tools/data_version.py --check`).
@@ -116,7 +117,7 @@ files. The same files give the same ID on every machine, and any edit gives a ne
 * Code version: the evidence in `docs/sample_run_vm/` is committed to the `milestone2` branch, so git history
   ties each run to its code. To also stamp images with the commit:
   `GIT_SHA=$(git rev-parse --short HEAD) docker compose up -d` (label `org.opencontainers.image.revision`; default `dev`).
-* Why not DVC yet: the data is 2.9 MB and lives in git. Once the team records real audio (hundreds of MB),
+* Why not DVC yet: the data is about 27 MB (10 cases, 113 synthetic voice notes) and lives in git. Once the team records real audio (hundreds of MB),
   move `data/observations` to DVC with remote `gs://ac215-project-509923-betterpaws/dvc`; the snapshot IDs stay as
   the cross-check.
 
@@ -237,7 +238,7 @@ hand, is the obvious next step, and the labelled set is where that gets measured
 
 ## 6. Sample input → output artifact (case pipeline)
 
-Input: 12 voice notes `data/observations/fckd_case01/audio/m01–m12.wav` + `pet_profile.json`.
+Input: 12 voice notes `data/observations/case01/audio/m01–m12.wav` + `pet_profile.json`.
 Output: `artifacts/case/visit_report.pdf` (evidence-linked visit report, Sep 21 – Oct 1), plus
 `case_ingest.json` with the agent's decision for every note (new / correction / clarify / duplicate /
 conflict / query) and where each raw audio file was stored. Files from the VM run:
@@ -245,7 +246,7 @@ conflict / query) and where each raw audio file was stored. Files from the VM ru
 Log excerpt from [docs/sample_run_vm/logs/case-ingest.log](docs/sample_run_vm/logs/case-ingest.log):
 
 ```
-[case-ingest] INFO case=fckd_case01 snapshot=case-f112152f5b18 files=19 storage=gcs stt=google
+[case-ingest] INFO case=case01 snapshot=case-f112152f5b18 files=19 storage=gcs stt=google
 [case-ingest] INFO m03 done                 ['correction']
 [case-ingest] INFO m05 needs_clarification  ['clarify']
 [case-ingest] INFO m08 done                 ['supplement']

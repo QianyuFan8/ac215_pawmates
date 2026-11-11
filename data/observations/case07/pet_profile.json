@@ -1,0 +1,51 @@
+{
+  "case_id": "case07",
+  "split": "dev",
+  "user": {
+    "user_id": "u_maya",
+    "display_name": "Maya",
+    "zip_code": "90026"
+  },
+  "pet": {
+    "pet_id": "p_suki",
+    "name": "Suki",
+    "species": "cat",
+    "breed": "Siamese",
+    "sex": "female (spayed)",
+    "birth_date": "2017-06-04",
+    "conditions": [
+      {
+        "name": "dental disease",
+        "code": "FDEN",
+        "diagnosed_on": "2026-09-29",
+        "stage_note": "Gingivitis and a suspected resorptive lesion on a lower left premolar at the oral exam; cleaning with dental X-rays and possible extraction booked for 2026-10-19 (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Dental cleaning under anesthesia with X-rays on 2026-10-19; extract painful teeth if needed",
+      "After the procedure: buprenorphine oral drops for pain as directed for a few days (given by owner)",
+      "Soft or wet food only for about a week after any extraction",
+      "Start toothbrush training with cat toothpaste (finger licks first), gentle brushing once the gums have healed"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 8.2,
+        "unit": "lb",
+        "measured_on": "2026-09-29",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-10-12",
+    "end": "2026-10-26",
+    "timezone": "America/Los_Angeles"
+  },
+  "report_request": {
+    "from": "2026-10-12",
+    "to": "2026-10-26",
+    "purpose": "Post-extraction recheck 2026-10-27"
+  },
+  "notes": "Fictional case. Single user; short, casual text notes. About two weeks around a dental cleaning with extraction of two lower-left teeth on Mon 2026-10-19."
+}

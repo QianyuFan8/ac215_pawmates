@@ -1,0 +1,38 @@
+{
+  "code": "FHT",
+  "condition": "hyperthyroidism",
+  "kb_docs": [
+    "cornell_hyperthyroidism"
+  ],
+  "event_types": [
+    {
+      "type": "vocalization",
+      "label": [
+        "night-vocalization note",
+        "night-vocalization notes"
+      ],
+      "section": "Vocalization",
+      "attributes": {
+        "time_of_day": "e.g. 3 am",
+        "duration_min": "number",
+        "intensity": "mild | loud"
+      },
+      "priority": 22,
+      "keywords": "\\b(yowl\\w*|howl\\w*|crying|meow\\w* (?:all night|loudly))\\b",
+      "example": "She was yowling at 3 am again for about twenty minutes"
+    },
+    {
+      "type": "coat_condition",
+      "label": [
+        "coat note",
+        "coat notes"
+      ],
+      "section": "Coat",
+      "attributes": {
+        "finding": "e.g. greasy, matted, unkempt, shedding more"
+      },
+      "priority": 24,
+      "keywords": "\\b(coat|fur|matted|greasy|unkempt)\\b"
+    }
+  ]
+}

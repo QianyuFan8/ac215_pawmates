@@ -7,7 +7,7 @@ from app.agent import timeparse
 from app.agent.extract import extract_rules
 
 REF = datetime(2025, 9, 25, 9, 30, tzinfo=timezone(timedelta(hours=-4)))   # a Thursday morning
-CASE = Path(__file__).resolve().parents[3] / "data" / "observations" / "fckd_case01"
+CASE = Path(__file__).resolve().parents[3] / "data" / "observations" / "case01"
 
 
 def test_relative_times_resolve_against_submission_time():

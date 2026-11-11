@@ -1,0 +1,50 @@
+{
+  "case_id": "case01",
+  "split": "dev",
+  "user": {
+    "user_id": "u_rita",
+    "display_name": "Rita",
+    "zip_code": "02115"
+  },
+  "pet": {
+    "pet_id": "p_mimi",
+    "name": "Mimi",
+    "species": "cat",
+    "breed": "Domestic shorthair",
+    "sex": "female (spayed)",
+    "birth_date": "2013-05-01",
+    "conditions": [
+      {
+        "name": "chronic kidney disease",
+        "code": "FCKD",
+        "diagnosed_on": "2026-06-10",
+        "stage_note": "IRIS stage 2 per vet (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Prescription renal diet, wet + dry",
+      "Subcutaneous fluids 100 mL every other evening (given by owner)",
+      "Recheck visit 2026-10-02"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 9.6,
+        "unit": "lb",
+        "measured_on": "2026-08-28",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-09-21",
+    "end": "2026-10-01",
+    "timezone": "America/New_York"
+  },
+  "report_request": {
+    "from": "2026-09-21",
+    "to": "2026-10-01",
+    "purpose": "recheck visit 2026-10-02"
+  },
+  "notes": "Fictional case. Single user; the owner sometimes relays what her partner saw (hearsay), which is how conflicts arise without a second account."
+}

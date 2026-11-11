@@ -1,0 +1,30 @@
+{
+  "code": "FCKD",
+  "condition": "chronic kidney disease",
+  "kb_docs": [
+    "cornell_ckd",
+    "icatcare_ckd",
+    "vca_ckd",
+    "iris_staging",
+    "vca_subq_fluids"
+  ],
+  "event_types": [
+    {
+      "type": "fluid_therapy",
+      "label": [
+        "sub-Q fluid session",
+        "sub-Q fluid sessions"
+      ],
+      "section": "Sub-Q fluids",
+      "attributes": {
+        "route": "subcutaneous | unspecified",
+        "volume_ml": "number",
+        "tolerance": "calm | resisted",
+        "prescribed": "true | false"
+      },
+      "priority": 20,
+      "keywords": "\\b(subcutaneous|sub-?q|fluids)\\b",
+      "example": "Gave her 100 mL of fluids last night, she stayed calm"
+    }
+  ]
+}

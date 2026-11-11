@@ -1,0 +1,39 @@
+{
+  "code": "FHTN",
+  "condition": "systemic hypertension",
+  "kb_docs": [
+    "cornell_hypertension"
+  ],
+  "event_types": [
+    {
+      "type": "blood_pressure",
+      "label": [
+        "blood-pressure reading",
+        "blood-pressure readings"
+      ],
+      "section": "Blood pressure",
+      "attributes": {
+        "systolic_mmHg": "number",
+        "measured_by": "vet | home monitor",
+        "note": "text"
+      },
+      "priority": 18,
+      "keywords": "\\b(blood pressure|systolic|mm ?hg|bp reading)\\b",
+      "example": "The vet tech measured her blood pressure at 172"
+    },
+    {
+      "type": "vision_change",
+      "label": [
+        "vision note",
+        "vision notes"
+      ],
+      "section": "Vision",
+      "attributes": {
+        "observation": "e.g. bumped into the table, pupils look big",
+        "eye": "left | right | both | unknown"
+      },
+      "priority": 19,
+      "keywords": "\\b(bump\\w* into|pupils?|can'?t see|vision|blind)\\b"
+    }
+  ]
+}

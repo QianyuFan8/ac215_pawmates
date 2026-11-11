@@ -88,6 +88,10 @@ class PgStore:
         return q("""SELECT value, unit, measured_on FROM baseline_measurements WHERE pet_id=%s AND m_type=%s
                     AND measured_on <= %s ORDER BY measured_on DESC LIMIT 1""", (pet_id, m_type, before.date()), one=True)
 
+    def conditions(self, pet_id):
+        r = q("SELECT conditions FROM pets WHERE pet_id=%s", (pet_id,), one=True)
+        return (r or {}).get("conditions") or []
+
     def events_of_type(self, pet_id, event_type, since):
         rows = q("""SELECT * FROM events WHERE pet_id=%s AND event_type=%s AND status='confirmed'
                     AND occurred_start >= %s ORDER BY occurred_start""", (pet_id, event_type, since))

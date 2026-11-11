@@ -1,0 +1,58 @@
+{
+  "case_id": "case09",
+  "split": "dev",
+  "user": {
+    "user_id": "u_nadia",
+    "display_name": "Nadia",
+    "zip_code": "19104"
+  },
+  "pet": {
+    "pet_id": "p_clementine",
+    "name": "Clementine",
+    "species": "cat",
+    "breed": "Domestic shorthair",
+    "sex": "female (spayed)",
+    "birth_date": "2014-06-10",
+    "conditions": [
+      {
+        "name": "anemia",
+        "code": "FANE",
+        "diagnosed_on": "2026-10-12",
+        "stage_note": "PCV 19% at diagnosis, mildly non-regenerative; cause still being worked up (fictional)"
+      }
+    ],
+    "care_plan_from_vet": [
+      "Oral iron supplement liquid, 1 mL once daily with dinner (given by owner)",
+      "Check gum color every few days in good light and note pale vs pink",
+      "PCV recheck in two weeks, then again about three weeks later",
+      "Call the clinic right away for breathing fast, collapse, or white gums"
+    ],
+    "baseline_measurements": [
+      {
+        "type": "weight",
+        "value": 8.4,
+        "unit": "lb",
+        "measured_on": "2026-10-12",
+        "source": "vet visit"
+      },
+      {
+        "type": "PCV",
+        "value": 19,
+        "unit": "%",
+        "measured_on": "2026-10-12",
+        "source": "vet visit"
+      }
+    ]
+  },
+  "scenario_window": {
+    "start": "2026-10-19",
+    "end": "2026-11-18",
+    "timezone": "America/New_York"
+  },
+  "report_request": {
+    "from": "2026-10-19",
+    "to": "2026-11-18",
+    "purpose": "anemia follow-up visit 2026-11-19"
+  },
+  "notes": "Fictional case. Single user who writes short, careful notes. One month of home monitoring after an anemia diagnosis; gums go from pale to pink as the PCV rises. Crosses the end of US daylight saving time (Nov 1)."
+}

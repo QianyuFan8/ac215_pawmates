@@ -1,0 +1,24 @@
+{
+ "messages": [
+  {"message_id": "m01", "items": [
+   {"decision": "new", "event_id": "E1", "event": {"event_type": "water_intake", "occurred_start": "2026-11-09T00:00:00-08:00", "occurred_end": "2026-11-09T21:15:00-08:00", "time_certainty": "day", "time_text": "today", "attributes": {"amount_bowls": 3, "trend": "increased", "basis": "topped up the bowl three times"}},
+    "note": "Increased thirst is one of the first signs of kidney decline in PKD."}]},
+  {"message_id": "m02", "items": [
+   {"decision": "new", "event_id": "E2", "event": {"event_type": "urination", "occurred_start": "2026-11-09T21:15:00-08:00", "occurred_end": "2026-11-10T07:40:00-08:00", "time_certainty": "window", "time_text": "in the box this morning (overnight)", "attributes": {"clump_count": 5, "clump_size": "big", "trend": "increased"}}}]},
+  {"message_id": "m03", "items": [
+   {"decision": "new", "event_id": "E3", "event": {"event_type": "imaging_result", "occurred_start": "2026-11-12T08:00:00-08:00", "occurred_end": "2026-11-12T12:00:00-08:00", "time_certainty": "part_of_day", "time_text": "this morning", "attributes": {"test": "ultrasound", "finding": "more cysts in both kidneys than last year, and they have gotten bigger"}},
+    "note": "Ultrasound is the only definitive way to see PKD cysts; no size stated yet."}]},
+  {"message_id": "m04", "items": [
+   {"decision": "supplement", "event_id": "E3", "changes": {"attributes.cyst_note": [null, "biggest cyst on the left kidney, about 1.2 cm"]},
+    "note": "Same ultrasound (yesterday's scan), new detail not stated before; no correction cue."}]},
+  {"message_id": "m05", "items": [
+   {"decision": "new", "event_id": "E4", "event": {"event_type": "lab_result", "occurred_start": "2026-11-12T00:00:00-08:00", "occurred_end": "2026-11-12T23:59:00-08:00", "time_certainty": "day", "time_text": "bloodwork from Thursday", "attributes": {"test": "creatinine", "value": 2.1, "source": "vet visit", "note": "a little high, early kidney changes"}}},
+   {"decision": "new", "event_id": "E5", "event": {"event_type": "lab_result", "occurred_start": "2026-11-12T00:00:00-08:00", "occurred_end": "2026-11-12T23:59:00-08:00", "time_certainty": "day", "time_text": "bloodwork from Thursday", "attributes": {"test": "SDMA", "value": 16, "source": "vet visit", "note": "a little high, early kidney changes"}},
+    "note": "Two analytes in one note: one lab_result each, dated by the Thursday blood draw."}]},
+  {"message_id": "m06", "items": [
+   {"decision": "duplicate", "event_id": "E2", "note": "Repeats E2 (Tue Nov 10 morning, five big clumps) with nothing new; add m06 as evidence only."}]},
+  {"message_id": "m07", "items": [
+   {"decision": "new", "event_id": "E6", "event": {"event_type": "weight", "occurred_start": "2026-11-21T08:00:00-08:00", "occurred_end": null, "time_certainty": "part_of_day", "time_text": "this morning", "attributes": {"value": 8.5, "unit": "lb", "method": "home scale", "compared_to": {"value": 8.8, "unit": "lb", "date": "2026-05-14", "source": "pet_profile.baseline"}, "change_lb": -0.3, "change_pct": -3.4}}},
+   {"decision": "new", "event_id": "E7", "event": {"event_type": "appetite", "occurred_start": "2026-11-21T07:30:00-08:00", "occurred_end": null, "time_certainty": "part_of_day", "time_text": "breakfast", "attributes": {"meal": "breakfast", "fraction_eaten": 0.5, "trend": "decreased"}}}]}
+ ]
+}

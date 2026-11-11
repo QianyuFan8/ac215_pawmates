@@ -1,8 +1,8 @@
 """Offline evaluation of the Record & Reconcile agent against a case's gold annotations.
 No database, no containers: runs the same pipeline code on an in-memory store.
 
-    python tools/evaluate_case.py data/observations/fckd_case01            # rule-based baseline
-    LLM_API_KEY=sk-... python tools/evaluate_case.py data/observations/fckd_case01   # LLM extractor
+    python tools/evaluate_case.py data/observations/case01            # rule-based baseline
+    LLM_API_KEY=sk-... python tools/evaluate_case.py data/observations/case01   # LLM extractor
 
 Metrics: decision accuracy per item, event-type accuracy, occurrence-day accuracy,
 final-timeline match (events, versions, uncertain fields), query answer correctness.
@@ -79,6 +79,9 @@ class MemStore:
         b = [x for x in self.baselines if x["type"] == m_type and x["measured_on"] <= before.date().isoformat()]
         return {"value": b[-1]["value"], "unit": b[-1]["unit"], "measured_on": b[-1]["measured_on"]} if b else None
 
+    def conditions(self, pet_id):
+        return self.pet_conditions
+
     def events_of_type(self, pet_id, et, since):
         return [copy.deepcopy(e) for e in self.events.values()
                 if e["event_type"] == et and datetime.fromisoformat(e["occurred_start"]) >= since]
@@ -91,6 +94,7 @@ def main(case_dir):
     gold = {g["message_id"]: g for g in map(json.loads, open(case / "events_gold.jsonl"))}
     clar_gold = {c["message_id"]: c for c in map(json.loads, open(case / "clarifications_gold.jsonl"))}
     store = MemStore(profile["pet"]["baseline_measurements"])
+    store.pet_conditions = profile["pet"].get("conditions", [])
     gold2sys, rows, n_ok, n = {}, [], 0, 0
 
     for m in msgs:
@@ -111,8 +115,8 @@ def main(case_dir):
                 ok = ok and gold2sys.get(gi["event_id"]) == si["event_id"]
             n += 1; n_ok += ok
             rows.append((m["message_id"], gi["decision"], si.get("decision"), "OK" if ok else "MISS"))
-        if res["status"] == "query":
-            ga = gold[m["message_id"]]["items"][0]["gold_answer"]
+        if res["status"] == "query" and g_items[0]["decision"] == "query":   # a wrong "query" is already a MISS
+            ga = g_items[0]["gold_answer"]
             ans = res["answer"]
             q_ok = len(ans["events"]) == ga["count"] and ans.get("last") == gold2sys.get(ga["last"].split(":")[0].split(" ")[0])
             rows[-1] = (m["message_id"], "query", "query", "OK" if q_ok else "MISS")
@@ -137,4 +141,4 @@ def main(case_dir):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "data/observations/fckd_case01"))
+    main(sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "data/observations/case01"))

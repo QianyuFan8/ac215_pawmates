@@ -1,8 +1,11 @@
 """Path 1, 8A-9A: evidence-linked visit report -> Markdown preview + PDF.
 
-Every statement carries message ids [m01]. PDF goes to gs://GCS_BUCKET_FILES/pets/{pet}/reports/. If an LLM is configured it rewrites the facts into
-prose; any sentence without a valid citation is dropped (citation check), so the report never
-contains claims that cannot be traced to a caregiver message.
+Every statement carries message ids [m01]. PDF goes to gs://GCS_BUCKET_FILES/pets/{pet}/reports/.
+Summary = one sentence the code writes (the pet's name and sex, the observation period, how many events of each
+type) + with an LLM configured, a short paragraph on trends that does not repeat the itemized list. Every LLM sentence
+must cite a message id that exists, or it is dropped (citation check), so the report never contains claims that cannot
+be traced to a caregiver message. The counts never pass through the LLM. REPORT_SUMMARY=counts turns the paragraph off.
+Event types, section headings and labels come from the pet's condition packs (app/conditions).
 """
 import io
 import re
@@ -15,13 +18,9 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
-from . import config, llm, storage
+from . import conditions, config, llm, storage
 from .agent.timeparse import when_text
 from .db import J, q
-
-LABEL = {"vomiting": "Vomiting", "appetite": "Appetite", "urination": "Urination", "water_intake": "Water intake",
-         "weight": "Weight", "fluid_therapy": "Sub-Q fluids", "medication": "Medication", "stool": "Stool", "behavior": "Behavior"}
-
 
 def _fmt_attrs(et, a):
     if et == "vomiting":
@@ -77,7 +76,7 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
         by_type.setdefault(e["event_type"], []).append(e)
     lines.append("### Confirmed observations")
     for et, evs in by_type.items():
-        lines.append(f"**{LABEL.get(et, et)}** ({len(evs)})")
+        lines.append(f"**{conditions.section(et)}** ({len(evs)})")
         for e in evs:
             cite = "".join(f"[{m}]" for m in e["msgs"])
             when = when_text(e["occurred_start"], e["occurred_end"], e["time_certainty"], config.TZ)
@@ -91,7 +90,7 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
     if not unc and not d["pending"]:
         lines.append("- None recorded.")
     for e in unc:
-        lines.append(f"- {LABEL.get(e['event_type'])} on {e['occurred_start'].astimezone(config.TZ):%b %-d}: "
+        lines.append(f"- {conditions.section(e['event_type'])} on {e['occurred_start'].astimezone(config.TZ):%b %-d}: "
                      f"{', '.join(f.split('.')[-1].replace('_', ' ') for f in e['uncertain_fields'])} is uncertain "
                      f"(conflicting reports). {''.join(f'[{m}]' for m in e['msgs'])}")
     for e in d["events"]:
@@ -103,11 +102,16 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
     return "\n".join(lines), evidence
 
 
-SYS = """You write a concise pre-visit summary for a veterinarian from caregiver observations of a pet.
-The first line gives the pet's profile: refer to the pet by its name (not "the cat"), with pronouns that match its sex.
-Use ONLY the facts given. Every sentence must cite the bracketed message ids that support it, placed before the
-final period, e.g. "Mimi vomited twice [m01][m03]." Plain sentences only: no Markdown, no bullet lists.
-Do not diagnose, interpret lab values, or recommend treatment. Keep uncertainties explicit. 4-7 sentences."""
+SYS = """You add a short paragraph to a pre-visit report for a veterinarian, from caregiver observations of a pet.
+The report already shows a sentence with the counts and, below your paragraph, every observation itemized with its
+time and details, then a list of uncertainties. Do not repeat those: no single-event details (exact times, amounts,
+contents, readings) and no restating of the uncertainties. Instead describe the PATTERN over the observation period:
+when observations clustered, what improved or worsened over time, and which changes happened around the same time.
+The first line gives the pet's profile: refer to the pet by its name, with pronouns that match its sex.
+Use ONLY the facts given. Every sentence must cite the bracketed message ids that support it, placed before the final
+period, e.g. "Mimi's vomiting was reported only in the first two days [m01][m05]." Plain sentences only: no Markdown,
+no bullet lists, no counts (the report already has them). Do not diagnose, interpret lab values, or recommend
+treatment. 2-4 sentences."""
 
 CITE = r"\[(m[\w-]+)\]"
 
@@ -138,21 +142,58 @@ def _check_citations(text: str, valid: set[str]) -> str:
     return " ".join(keep)
 
 
+def _sex_text(sex: str) -> str:
+    """'female (spayed)' -> 'spayed female'; anything else is kept as written, lower-cased."""
+    s = sex.strip().lower()
+    for word in ("spayed", "neutered", "intact"):
+        if f"({word})" in s:
+            return f"{word} {s.replace(f'({word})', '').strip()}"
+    return s
+
+
+def period_text(start: date, end: date) -> str:
+    """'over 11 days (Sep 21 – Oct 1)'; both days count."""
+    days = (end - start).days + 1
+    return f"over {days} day{'' if days == 1 else 's'} ({start:%b %-d} – {end:%b %-d})"
+
+
+def count_summary(d: dict, start: date, end: date) -> str:
+    """The sentence the code writes: who the pet is, the period, and how many events of each type actually appear,
+    e.g. 'Mimi, a spayed female cat, had 2 vomiting episodes and 1 sub-Q fluid session logged over 11 days (...)'.
+    Any type counts, including ones no pack defines; the pet's pack order decides the order."""
+    pet = d["pet"]
+    who = pet["name"]
+    if pet.get("sex"):
+        who += f", a {_sex_text(pet['sex'])} {pet.get('species') or 'pet'},"
+    counts: dict[str, int] = {}
+    for e in d["events"]:
+        counts[e["event_type"]] = counts.get(e["event_type"], 0) + 1
+    order = {t["type"]: t["priority"] for t in conditions.event_types(pet.get("conditions"))}
+    parts = [conditions.label(et, n) for et, n in sorted(counts.items(), key=lambda kv: (order.get(kv[0], 1000), kv[0]))]
+    if not parts:
+        return f"{who.rstrip(',')} had no observations logged {period_text(start, end)}."
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + f" and {parts[-1]}"
+    return f"{who} had {listed} logged {period_text(start, end)}."
+
+
+def trend_paragraph(d: dict, facts: str, valid: set[str], start: date, end: date) -> str:
+    """The LLM's paragraph on patterns over the period ("" without an LLM, on any error, or if no sentence
+    survives the citation check)."""
+    if config.REPORT_SUMMARY == "counts" or not llm.available():
+        return ""
+    try:
+        prompt = f"{pet_profile(d['pet'], end)}\nObservation period: {period_text(start, end)}\n\n{facts}"
+        return _check_citations(llm.chat_text(SYS, prompt), valid)
+    except Exception:
+        return ""
+
+
 def build(pet_id: str, start: date, end: date) -> dict:
     d = collect(pet_id, start, end)
     facts, evidence = facts_markdown(d)
     valid = {m for ms in evidence.values() for m in ms} | {p["message_id"] for p in d["pending"]}
-    summary = ""
-    if llm.available():
-        try:
-            summary = _check_citations(llm.chat_text(SYS, f"{pet_profile(d['pet'], end)}\n\n{facts}"), valid)
-        except Exception:
-            summary = ""
-    if not summary:
-        n = {et: sum(1 for e in d["events"] if e["event_type"] == et) for et in LABEL}
-        summary = (f"{d['pet']['name']} had {n['vomiting']} vomiting episode(s), {n['appetite']} appetite note(s), "
-                   f"{n['water_intake']} water-intake note(s) and {n['fluid_therapy']} sub-Q fluid session(s) logged "
-                   f"between {start:%b %-d} and {end:%b %-d}. See itemized evidence below.")
+    trend = trend_paragraph(d, facts, valid, start, end)
+    summary = count_summary(d, start, end) + (f"\n\n{trend}" if trend else " See itemized evidence below.")
     md = (f"# Visit report: {d['pet']['name']}\n{start:%b %-d} - {end:%b %-d, %Y} - generated {datetime.now(config.TZ):%Y-%m-%d %H:%M}\n\n"
           f"## Summary\n{summary}\n\n{facts}\n\n_Caregiver-reported observations; not a diagnosis. "
           f"Bracketed ids link to the original voice notes._")
