@@ -2,7 +2,7 @@
 @media (prefers-color-scheme: dark) { :root { --bg:#121816; --card:#1b2421; --ink:#e7efeb; --muted:#93a39d; --line:#2a3632; --bad:#e8705f; } }
 * { box-sizing:border-box; }
 body { margin:0; font:15px/1.45 system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--ink); padding-bottom:70px; }
-header { display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+header { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); }
 .logo { font-weight:700; color:var(--accent); font-size:18px; }
 main { max-width:640px; margin:0 auto; padding:12px 16px; }
 .tab { display:none; } .tab.active { display:block; }
@@ -45,3 +45,18 @@ button:disabled { opacity:.55; cursor:default; }
          opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; }
 #toast.show { opacity:1; transform:translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { .spin { animation:none; } #toast { transition:none; } }
+
+/* --- pets + caregivers --- */
+.who { display:flex; gap:6px; min-width:0; }
+.who select { flex:0 1 auto; padding:6px 8px; font-size:14px; max-width:44vw; }
+.cg { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--line); }
+.cg:first-of-type { border-top:0; }
+.cg .name { flex:1; min-width:120px; }
+.cg select { flex:0 0 auto; padding:4px 6px; }
+.cg button { padding:5px 10px; }
+.tag.owner { background:var(--accent); color:#fff; } .tag.expired { background:var(--bad); color:#fff; }
+.code { font:600 22px/1.2 ui-monospace, monospace; letter-spacing:2px; padding:8px 12px; background:var(--bg); border-radius:8px; display:inline-block; }
+.conds label { display:inline-flex; gap:4px; align-items:center; margin:3px 10px 3px 0; }
+.conds input { flex:none; }
+details summary { cursor:pointer; padding:4px 0; }
+details + details { margin-top:6px; }

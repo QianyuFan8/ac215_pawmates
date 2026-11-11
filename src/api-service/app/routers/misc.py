@@ -1,59 +1,21 @@
-"""Profile, visit report, Ask (RAG proxy), groups, newsletter."""
+"""User-level features (not tied to one pet): Ask (RAG proxy), support groups, newsletter."""
 import logging
-import re
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
 import httpx
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import Response
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .. import config, llm, obs, report, storage
+from .. import conditions, config, obs
+from ..access import active, current_user
 from ..auth import id_token_headers
 from ..db import J, q
 
 router = APIRouter(prefix="/api")
-
-
-# ---------------- profile ----------------
-@router.get("/me", tags=["profile"])
-def me():
-    u = q("SELECT * FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
-    p = q("SELECT * FROM pets WHERE pet_id=%s", (config.DEMO_PET_ID,), one=True)
-    b = q("SELECT * FROM baseline_measurements WHERE pet_id=%s ORDER BY measured_on", (config.DEMO_PET_ID,))
-    # what this deployment can actually do, so the UI offers only what works
-    caps = {"voice": config.STT_BACKEND != "none", "llm": llm.available()}
-    return {"user": u, "pet": p, "baselines": b, "capabilities": caps}
-
-
-# ---------------- visit report ----------------
-class ReportIn(BaseModel):
-    start: date
-    end: date
-
-
-@router.post("/reports", tags=["report"])
-def make_report(body: ReportIn):
-    t0 = time.time()
-    r = report.build(config.DEMO_PET_ID, body.start, body.end)
-    obs.event("report", latency_ms=int((time.time() - t0) * 1000), days=(body.end - body.start).days + 1)
-    return r
-
-
-@router.get("/reports/{report_id}.pdf", tags=["report"])
-def report_pdf(report_id: str):
-    r = q("""SELECT r.pdf_bucket, r.pdf_key, r.period_start, r.period_end, p.name
-             FROM reports r JOIN pets p USING (pet_id) WHERE r.report_id=%s""", (report_id,), one=True)
-    if not r:
-        raise HTTPException(404, "no such report")
-    # the file ends up in a vet's inbox or a downloads folder, so name it for a human, not for the database
-    pet = re.sub(r"[^A-Za-z0-9]+", "-", r["name"]).strip("-") or "pet"
-    filename = f"{pet}-visit-report-{r['period_start']:%Y-%m-%d}-to-{r['period_end']:%Y-%m-%d}.pdf"
-    return Response(storage.get_bytes(r["pdf_bucket"], r["pdf_key"]), media_type="application/pdf",
-                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+Me = Depends(current_user)
 
 
 # ---------------- Ask BetterPaws (RAG) ----------------
@@ -62,7 +24,7 @@ class AskIn(BaseModel):
 
 
 @router.post("/ask", tags=["ask"])
-def ask(body: AskIn):
+def ask(body: AskIn, user: dict = Me):
     t0 = time.time()
     try:
         r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
@@ -81,33 +43,44 @@ def ask(body: AskIn):
               rag_ms=(a.get("timings") or {}).get("total_ms"), generator=a.get("generator"),
               citations=len(a.get("citations", [])), scope=a.get("scope"))
     q("""INSERT INTO chat_turns(user_id, question, answer, citations, sufficient, latency_ms)
-         VALUES (%s,%s,%s,%s,%s,%s)""", (config.DEMO_USER_ID, body.question, a["answer"], J(a.get("citations", [])),
+         VALUES (%s,%s,%s,%s,%s,%s)""", (user["user_id"], body.question, a["answer"], J(a.get("citations", [])),
                                          a.get("sufficient"), int((time.time() - t0) * 1000)))
     return a
 
 
 # ---------------- groups ----------------
+JOINED = "EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.group_id AND m.user_id=%s) AS joined"
+
+
 @router.get("/groups", tags=["groups"])
-def groups(search: str = ""):
-    return q("""SELECT g.*, EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.group_id AND m.is_self) AS joined,
+def groups(search: str = "", user: dict = Me):
+    return q(f"""SELECT g.*, {JOINED},
                 (SELECT count(*) FROM group_members m WHERE m.group_id=g.group_id) AS members
                 FROM groups g WHERE g.name ILIKE %s OR g.description ILIKE %s OR %s = ANY(g.tags)
-                ORDER BY g.name""", (f"%{search}%", f"%{search}%", search.lower()))
+                ORDER BY g.name""", (user["user_id"], f"%{search}%", f"%{search}%", search.lower()))
+
+
+def user_tags(user: dict, pets: list[dict]) -> set[str]:
+    """What a caregiver might want a group for: their interests + every pet they care for (its condition packs'
+    group_tags, and `senior` past 10 years)."""
+    tags = set(user.get("interests") or [])
+    for p in pets:
+        tags |= conditions.group_tags(p["conditions"])
+        if p["birth_date"] and (date.today() - p["birth_date"]).days > 365 * 10:
+            tags.add("senior")
+    return tags
 
 
 @router.get("/groups/recommended", tags=["groups"])
-def recommended(k: int = 3):
-    """Rule-based: Jaccard overlap between group tags and the pet's profile tags; species must match."""
-    pet = q("SELECT * FROM pets WHERE pet_id=%s", (config.DEMO_PET_ID,), one=True)
-    user = q("SELECT * FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
-    tags = set(user.get("interests") or [])
-    for c in pet["conditions"]:
-        if "kidney" in c["name"]:
-            tags |= {"ckd", "kidney", "renal_diet", "subq_fluids"}
-    if pet["birth_date"] and (date.today() - pet["birth_date"]).days > 365 * 10:
-        tags.add("senior")
-    rows = q("""SELECT g.*, EXISTS(SELECT 1 FROM group_members m WHERE m.group_id=g.group_id AND m.is_self) AS joined
-                FROM groups g WHERE g.species IS NULL OR g.species=%s""", (pet["species"],))
+def recommended(k: int = 3, user: dict = Me):
+    """Rule-based: Jaccard overlap between group tags and the tags of the user and all pets they care for;
+    a group for one species is offered only if one of those pets is that species."""
+    pets = q(f"""SELECT p.species, p.conditions, p.birth_date FROM pet_caregivers c JOIN pets p USING (pet_id)
+                 WHERE c.user_id=%s AND {active('c')}""", (user["user_id"],))
+    tags = user_tags(user, pets)
+    species = sorted({p["species"] for p in pets})
+    rows = q(f"""SELECT g.*, {JOINED} FROM groups g WHERE g.species IS NULL OR g.species = ANY(%s)""",
+             (user["user_id"], species))
     scored = []
     for g in rows:
         gt = set(g["tags"])
@@ -118,16 +91,17 @@ def recommended(k: int = 3):
 
 
 @router.post("/groups/{group_id}/join", tags=["groups"])
-def join(group_id: str):
-    u = q("SELECT display_name FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
-    q("INSERT INTO group_members(group_id, member_name, is_self) VALUES (%s,%s,true) ON CONFLICT DO NOTHING",
-      (group_id, u["display_name"]))
+def join(group_id: str, user: dict = Me):
+    if not q("SELECT 1 FROM groups WHERE group_id=%s", (group_id,), one=True):
+        raise HTTPException(404, "no such group")
+    q("""INSERT INTO group_members(group_id, user_id, member_name) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING""",
+      (group_id, user["user_id"], user["display_name"]))
     return {"ok": True}
 
 
 @router.post("/groups/{group_id}/leave", tags=["groups"])
-def leave(group_id: str):
-    q("DELETE FROM group_members WHERE group_id=%s AND is_self", (group_id,))
+def leave(group_id: str, user: dict = Me):
+    q("DELETE FROM group_members WHERE group_id=%s AND user_id=%s", (group_id, user["user_id"]))
     return {"ok": True}
 
 
@@ -142,10 +116,11 @@ class Post(BaseModel):
 
 
 @router.post("/groups/{group_id}/messages", tags=["groups"])
-def post_group(group_id: str, p: Post):
-    u = q("SELECT display_name FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)
-    return q("INSERT INTO group_messages(group_id, author, body) VALUES (%s,%s,%s) RETURNING *",
-             (group_id, u["display_name"], p.body[:2000]), one=True)
+def post_group(group_id: str, p: Post, user: dict = Me):
+    if not q("SELECT 1 FROM group_members WHERE group_id=%s AND user_id=%s", (group_id, user["user_id"]), one=True):
+        raise HTTPException(403, "join the group to post")
+    return q("INSERT INTO group_messages(group_id, author, author_id, body) VALUES (%s,%s,%s,%s) RETURNING *",
+             (group_id, user["display_name"], user["user_id"], p.body[:2000]), one=True)
 
 
 @router.post("/groups/messages/{msg_id}/report", tags=["groups"])
@@ -219,8 +194,8 @@ def _fetch_news(zip_code: str, radius: int) -> list[dict]:
 
 
 @router.get("/newsletter", tags=["newsletter"])
-def newsletter(zip: str | None = None, radius: int = 10):
-    zip_code = zip or q("SELECT zip_code FROM users WHERE user_id=%s", (config.DEMO_USER_ID,), one=True)["zip_code"]
+def newsletter(zip: str | None = None, radius: int = 10, user: dict = Me):
+    zip_code = zip or user.get("zip_code") or "02115"
     c = q("SELECT * FROM newsletter_cache WHERE zip_code=%s AND radius_mi=%s", (zip_code, radius), one=True)
     if c and c["fetched_at"] > datetime.now(timezone.utc) - timedelta(hours=6):
         return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": True, "items": c["items"]}

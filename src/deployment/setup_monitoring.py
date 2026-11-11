@@ -120,7 +120,7 @@ def alert_policies(check_ids, channels):
             'AND metric.label.response_code_class="5xx"', "ALIGN_SUM", "REDUCE_SUM", 3)],
                "Users are getting server errors. Logs: `jsonPayload.event=\"server_error\"` shows the route and status. "
                "504/503 on /api/ask = bp-rag slow or down; 500 = a crash (stack trace in the same log line); "
-               "502 on /api/observations/audio = Speech-to-Text."),
+               "502 on /api/pets/{pet_id}/observations/audio = Speech-to-Text."),
         policy("Ask answers slow (p95 > 15 s)", "WARNING", [_threshold(
             "p95 Ask latency above 15 s over 10 minutes",
             f'{RUN} AND metric.type="{user("betterpaws_ask_latency_ms")}"',

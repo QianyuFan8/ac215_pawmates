@@ -8,6 +8,12 @@
     "iris_staging",
     "vca_subq_fluids"
   ],
+  "group_tags": [
+    "ckd",
+    "kidney",
+    "renal_diet",
+    "subq_fluids"
+  ],
   "event_types": [
     {
       "type": "fluid_therapy",

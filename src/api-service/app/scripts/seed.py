@@ -59,13 +59,18 @@ def snapshot_id(directory: Path, prefix: str) -> dict:
     return {"snapshot_id": f"{prefix}-{h.hexdigest()[:12]}", "files": len(files)}
 
 
+# 001/002 create the tables and seed groups on an empty database; 003+ are idempotent migrations that also
+# bring an existing database (e.g. Cloud SQL created before them) up to date, so they run every time
+FIRST_MIGRATION = "003"
+
+
 def apply_schema():
-    if q("SELECT to_regclass('public.users') AS t", one=True)["t"]:
-        return
+    fresh = not q("SELECT to_regclass('public.users') AS t", one=True)["t"]
     with pool().connection() as conn:
         for f in sorted(Path(config.SCHEMA_DIR).glob("*.sql")):
-            conn.execute(f.read_text())
-            log.info("applied schema %s", f.name)
+            if fresh or f.name >= FIRST_MIGRATION:
+                conn.execute(f.read_text())
+                log.info("applied schema %s", f.name)
 
 
 def reset_pet(pet_id: str):
@@ -112,6 +117,8 @@ def main():
              VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
           (p["pet_id"], u["user_id"], p["name"], p["species"], p["breed"], p["sex"], p["birth_date"],
            J(p["conditions"]), J(p["care_plan_from_vet"])))
+        q("""INSERT INTO pet_caregivers(pet_id, user_id, role, relation) VALUES (%s,%s,'owner','owner')
+             ON CONFLICT DO NOTHING""", (p["pet_id"], u["user_id"]))
         for b in p["baseline_measurements"]:
             q("INSERT INTO baseline_measurements(pet_id, m_type, value, unit, measured_on, source) VALUES (%s,%s,%s,%s,%s,%s)",
               (p["pet_id"], b["type"], b["value"], b["unit"], b["measured_on"], b["source"]))

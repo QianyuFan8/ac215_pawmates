@@ -42,8 +42,9 @@ class PgStore:
                       (eid, pet_id, f["event_type"], f["occurred_start"], f.get("occurred_end"),
                        f.get("time_certainty") or "approx", f.get("time_text"), J(f.get("attributes", {}))))
             snap = {**f, "event_id": eid, "version": 1}
-            c.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, source_message_id)
-                         VALUES (%s,1,%s,'create',%s)""", (eid, J(snap), message_id))
+            c.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, source_message_id, changed_by)
+                         VALUES (%s,1,%s,'create',%s,(SELECT user_id FROM messages WHERE message_id=%s))""",
+                      (eid, J(snap), message_id, message_id))
             c.execute("INSERT INTO event_evidence VALUES (%s,%s,'new',%s) ON CONFLICT DO NOTHING", (eid, message_id, quote))
         return eid
 
@@ -59,9 +60,10 @@ class PgStore:
                          uncertain_fields=%s, current_version=%s, updated_at=now() WHERE event_id=%s""",
                       (new["occurred_start"], new.get("occurred_end"), new.get("time_text"), J(new["attributes"]),
                        unc, new["version"], event_id))
-            c.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, changed_fields, source_message_id)
-                         VALUES (%s,%s,%s,%s,%s,%s)""",
-                      (event_id, new["version"], J({**new, "uncertain_fields": unc}), change_type, list(changes), message_id))
+            c.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, changed_fields, source_message_id,
+                         changed_by) VALUES (%s,%s,%s,%s,%s,%s,(SELECT user_id FROM messages WHERE message_id=%s))""",
+                      (event_id, new["version"], J({**new, "uncertain_fields": unc}), change_type, list(changes), message_id,
+                       message_id))
             rel = change_type if change_type in ("supplement", "correction") else "conflict"
             c.execute("INSERT INTO event_evidence VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (event_id, message_id, rel, quote))
 
@@ -69,9 +71,12 @@ class PgStore:
         q("INSERT INTO event_evidence VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (event_id, message_id, relation, quote))
 
     def add_pending(self, message_id, kind, decision, target, candidate, question, options):
-        r = q("""INSERT INTO pending_actions(message_id, kind, decision, target_event_id, candidate, question, options)
-                 VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING pending_id""",
-              (message_id, kind, decision, target, J(candidate), question, J(options)), one=True)
+        # pet_id comes from the note; target_version pins the event version the proposal was made against
+        r = q("""INSERT INTO pending_actions(message_id, kind, decision, target_event_id, candidate, question, options,
+                     pet_id, target_version)
+                 SELECT %s,%s,%s,%s,%s,%s,%s, m.pet_id, (SELECT current_version FROM events WHERE event_id=%s)
+                 FROM messages m WHERE m.message_id=%s RETURNING pending_id""",
+              (message_id, kind, decision, target, J(candidate), question, J(options), target, message_id), one=True)
         return r["pending_id"]
 
     def open_pending_for(self, message_id):

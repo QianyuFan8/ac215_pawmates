@@ -4,6 +4,9 @@
   "kb_docs": [
     "cornell_dental"
   ],
+  "group_tags": [
+    "appetite"
+  ],
   "event_types": [
     {
       "type": "oral_signs",

@@ -33,8 +33,9 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 # (default) | counts = the count sentence only
 REPORT_SUMMARY = os.getenv("REPORT_SUMMARY", "counts+llm")
 
+# who the caller is when the request does not say (see app/access.py); demo = header/cookie user switcher
+AUTH_MODE = os.getenv("AUTH_MODE", "demo")
 DEMO_USER_ID = os.getenv("DEMO_USER_ID", "u_rita")
-DEMO_PET_ID = os.getenv("DEMO_PET_ID", "p_mimi")
 
 TZ = ZoneInfo(os.getenv("APP_TZ", "America/New_York"))
 DATA_DIR = os.getenv("DATA_DIR", "/srv/data")

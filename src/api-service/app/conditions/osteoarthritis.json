@@ -5,6 +5,9 @@
     "cornell_slowing_down",
     "cornell_senior_cat"
   ],
+  "group_tags": [
+    "arthritis"
+  ],
   "event_types": [
     {
       "type": "mobility",

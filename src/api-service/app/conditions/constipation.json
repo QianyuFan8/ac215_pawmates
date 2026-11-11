@@ -4,6 +4,9 @@
   "kb_docs": [
     "cornell_constipation"
   ],
+  "group_tags": [
+    "nutrition"
+  ],
   "event_types": [
     {
       "type": "straining",

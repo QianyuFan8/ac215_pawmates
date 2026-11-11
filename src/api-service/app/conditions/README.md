@@ -22,6 +22,9 @@ Each type: `label` [singular, plural] (summary counts), `section` (report headin
 record; the extraction prompt lists them), `priority` (order the keyword fallback checks types in), optional
 `keywords` (regex for the no-LLM fallback) and `example`.
 
+Each pack also has `group_tags`: the support-group tags its pets' caregivers are matched on
+(`GET /api/groups/recommended`, Jaccard overlap with `groups.tags`).
+
 Who reads them: `agent/extract.py` (the Gemini prompt's type list and the keyword fallback), `report.py`
 (section headings, the summary's counts), `tools/validate_case.py` (a case may only use its pet's types).
 Anything that fits no type is recorded as `other` with a free `label`.
