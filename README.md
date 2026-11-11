@@ -277,24 +277,6 @@ Console: [dashboard](https://console.cloud.google.com/monitoring/dashboards?proj
 [alerts](https://console.cloud.google.com/monitoring/alerting?project=ac215-project-509923),
 [logs](https://console.cloud.google.com/logs/query?project=ac215-project-509923).
 
-## Template mapping
-
-The repo follows the course MLOps template: one folder per service under `src/`, each with `Dockerfile`,
-`pyproject.toml` (uv), `README.md`, source code and `tests/`.
-
-| Template folder | Ours | Status | Containers (compose services) |
-|---|---|---|---|
-| `api-service/` | `src/api-service` | ✅ | `api` :8000, `case-ingest` job |
-| `data-collector/` | `src/data-collector` | ✅ | `data-collector` job |
-| `data-processor/` | `src/data-processor` | ✅ | `kb-preprocess`, `kb-embed-load` jobs |
-| `model-deploy/` | `src/rag-service` | ✅ (named for what it serves) | `rag` :8002, `retrieval-demo`, `retrieval-eval`, `scope-eval` jobs |
-| `frontend-app/` | `src/frontend-app` | ✅ (no `pyproject.toml`: nginx + static JS, no Python) | `frontend` :8080 |
-| `deployment/` | `src/deployment` | ✅ | `deployment` toolbox (profile `deploy`); Cloud Run + monitoring scripts |
-| `mcp-service/` | – | not needed yet: no external agent calls our tools in this milestone | |
-| `model-training/` | – | not needed: we use pre-trained MiniLM + cross-encoder, no fine-tuning | |
-| `ml-workflow/` | – | orchestration is `docker-compose.yml` (`depends_on`) for now; Vertex AI Pipelines later | |
-| PostgreSQL, ChromaDB | official images | ✅ | `postgres` :5432, `chromadb` :8001 |
-
 ## Containers
 
 | Service | Image | Kind | Role |
