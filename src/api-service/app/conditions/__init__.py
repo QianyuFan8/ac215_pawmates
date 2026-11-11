@@ -74,3 +74,12 @@ def prompt_types(conditions=None) -> str:
         attrs = ", ".join(f"{k} ({v})" for k, v in t["attributes"].items())
         lines.append(f"- {t['type']}: {attrs}")
     return "\n".join(lines)
+
+
+def group_tags(conditions) -> set[str]:
+    """Support-group tags for a pet's conditions (each pack's `group_tags`); any condition adds `caregiver`."""
+    by_code = packs()
+    out = {"caregiver"} if codes_of(conditions) else set()
+    for code in codes_of(conditions):
+        out |= set(by_code.get(code, {}).get("group_tags", []))
+    return out

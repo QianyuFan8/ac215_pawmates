@@ -4,6 +4,10 @@
   "kb_docs": [
     "cornell_vomiting"
   ],
+  "group_tags": [
+    "appetite",
+    "nutrition"
+  ],
   "event_types": [
     {
       "type": "diet_trial",

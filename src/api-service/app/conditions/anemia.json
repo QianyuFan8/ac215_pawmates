@@ -4,6 +4,9 @@
   "kb_docs": [
     "cornell_anemia"
   ],
+  "group_tags": [
+    "ckd"
+  ],
   "event_types": [
     {
       "type": "gum_color",

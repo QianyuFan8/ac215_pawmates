@@ -7,19 +7,38 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><span class="logo">BetterPaws</span><span id="petname" class="muted"></span></header>
+<header><span class="logo">BetterPaws</span>
+  <span class="who">
+    <select id="petsel" aria-label="Pet" class="hidden"></select>
+    <select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select>
+  </span>
+</header>
 
 <main>
   <!-- 01 Home -->
   <section id="home" class="tab active">
     <div class="card" id="profile"></div>
-    <h3>Recent timeline</h3>
+    <div class="card hidden" id="carers"></div>
+    <h3 id="tlhead">Recent timeline</h3>
     <div id="timeline"></div>
+    <div class="card">
+      <details id="joinbox"><summary><b>Join a pet with a code</b></summary>
+        <div class="row"><input id="joincode" placeholder="ABCD-EFGH" autocomplete="off"><button id="joinbtn">Join</button></div>
+        <div class="small muted">The pet's owner creates the code under Caregivers.</div>
+      </details>
+      <details id="addbox"><summary><b>Add a pet</b></summary>
+        <div class="row"><input id="newname" placeholder="Name"><input id="newbreed" placeholder="Breed (optional)"></div>
+        <div class="row"><label class="small muted">Born <input type="date" id="newborn"></label></div>
+        <div id="newconds" class="conds small"></div>
+        <div class="row"><button id="addpet">Add pet</button></div>
+      </details>
+    </div>
   </section>
 
   <!-- 02 Record & Confirm -->
   <section id="record" class="tab">
-    <div class="card center">
+    <div class="card muted small hidden" id="readonly"></div>
+    <div class="card center" id="recorder">
       <button id="mic" class="mic" title="Hold to record">●</button>
       <div class="muted" id="micstate">Hold to record</div>
       <div class="row"><input id="typed" placeholder="...or type a note"><button id="sendtext">Send</button></div>

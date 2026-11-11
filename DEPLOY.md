@@ -113,7 +113,7 @@ API=$(gcloud run services describe bp-api --region us-central1 --format='value(s
 curl -s $API/health
 curl -s -X POST $API/api/ask -H 'Content-Type: application/json' \
   -d '{"question":"How much water should a cat with kidney disease drink?"}'
-curl -s -X POST $API/api/observations/text -H 'Content-Type: application/json' \
+curl -s -X POST $API/api/pets/p_mimi/observations/text -H 'Content-Type: application/json' \
   -d '{"text":"Mimi vomited once this morning around 8am"}'
 ```
 
@@ -123,7 +123,7 @@ Expected:
 |---|---|
 | `/health` | `{"ok":true,"llm":"configured"}`. `rule-based fallback` means Gemini is not configured |
 | `/api/ask` | an answer with `[1]`, `[2]` citations and `sources` (api → rag → chromadb → Gemini) |
-| `/api/observations/text` | the agent's decision for the new note (new event / duplicate / clarify ...) |
+| `/api/pets/p_mimi/observations/text` | the agent's decision for the new note (new event / duplicate / clarify ...) |
 
 Interactive API docs: `$API/docs`. The web app is the `bp-frontend` URL; it works on a phone too.
 

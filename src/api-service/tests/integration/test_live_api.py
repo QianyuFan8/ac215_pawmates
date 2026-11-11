@@ -30,15 +30,24 @@ def test_health():
     assert r.json()["llm"] == "configured", "Gemini is not configured on the deployment (LLM_API_KEY=adc)"
 
 
-def test_profile_comes_from_cloud_sql():
+def _first_pet():
     me = get("/api/me").json()
-    assert me["pet"]["name"] and me["pet"]["conditions"] and me["user"]["user_id"]
+    assert me["pets"], "the demo user cares for no pet: run the seed job (deploy_cloudrun.sh seed)"
+    return me, me["pets"][0]
+
+
+def test_profile_comes_from_cloud_sql():
+    me, pet = _first_pet()
+    assert pet["name"] and pet["conditions"] and pet["role"] and me["user"]["user_id"]
+    assert get(f"/api/pets/{pet['pet_id']}").json()["caregivers"]
 
 
 def test_timeline_has_events_with_evidence():
-    events = get("/api/timeline?limit=5").json()
+    _, pet = _first_pet()
+    events = get(f"/api/pets/{pet['pet_id']}/timeline?limit=5").json()
     assert events, "no events: run the seed job (deploy_cloudrun.sh seed)"
     assert all(e["evidence"] for e in events)          # every event links to the note(s) it came from
+    assert all(x["author"] for e in events for x in e["evidence"])     # ... and to who wrote it
 
 
 def test_ask_gives_a_cited_answer_from_gemini():
@@ -65,7 +74,9 @@ def test_ask_sends_emergencies_to_the_vet():
 def test_invalid_input_is_422_and_unknown_ids_are_404():
     r = httpx.post(API + "/api/ask", json={}, timeout=TIMEOUT)
     assert r.status_code == 422 and r.json()["detail"][0]["loc"] == ["body", "question"]
-    assert get("/api/reports/rp_does_not_exist.pdf").status_code == 404
+    _, pet = _first_pet()
+    assert get(f"/api/pets/{pet['pet_id']}/reports/rp_does_not_exist.pdf").status_code == 404
+    assert get("/api/pets/p_does_not_exist/timeline").status_code == 404
 
 
 def test_interactive_docs_are_served():

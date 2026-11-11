@@ -4,6 +4,9 @@
   "kb_docs": [
     "cornell_hyperthyroidism"
   ],
+  "group_tags": [
+    "hyperthyroidism"
+  ],
   "event_types": [
     {
       "type": "vocalization",

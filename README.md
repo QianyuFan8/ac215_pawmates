@@ -116,23 +116,39 @@ API ([API tests](#api-tests)).
 FastAPI service `bp-api`. Base URL on Cloud Run: **https://bp-api-6yhcjibbna-uc.a.run.app** (locally
 `http://localhost:8000`). Interactive documentation, generated from the code, where every endpoint can be tried
 from the browser: **`/docs`** (Swagger UI) and **`/redoc`**; the schema is at `/openapi.json`. Requests and
-responses are JSON. There is no login: this prototype has one user (`u_rita`) and one pet (`p_mimi`, Mimi).
+responses are JSON.
+
+**Who is calling, which pet.** One person can care for many pets, and each pet has many caregivers with a role
+(`db/init/003_multi_caregiver.sql`, `app/access.py`): **viewer** reads the record, **editor** also records notes,
+answers the agent and builds reports, **owner** also invites and manages caregivers (exactly one per pet). There is
+no real login yet (`AUTH_MODE=demo`): the caller is the `X-User-Id` header, else the `bp_user` cookie set by the web
+app's user switcher, else `DEMO_USER_ID` (`u_rita`). Pet data lives under `/api/pets/{pet_id}/...`; a pet you do
+not care for is a 404, a role that is too low a 403. A temporary caregiver's access ends at `valid_until`.
+A pending item is answered by the caregiver who wrote the note (or its `assignees`) or the owner; if someone
+changed the event since the proposal was made, applying it is a 409 (discarding still works).
 
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/health` | liveness + whether Gemini is configured (used by the uptime check) |
-| GET | `/api/me` | the user, the pet (conditions, care plan) and baseline measurements |
-| POST | `/api/observations/text` | a typed note → Record & Reconcile agent → decision for each fact |
-| POST | `/api/observations/audio` | a voice note (multipart `file`) → Cloud Storage → Speech-to-Text → agent |
-| GET | `/api/pending` | questions and confirmations waiting for the owner |
-| POST | `/api/pending/{pending_id}` | answer one: `confirm`, `discard`, `keep_existing`, `use_new`, `mark_uncertain` |
-| GET | `/api/timeline` | confirmed events, newest first, each with the notes it came from (`limit`, `offset`) |
-| GET | `/api/events/{event_id}/versions` | how an event changed over time and which note changed it |
-| GET | `/api/messages`, `/api/messages/{id}`, `/api/messages/{id}/audio` | notes, one note, its audio |
-| POST | `/api/reports` | visit report for a date range: summary + itemized observations with evidence, PDF |
-| GET | `/api/reports/{report_id}.pdf` | download the PDF |
+| GET | `/api/me` | the caller and every pet they care for, with their role |
+| GET | `/api/demo/users` | identities for the demo user switcher (`AUTH_MODE=demo` only) |
+| GET | `/api/conditions` | conditions a pet can be given (one per condition pack) |
+| POST | `/api/pets` | add a pet; the caller becomes its owner |
+| GET | `/api/pets/{pet_id}` | the pet (conditions, care plan), baseline measurements, your role, its caregivers (viewer) |
+| GET, PATCH, DELETE | `/api/pets/{pet_id}/caregivers[/{user_id}]` | list (viewer); change role / relation / end date (owner); remove (owner) or leave (self) |
+| POST, GET, DELETE | `/api/pets/{pet_id}/invites[/{invite_id}]` | one-time invite code for an editor or viewer, optionally temporary (owner) |
+| POST | `/api/invites/accept` | join a pet with a code |
+| POST | `/api/pets/{pet_id}/observations/text` | a typed note → Record & Reconcile agent → decision for each fact (editor) |
+| POST | `/api/pets/{pet_id}/observations/audio` | a voice note (multipart `file`) → Cloud Storage → Speech-to-Text → agent (editor) |
+| GET | `/api/pets/{pet_id}/pending` | questions and confirmations, with who wrote the note and `can_resolve` for the caller |
+| POST | `/api/pets/{pet_id}/pending/{pending_id}` | answer one: `confirm`, `discard`, `keep_existing`, `use_new`, `mark_uncertain` |
+| GET | `/api/pets/{pet_id}/timeline` | confirmed events, newest first, each with the notes and authors it came from (`limit`, `offset`) |
+| GET | `/api/pets/{pet_id}/events/{event_id}/versions` | how an event changed over time, which note and which caregiver changed it |
+| GET | `/api/pets/{pet_id}/messages`, `.../messages/{id}`, `.../messages/{id}/audio` | notes, one note, its audio |
+| POST | `/api/pets/{pet_id}/reports` | visit report for a date range: summary + itemized observations with evidence, PDF (editor) |
+| GET | `/api/pets/{pet_id}/reports/{report_id}.pdf` | download the PDF |
 | POST | `/api/ask` | Ask BetterPaws: cited answer from the curated knowledge base (bp-rag → Gemini) |
-| GET | `/api/groups`, `/api/groups/recommended` | support groups (search), recommended for the pet's conditions |
+| GET | `/api/groups`, `/api/groups/recommended` | support groups (search), recommended for the conditions of all the caller's pets |
 | POST | `/api/groups/{id}/join`, `/leave`, `/messages` | join, leave, post |
 | GET | `/api/groups/{id}/messages` | a group's messages |
 | GET | `/api/newsletter` | local pet news by ZIP code and radius (`zip`, `radius` = 5, 10, 25 miles) |
@@ -180,7 +196,8 @@ curl -s -X POST $API/api/ask -H 'Content-Type: application/json' -d '{"question"
 Record a note. The agent decides how each fact relates to the history and asks back when it can't tell:
 
 ```bash
-curl -s -X POST $API/api/observations/text -H 'Content-Type: application/json' -d '{"text": "She threw up the other day."}'
+curl -s -X POST $API/api/pets/p_mimi/observations/text -H 'X-User-Id: u_rita' -H 'Content-Type: application/json' \
+  -d '{"text": "She threw up the other day."}'
 ```
 ```json
 {"transcript": "She threw up the other day.", "message_id": "msg_1a2b3c4d", "status": "needs_clarification",
@@ -188,14 +205,22 @@ curl -s -X POST $API/api/observations/text -H 'Content-Type: application/json' -
 ```
 
 Answer the question with a reply note (`{"text": "Monday evening", "reply_to": "msg_1a2b3c4d"}`), or resolve a pending
-item directly: `curl -s -X POST $API/api/pending/2 -H 'Content-Type: application/json' -d '{"choice": "discard"}'`.
+item directly: `curl -s -X POST $API/api/pets/p_mimi/pending/2 -H 'Content-Type: application/json' -d '{"choice": "discard"}'`.
+
+Share the pet: the owner creates a code, the partner joins with it (the second caller is `u_dan`):
+
+```bash
+curl -s -X POST $API/api/pets/p_mimi/invites -H 'Content-Type: application/json' -d '{"role": "editor", "relation": "partner"}'
+#  {"invite_id": "inv_...", "code": "SEDU-RXBD", "role": "editor", "expires_at": "..."}
+curl -s -X POST $API/api/invites/accept -H 'X-User-Id: u_dan' -H 'Content-Type: application/json' -d '{"code": "SEDU-RXBD"}'
+```
 
 Make a visit report for a period and download the PDF:
 
 ```bash
-curl -s -X POST $API/api/reports -H 'Content-Type: application/json' -d '{"start": "2026-09-21", "end": "2026-10-01"}'
+curl -s -X POST $API/api/pets/p_mimi/reports -H 'Content-Type: application/json' -d '{"start": "2026-09-21", "end": "2026-10-01"}'
 #  {"report_id": "rp_40823477", "markdown": "...", "evidence": {...}, "pdf_key": "reports/pets/p_mimi/rp_40823477.pdf"}
-curl -s -o report.pdf $API/api/reports/rp_40823477.pdf
+curl -s -o report.pdf $API/api/pets/p_mimi/reports/rp_40823477.pdf
 ```
 
 Errors use FastAPI's `{"detail": "..."}` with a status code: 404 (unknown id), 422 (invalid body, with the field),

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app import llm
 from app.main import app
-from app.routers import misc, observations
+from app.routers import misc, observations, pets
 
 RAG_ANSWER = {"answer": "Offer fresh water daily [1].", "sufficient": True, "scope": None,
               "generator": "google/gemini-3.5-flash", "latency_ms": 2800,
@@ -20,12 +20,17 @@ RAG_ANSWER = {"answer": "Offer fresh water daily [1].", "sufficient": True, "sco
 
 
 @pytest.fixture
-def client(monkeypatch):
-    """TestClient without `with`: the startup hook (bucket check) does not run, so no storage is touched."""
+def client(monkeypatch, caregivers):
+    """TestClient without `with`: the startup hook (bucket check) does not run, so no storage is touched.
+    The caller is Rita, owner of p_mimi (tests/conftest.py)."""
     writes = []
-    monkeypatch.setattr(misc, "q", lambda sql, params=(), one=False: writes.append((sql, params)) or (None if one else []))
+    fake_q = lambda sql, params=(), one=False: writes.append((sql, params)) or (None if one else [])  # noqa: E731
+    monkeypatch.setattr(misc, "q", fake_q)
+    monkeypatch.setattr(pets, "q", fake_q)
     monkeypatch.setattr(misc, "id_token_headers", lambda url: {})
+    caregivers.as_user(app)
     c = TestClient(app)
+    c.caregivers = caregivers
     c.writes = writes
     return c
 
@@ -48,9 +53,11 @@ def test_health_reports_llm_mode(client, monkeypatch):
 
 def test_openapi_documents_every_public_endpoint(client):
     paths = client.get("/openapi.json").json()["paths"]
-    for p in ("/health", "/api/me", "/api/ask", "/api/observations/text", "/api/observations/audio", "/api/pending",
-              "/api/pending/{pending_id}", "/api/timeline", "/api/reports", "/api/reports/{report_id}.pdf",
-              "/api/groups", "/api/newsletter"):
+    for p in ("/health", "/api/me", "/api/ask", "/api/pets", "/api/pets/{pet_id}", "/api/pets/{pet_id}/caregivers",
+              "/api/pets/{pet_id}/invites", "/api/invites/accept",
+              "/api/pets/{pet_id}/observations/text", "/api/pets/{pet_id}/observations/audio", "/api/pets/{pet_id}/pending",
+              "/api/pets/{pet_id}/pending/{pending_id}", "/api/pets/{pet_id}/timeline", "/api/pets/{pet_id}/reports",
+              "/api/pets/{pet_id}/reports/{report_id}.pdf", "/api/groups", "/api/newsletter"):
         assert p in paths, p
     assert client.get("/docs").status_code == 200
 
@@ -95,47 +102,48 @@ def test_ask_without_question_is_422(client):
 
 # ---------------- POST /api/observations/text ----------------
 def test_text_note_runs_the_agent_and_returns_its_decision(client, monkeypatch, caplog):
-    saved, statuses = [], []
+    saved, statuses, seen = [], [], {}
     monkeypatch.setattr(observations, "save_message", lambda *a, **k: saved.append(a))
     monkeypatch.setattr(observations, "q", lambda sql, params=(), one=False: statuses.append(params))
-    monkeypatch.setattr(observations.pipeline, "process_message", lambda store, msg: {
+    monkeypatch.setattr(observations.pipeline, "process_message", lambda store, msg: seen.update(msg) or {
         "message_id": msg["message_id"], "status": "needs_clarification", "extraction": {"_meta": {}},
         "items": [{"decision": "clarify", "reason": ["ambiguous_time"], "question": "Which day did this happen?",
                    "pending_id": 7}]})
     with caplog.at_level(logging.INFO, logger="betterpaws"):
-        r = client.post("/api/observations/text", json={"text": "She threw up the other day."})
+        r = client.post("/api/pets/p_mimi/observations/text", json={"text": "She threw up the other day."})
     body = r.json()
     assert r.status_code == 200 and body["transcript"] == "She threw up the other day."
     assert body["status"] == "needs_clarification" and body["items"][0]["question"] == "Which day did this happen?"
     assert "extraction" not in body                                   # internal details stay out of the API
     assert saved and saved[0][4] == "She threw up the other day." and statuses[-1][0] == "needs_clarification"
+    assert seen["pet_id"] == "p_mimi" and seen["user_id"] == "u_rita"          # the note is the caller's, about this pet
     events = {x.fields["event"]: x.fields for x in caplog.records if hasattr(x, "fields")}
     assert events["agent_decision"]["decision"] == "clarify" and events["observation"]["extractor"] == "llm"
 
 
 def test_text_note_without_text_is_422(client):
-    assert client.post("/api/observations/text", json={}).status_code == 422
+    assert client.post("/api/pets/p_mimi/observations/text", json={}).status_code == 422
 
 
 # ---------------- pending, reports ----------------
 def test_resolving_an_unknown_pending_item_is_404(client, monkeypatch):
     monkeypatch.setattr(observations.store, "get_pending", lambda pid: None)
-    r = client.post("/api/pending/999", json={"choice": "discard"})
+    r = client.post("/api/pets/p_mimi/pending/999", json={"choice": "discard"})
     assert r.status_code == 404 and r.json()["detail"] == "no open pending action"
 
 
 def test_report_for_a_period(client, monkeypatch):
     seen = {}
-    monkeypatch.setattr(misc.report, "build", lambda pet, start, end: seen.update(pet=pet, start=start, end=end) or {
+    monkeypatch.setattr(pets.report, "build", lambda pet, start, end: seen.update(pet=pet, start=start, end=end) or {
         "report_id": "rp_1", "markdown": "# Mimi", "evidence": {}, "pdf_key": "reports/pets/p_mimi/rp_1.pdf"})
-    r = client.post("/api/reports", json={"start": "2026-09-21", "end": "2026-10-01"})
+    r = client.post("/api/pets/p_mimi/reports", json={"start": "2026-09-21", "end": "2026-10-01"})
     assert r.status_code == 200 and r.json()["report_id"] == "rp_1"
     assert seen == {"pet": "p_mimi", "start": date(2026, 9, 21), "end": date(2026, 10, 1)}
 
 
 def test_report_with_a_bad_date_is_422(client):
-    assert client.post("/api/reports", json={"start": "last week", "end": "2026-10-01"}).status_code == 422
+    assert client.post("/api/pets/p_mimi/reports", json={"start": "last week", "end": "2026-10-01"}).status_code == 422
 
 
 def test_unknown_report_pdf_is_404(client):
-    assert client.get("/api/reports/rp_nope.pdf").status_code == 404
+    assert client.get("/api/pets/p_mimi/reports/rp_nope.pdf").status_code == 404

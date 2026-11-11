@@ -4,6 +4,10 @@
   "kb_docs": [
     "cornell_pkd"
   ],
+  "group_tags": [
+    "ckd",
+    "kidney"
+  ],
   "event_types": [
     {
       "type": "imaging_result",

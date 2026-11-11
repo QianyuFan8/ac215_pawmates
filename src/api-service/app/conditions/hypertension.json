@@ -4,6 +4,10 @@
   "kb_docs": [
     "cornell_hypertension"
   ],
+  "group_tags": [
+    "ckd",
+    "medication"
+  ],
   "event_types": [
     {
       "type": "blood_pressure",
