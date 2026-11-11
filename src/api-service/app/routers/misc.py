@@ -66,7 +66,7 @@ def ask(body: AskIn):
     t0 = time.time()
     try:
         r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
-                       headers=id_token_headers(config.RAG_URL), timeout=25)
+                       headers=id_token_headers(config.RAG_URL), timeout=config.RAG_TIMEOUT_S)
         r.raise_for_status()
     except httpx.TimeoutException:
         obs.event("ask", logging.ERROR, outcome="timeout", latency_ms=int((time.time() - t0) * 1000))
@@ -203,9 +203,14 @@ def _fetch_news(zip_code: str, radius: int) -> list[dict]:
         if time.time() > deadline:        # keep whatever we already have
             break
         url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
+        r = None
         try:
-            root = ET.fromstring(httpx.get(url, timeout=NEWS_TIMEOUT_S).text)
-        except Exception:                 # one bad feed must not lose the others
+            r = httpx.get(url, timeout=NEWS_TIMEOUT_S, follow_redirects=True)
+            root = ET.fromstring(r.text)
+        except Exception as e:            # one bad feed must not lose the others; but say why (seen on Cloud Run)
+            obs.event("news_feed_failed", logging.WARNING, query=query, error=f"{type(e).__name__}: {str(e)[:150]}",
+                      status=r.status_code if r is not None else None,
+                      final_url=str(r.url)[:120] if r is not None else None)
             continue
         per_query.append([{"title": it.findtext("title"), "link": it.findtext("link"),
                            "published": it.findtext("pubDate"), "source": it.findtext("source"),
@@ -227,7 +232,9 @@ def newsletter(zip: str | None = None, radius: int = 10):
         items = json.load(open(fp)) if os.path.exists(fp) else []
         return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "fallback": True,
                 "error": str(e), "items": items}
-    q("""INSERT INTO newsletter_cache(zip_code, radius_mi, items) VALUES (%s,%s,%s)
-         ON CONFLICT (zip_code, radius_mi) DO UPDATE SET items=EXCLUDED.items, fetched_at=now()""",
-      (zip_code, radius, J(items)))
+    obs.event("newsletter", zip=zip_code, radius=radius, items=len(items))
+    if items:   # never cache an empty result for 6 hours: it is usually a failed fetch, not a quiet news month
+        q("""INSERT INTO newsletter_cache(zip_code, radius_mi, items) VALUES (%s,%s,%s)
+             ON CONFLICT (zip_code, radius_mi) DO UPDATE SET items=EXCLUDED.items, fetched_at=now()""",
+          (zip_code, radius, J(items)))
     return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "items": items}

@@ -37,3 +37,58 @@ def test_merge_takes_turns_so_every_search_contributes():
 def test_merge_drops_the_same_story_from_another_outlet():
     out = merge_news([[{"title": "Adoption day - WWLP", "link": "1"}], [{"title": "Adoption day - Patch", "link": "2"}]])
     assert [i["link"] for i in out] == ["1"]
+
+
+RSS = ('<?xml version="1.0"?><rss><channel><item><title>Adoption day - Globe</title><link>https://x/1</link>'
+       '<pubDate>Mon, 09 Nov 2026 10:00:00 GMT</pubDate><source>Globe</source></item></channel></rss>')
+
+
+class _Resp:
+    def __init__(self, text, url="https://news.google.com/rss", status=200, data=None):
+        self.text, self.url, self.status_code, self._data = text, url, status, data
+
+    def json(self):
+        return self._data
+
+
+def _fake_get(feed):
+    def get(url, timeout=None, follow_redirects=False):
+        if "zippopotam" in url:
+            return _Resp("", data={"places": [{"place name": "Boston", "state abbreviation": "MA", "state": "Massachusetts"}]})
+        return feed(url, follow_redirects)
+    return get
+
+
+def test_feeds_follow_redirects(monkeypatch):
+    from app.routers import misc
+    seen = []
+    monkeypatch.setattr(misc.httpx, "get", _fake_get(lambda url, fr: seen.append(fr) or _Resp(RSS)))
+    items = misc._fetch_news("02115", 10)
+    assert items and items[0]["title"] == "Adoption day - Globe" and all(seen)
+
+
+def test_failed_feed_is_logged_with_status_and_final_url(monkeypatch, caplog):
+    import logging
+    from app.routers import misc
+    html = _Resp("<html>Before you continue to Google", url="https://consent.google.com/ml?continue=x", status=200)
+    monkeypatch.setattr(misc.httpx, "get", _fake_get(lambda url, fr: html))
+    with caplog.at_level(logging.WARNING, logger="betterpaws"):
+        assert misc._fetch_news("02115", 10) == []
+    ev = [r.fields for r in caplog.records if getattr(r, "fields", {}).get("event") == "news_feed_failed"]
+    assert len(ev) == 3 and ev[0]["status"] == 200 and ev[0]["final_url"].startswith("https://consent.google.com")
+
+
+def test_empty_result_is_not_cached(monkeypatch):
+    from app.routers import misc
+    writes = []
+
+    def fake_q(sql, params=(), one=False):
+        if sql.lstrip().startswith("INSERT"):
+            writes.append(params)
+        return None if one else []
+    monkeypatch.setattr(misc, "q", fake_q)
+    monkeypatch.setattr(misc, "_fetch_news", lambda z, r: [])
+    assert misc.newsletter(zip="02115", radius=10)["items"] == [] and writes == []
+    monkeypatch.setattr(misc, "_fetch_news", lambda z, r: [{"title": "t"}])
+    misc.newsletter(zip="02115", radius=10)
+    assert len(writes) == 1

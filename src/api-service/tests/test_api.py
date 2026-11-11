@@ -1,0 +1,141 @@
+"""API endpoint tests: the real FastAPI app and routes, with the database, bp-rag and the agent stubbed (no network).
+    cd src/api-service && uv run pytest tests/test_api.py
+The same endpoints are tested against the deployed service in tests/integration/test_live_api.py."""
+import logging
+from datetime import date
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app import llm
+from app.main import app
+from app.routers import misc, observations
+
+RAG_ANSWER = {"answer": "Offer fresh water daily [1].", "sufficient": True, "scope": None,
+              "generator": "google/gemini-3.5-flash", "latency_ms": 2800,
+              "citations": [{"n": 1, "title": "Hydration", "publisher": "Cornell", "url": "https://x/h",
+                             "section": "Tips", "score": 0.7, "rerank": 4.2, "chunk_id": "cornell_hydration::001"}],
+              "timings": {"vector_ms": 70, "bm25_ms": 80, "rerank_ms": 1300, "llm_ms": 1350, "total_ms": 2800}}
+
+
+@pytest.fixture
+def client(monkeypatch):
+    """TestClient without `with`: the startup hook (bucket check) does not run, so no storage is touched."""
+    writes = []
+    monkeypatch.setattr(misc, "q", lambda sql, params=(), one=False: writes.append((sql, params)) or (None if one else []))
+    monkeypatch.setattr(misc, "id_token_headers", lambda url: {})
+    c = TestClient(app)
+    c.writes = writes
+    return c
+
+
+def _rag(monkeypatch, result):
+    def post(url, json=None, headers=None, timeout=None):
+        if isinstance(result, Exception):
+            raise result
+        return httpx.Response(200, json=result, request=httpx.Request("POST", url))
+    monkeypatch.setattr(misc.httpx, "post", post)
+
+
+# ---------------- /health, OpenAPI ----------------
+def test_health_reports_llm_mode(client, monkeypatch):
+    monkeypatch.setattr(llm, "available", lambda: True)
+    assert client.get("/health").json() == {"ok": True, "llm": "configured"}
+    monkeypatch.setattr(llm, "available", lambda: False)
+    assert client.get("/health").json()["llm"] == "rule-based fallback"
+
+
+def test_openapi_documents_every_public_endpoint(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    for p in ("/health", "/api/me", "/api/ask", "/api/observations/text", "/api/observations/audio", "/api/pending",
+              "/api/pending/{pending_id}", "/api/timeline", "/api/reports", "/api/reports/{report_id}.pdf",
+              "/api/groups", "/api/newsletter"):
+        assert p in paths, p
+    assert client.get("/docs").status_code == 200
+
+
+# ---------------- POST /api/ask ----------------
+def test_ask_returns_the_cited_answer_and_logs_the_turn(client, monkeypatch, caplog):
+    _rag(monkeypatch, RAG_ANSWER)
+    with caplog.at_level(logging.INFO, logger="betterpaws"):
+        r = client.post("/api/ask", json={"question": "How can I get my cat to drink more water?"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["answer"].endswith("[1].") and body["citations"][0]["n"] == 1 and body["timings"]["total_ms"] == 2800
+    assert any("INSERT INTO chat_turns" in sql for sql, _ in client.writes)            # the chat log row
+    ev = [x.fields for x in caplog.records if getattr(x, "fields", {}).get("event") == "ask"][-1]
+    assert ev["outcome"] == "ok" and ev["citations"] == 1 and ev["rag_ms"] == 2800      # the monitoring event
+
+
+def test_ask_timeout_is_504_with_a_readable_message(client, monkeypatch):
+    _rag(monkeypatch, httpx.ReadTimeout("slow"))
+    r = client.post("/api/ask", json={"question": "water?"})
+    assert r.status_code == 504 and "did not answer in time" in r.json()["detail"]
+
+
+def test_ask_when_rag_is_down_is_503(client, monkeypatch):
+    _rag(monkeypatch, httpx.ConnectError("refused"))
+    r = client.post("/api/ask", json={"question": "water?"})
+    assert r.status_code == 503 and "unavailable" in r.json()["detail"]
+
+
+def test_ask_waits_long_enough_for_a_cold_rag(client, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(misc.httpx, "post", lambda url, json=None, headers=None, timeout=None: seen.update(t=timeout)
+                        or httpx.Response(200, json=RAG_ANSWER, request=httpx.Request("POST", url)))
+    client.post("/api/ask", json={"question": "water?"})
+    assert seen["t"] >= 30          # a cold bp-rag on Cloud Run needs ~20 s before it answers
+
+
+def test_ask_without_question_is_422(client):
+    r = client.post("/api/ask", json={})
+    assert r.status_code == 422 and r.json()["detail"][0]["loc"] == ["body", "question"]
+
+
+# ---------------- POST /api/observations/text ----------------
+def test_text_note_runs_the_agent_and_returns_its_decision(client, monkeypatch, caplog):
+    saved, statuses = [], []
+    monkeypatch.setattr(observations, "save_message", lambda *a, **k: saved.append(a))
+    monkeypatch.setattr(observations, "q", lambda sql, params=(), one=False: statuses.append(params))
+    monkeypatch.setattr(observations.pipeline, "process_message", lambda store, msg: {
+        "message_id": msg["message_id"], "status": "needs_clarification", "extraction": {"_meta": {}},
+        "items": [{"decision": "clarify", "reason": ["ambiguous_time"], "question": "Which day did this happen?",
+                   "pending_id": 7}]})
+    with caplog.at_level(logging.INFO, logger="betterpaws"):
+        r = client.post("/api/observations/text", json={"text": "She threw up the other day."})
+    body = r.json()
+    assert r.status_code == 200 and body["transcript"] == "She threw up the other day."
+    assert body["status"] == "needs_clarification" and body["items"][0]["question"] == "Which day did this happen?"
+    assert "extraction" not in body                                   # internal details stay out of the API
+    assert saved and saved[0][4] == "She threw up the other day." and statuses[-1][0] == "needs_clarification"
+    events = {x.fields["event"]: x.fields for x in caplog.records if hasattr(x, "fields")}
+    assert events["agent_decision"]["decision"] == "clarify" and events["observation"]["extractor"] == "llm"
+
+
+def test_text_note_without_text_is_422(client):
+    assert client.post("/api/observations/text", json={}).status_code == 422
+
+
+# ---------------- pending, reports ----------------
+def test_resolving_an_unknown_pending_item_is_404(client, monkeypatch):
+    monkeypatch.setattr(observations.store, "get_pending", lambda pid: None)
+    r = client.post("/api/pending/999", json={"choice": "discard"})
+    assert r.status_code == 404 and r.json()["detail"] == "no open pending action"
+
+
+def test_report_for_a_period(client, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(misc.report, "build", lambda pet, start, end: seen.update(pet=pet, start=start, end=end) or {
+        "report_id": "rp_1", "markdown": "# Mimi", "evidence": {}, "pdf_key": "reports/pets/p_mimi/rp_1.pdf"})
+    r = client.post("/api/reports", json={"start": "2026-09-21", "end": "2026-10-01"})
+    assert r.status_code == 200 and r.json()["report_id"] == "rp_1"
+    assert seen == {"pet": "p_mimi", "start": date(2026, 9, 21), "end": date(2026, 10, 1)}
+
+
+def test_report_with_a_bad_date_is_422(client):
+    assert client.post("/api/reports", json={"start": "last week", "end": "2026-10-01"}).status_code == 422
+
+
+def test_unknown_report_pdf_is_404(client):
+    assert client.get("/api/reports/rp_nope.pdf").status_code == 404

@@ -129,30 +129,87 @@ Interactive API docs: `$API/docs`. The web app is the `bp-frontend` URL; it work
 
 ## Redeploy after a change
 
-Commit, pull on the VM, then rebuild and redeploy only what changed:
+Every deploy builds from the code that is checked out, so the order is always: commit and push (laptop), pull
+(VM), build + deploy only what changed, check.
 
 ```bash
-bash src/deployment/deploy_cloudrun.sh build api frontend    # e.g. api-service and frontend changes
-bash src/deployment/deploy_cloudrun.sh build rag             # rag-service changes
-bash src/deployment/deploy_cloudrun.sh build kb              # knowledge_base/ changes: reload the vectors
+git pull                                                        # on the VM, repository root
+bash src/deployment/deploy_cloudrun.sh build api frontend       # then pick the row below
+bash src/deployment/deploy_cloudrun.sh smoke                    # /health, /api/me, /api/ask on the new revision
 ```
 
-Each deploy creates a new **revision**. Cloud Run sends traffic to it once it starts. To go back, open the
-service → **Revisions** → pick an older one → **Manage traffic**. Or deploy an older commit with
-`TAG=<commit> bash src/deployment/deploy_cloudrun.sh api`.
+| What changed | Command | What it does |
+|---|---|---|
+| `src/api-service/`, `src/frontend-app/` | `deploy_cloudrun.sh build api frontend` | new images, new revisions of bp-api and bp-frontend |
+| `src/rag-service/` | `deploy_cloudrun.sh build rag` | new image, new bp-rag revision (it loads its models during startup, ~20 s) |
+| `knowledge_base/`, `src/data-processor/` | `deploy_cloudrun.sh build kb` | re-chunk, re-embed and reload the vectors into bp-chromadb |
+| `db/init/` (schema) or the agent's decisions | `SEED_RESET=1 deploy_cloudrun.sh seed` | replay the demo case into Cloud SQL from scratch |
+| an env var or size only | `deploy_cloudrun.sh rag` (or `api`, `frontend`, ...) | redeploy the same image with the settings in the script |
+| everything | `deploy_cloudrun.sh all` | build all images, deploy every service and job, smoke test |
+| `src/deployment/setup_monitoring.py` | `python3 src/deployment/setup_monitoring.py` | update metrics, alerts and the dashboard in place |
+
+`build` always rebuilds all four images (unchanged layers come from the cache, so it is quick), but only the
+steps named after it are deployed. Images are tagged with the git commit (`-dirty` if `src/`, `db/`, `data/` or
+`knowledge_base/` has uncommitted changes), so **Revisions** shows which code each revision runs.
+
+**Roll back.** Each deploy is a new revision; the previous ones stay. Send traffic back to one:
+
+```bash
+gcloud run revisions list --service bp-api --region us-central1                   # names + images
+gcloud run services update-traffic bp-api --region us-central1 --to-revisions=bp-api-00003-abc=100
+```
+
+or redeploy an older commit's image: `TAG=<commit> bash src/deployment/deploy_cloudrun.sh api`. In the
+console: service → **Revisions** → **Manage traffic**.
+
+**When an Ask answer must not wait for a cold start** (a demo, grading), keep one bp-rag instance running and
+set it back afterwards (one warm instance is billed all the time):
+
+```bash
+gcloud run services update bp-rag --region us-central1 --min-instances=1     # and later --min-instances=0
+```
 
 ## Configuration reference
 
-| Setting | Where | Value |
+Everything below is set by `deploy_cloudrun.sh`; changing a value there and redeploying that step is the only way
+the deployment changes (no setting is edited by hand in the console).
+
+**Project-wide**
+
+| Setting | Value | Where |
 |---|---|---|
-| Project, region | `PROJECT_ID`, `REGION` env (defaults in both scripts) | `ac215-project-509923`, `us-central1` |
-| Image tag | `TAG` env, default the git commit (`-dirty` if uncommitted changes) | `abc1234` |
-| Gemini | `LLM_API_KEY=adc`, `LLM_MODEL=google/gemini-3.5-flash`, `LLM_BASE_URL` = Vertex OpenAI-compatible endpoint | bp-api, bp-rag |
-| Retrieval | `RAG_MODE=rerank`, `RAG_MIN_SCORE=0.35`, `RAG_COLLECTION=care_kb` | bp-rag |
-| Answer speed | `LLM_REASONING_EFFORT=minimal` (Gemini skips its thinking phase), 2 CPUs for the reranker | bp-rag |
-| Storage, speech | `STORAGE_BACKEND=gcs`, `GCS_BUCKET=ac215-project-509923-betterpaws`, `STT_BACKEND=google` | bp-api |
-| Database | `DATABASE_URL` from secret `betterpaws-db-url` (Cloud SQL socket `/cloudsql/...`) | bp-api, seed |
-| Service URLs | `CHROMA_URL`, `RAG_URL`, `API_URL`: looked up with `gcloud run services describe` at deploy time | |
+| Project, region | `ac215-project-509923`, `us-central1` | `PROJECT_ID`, `REGION` env (defaults in all three scripts) |
+| Image registry | `us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/<image>:<tag>` | created by `setup_gcp.sh` |
+| Image tag | the git commit, `-dirty` if uncommitted changes | `TAG` env overrides it |
+| Gemini | `LLM_API_KEY=adc` (service account token, no key), `LLM_MODEL=google/gemini-3.5-flash`, `LLM_BASE_URL` = Vertex AI OpenAI-compatible endpoint (`locations/global`) | bp-api, bp-rag |
+| Logs | `LOG_FORMAT=json`: one JSON object per line for Cloud Logging ([Monitoring](#monitoring)) | bp-api, bp-rag, seed job |
+
+**Per service**
+
+| | bp-frontend | bp-api | bp-rag | bp-chromadb |
+|---|---|---|---|---|
+| Image | `frontend` | `api` | `rag` | `chromadb/chroma:0.6.3` |
+| Port | 8080 | 8000 | 8002 | 8000 |
+| Access | public (`--no-invoker-iam-check`) | public | private: `bp-api` has Run Invoker | private: `bp-rag` has Run Invoker |
+| Service account | `bp-frontend` | `bp-api` | `bp-rag` | `bp-chroma` |
+| CPU, memory | 1, 256 MiB | 1, 1 GiB | 2 + startup CPU boost, 2 GiB | 1, 1 GiB |
+| Instances | 0–2 | 0–3 | 0–2 | exactly 1 (its data lives in that instance) |
+| Concurrency, timeout | default, 300 s | 20, 300 s | 10, 120 s | default |
+| Cloud SQL, secrets | – | `--add-cloudsql-instances` `betterpaws-pg`; `DATABASE_URL` from secret `betterpaws-db-url` | – | – |
+
+**Environment variables**
+
+| Service | Variables |
+|---|---|
+| bp-frontend | `API_URL` = the bp-api URL (nginx forwards `/api/` to it), `DNS_RESOLVER=169.254.169.254` |
+| bp-api | `RAG_URL` = the bp-rag URL, `RAG_TIMEOUT_S=40` (default), `STORAGE_BACKEND=gcs`, `GCS_BUCKET=ac215-project-509923-betterpaws`, `STT_BACKEND=google`, `STT_LOCATION=global`, `STT_MODEL=long`, `REPORT_SUMMARY=counts+llm`, `APP_TZ=America/New_York`, `GOOGLE_CLOUD_PROJECT`, `ARTIFACTS_DIR=/tmp/artifacts`, `LOG_FORMAT=json`, Gemini |
+| bp-rag | `CHROMA_URL` = the bp-chromadb URL, `RAG_COLLECTION=care_kb`, `RAG_MODE=rerank`, `RAG_MIN_SCORE=0.35`, `EMBED_BACKEND=default`, `LLM_REASONING_EFFORT=minimal` (Gemini skips its thinking phase), `RAG_WARMUP=sync` (load models during startup, when the CPU is not throttled), `LOG_FORMAT=json`, Gemini |
+| bp-chromadb | `ANONYMIZED_TELEMETRY=FALSE` |
+| job `bp-kb-load` (runs as `bp-rag`) | `CHROMA_URL`, `RAG_COLLECTION=care_kb`, `EMBED_BACKEND=default`, `ARTIFACTS_DIR=/tmp/artifacts` |
+| job `betterpaws-seed` (runs as `bp-api`) | everything bp-api has, plus `SEED_CASE=case01`, `SEED_USE_ASR=0`, `SEED_RESET=0` |
+
+The service URLs (`CHROMA_URL`, `RAG_URL`, `API_URL`) are looked up with `gcloud run services describe` at deploy
+time, which is why the steps run in order: chroma → rag → api → frontend.
 
 ## Monitoring
 
@@ -239,6 +296,8 @@ keyword search, `rerank_ms` cross-encoder, `llm_ms` Gemini, `total_ms`).
 | Deploy says `Permission 'iam.serviceaccounts.actAs' denied` | your account needs Service Account User on the `bp-*` accounts (owners have it) |
 | `/health` says `rule-based fallback` | bp-api env has `LLM_API_KEY=adc`; bp-api has Agent Platform User; Vertex AI API enabled |
 | `/api/ask` returns 503 "The care library is unavailable" or 504 | `bp-rag` logs; `bp-api` has Run Invoker on `bp-rag` (step `api` grants it) |
+| `/api/ask` returns 504 only on the first question after a quiet period | a cold bp-rag needs ~20 s to start; `RAG_TIMEOUT_S` (40 s) covers it. For demos: `--min-instances=1` (see Redeploy) |
+| Newsletter shows no items | logs `jsonPayload.event="news_feed_failed"` give the HTTP status and final URL of each Google News feed; empty results are not cached |
 | `/api/ask` answers but says nothing was found | the vectors are missing: `bash src/deployment/deploy_cloudrun.sh kb` (chromadb keeps data only while its one instance lives) |
 | `/api/ask`, `/api/me` or the timeline return 500 (database) | run `seed` (it creates the tables); the secret exists; `--add-cloudsql-instances` matches `PROJECT:REGION:betterpaws-pg` |
 | Web page loads but every action fails | `bp-frontend` env `API_URL` is the bp-api URL; redeploy `frontend` after the api URL changes |

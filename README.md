@@ -4,9 +4,24 @@ Single-user, voice + text prototype of BetterPaws (no images, no roles) for a ca
 on Google Cloud (`ac215-project-509923`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
 RAG "Ask BetterPaws", support groups, local newsletter.
 
+* **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
+
+**Live (Milestone 3):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
+([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The services scale to zero when idle, so the
+first request after a quiet period takes ~20 s longer.
+
+## Milestone 3 deliverables: where to find them
+
+| Requirement | Where |
+|---|---|
+| Cloud Run deployment (scripts, step-by-step) | [DEPLOY.md](DEPLOY.md), [`setup_gcp.sh`](src/deployment/setup_gcp.sh), [`deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh); screenshots [services](docs/screenshots/09_cloudrun_services.png), [jobs](docs/screenshots/10_cloudrun_jobs.png), [revisions](docs/screenshots/11_cloudrun_revisions.png) |
+| Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
+| Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
+| Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
+| Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
 ## Milestone 2 deliverables: where to find them
 
@@ -28,7 +43,7 @@ RAG "Ask BetterPaws", support groups, local newsletter.
 Prerequisites: Docker with Compose v2 (and Git). Nothing else.
 
 ```bash
-git clone -b milestone2 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+git clone -b milestone3 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
 cp .env.example .env                    # the defaults run fully offline (no Google Cloud needed)
 docker compose up                       # ONE command: builds the images, runs the whole pipeline, keeps the app up
 docker compose ps -a                    # (2nd terminal) 7 jobs Exited (0), 5 services Up
@@ -46,6 +61,222 @@ Common commands: `docker compose logs -f <service>` · `docker compose down` · 
 (also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
 the current code. Every job writes its output and log to `artifacts/`.
 
+## Changes since Milestone 2
+
+**Production deployment (Cloud Run)**
+* All four services run on Cloud Run: `bp-frontend` and `bp-api` are public, `bp-rag` and `bp-chromadb` are private and
+  accept only Google ID tokens from the one service allowed to call them. Two Cloud Run jobs load the knowledge base
+  and seed the demo case. PostgreSQL moved to **Cloud SQL** (password only in Secret Manager).
+* Deployed by hand like the course tutorial, with two scripts and a step-by-step guide ([DEPLOY.md](DEPLOY.md)). Each
+  service runs as its own service account with only the roles it needs, and no JSON key exists anywhere. The
+  GitHub Actions deploy job was removed; `ci.yml` keeps the tests.
+
+**Production monitoring**
+* Structured JSON logs (`app/obs.py`) with one event per Ask, note, agent decision, speech-to-text call, report,
+  Gemini fallback and server error.
+* 6 log-based metrics, 2 uptime checks, 5 alert policies (each with a runbook), and the dashboard
+  "BetterPaws production". All are created by one idempotent script, so the monitoring setup lives in this repo.
+
+**Data and domain**
+* **10 observation cases** instead of 1 (`data/observations/case01`–`case10`). Each is a different fictional cat,
+  owner, city and chronic condition (CKD, hyperthyroidism, hypertension + CKD, PKD, osteoarthritis, megacolon,
+  dental disease, bladder stones, anemia, IBD), 7–16 voice notes over 15 days to 2 months, with gold annotations
+  and Kokoro TTS audio in a different voice per owner. Validated by `tools/validate_case.py --all` in CI.
+* **Condition packs** (`src/api-service/app/conditions/`): which event types and attributes a pet can have now
+  comes from its conditions (common types + one JSON pack per condition). The Gemini extraction prompt, the
+  keyword fallback and the report sections all read the same packs.
+* **Visit report summary**: a sentence with the pet's sex, the observation period and per-type counts, plus a
+  Gemini paragraph on patterns over the period. Its citations are checked, and it is left out on any error
+  (`REPORT_SUMMARY=counts+llm`).
+* **Speech-to-text evaluation** (`tools/asr_wer_eval.py`): WER and key-term recall (pet name, drugs, tests) per case
+  and per voice, with numbers normalized ("nine point eight" = 9.8). Run it on the VM with Google Speech-to-Text
+  ([SETUP.md](SETUP.md)).
+
+**API tests**: endpoint tests for every main route run in CI, and integration tests run against the deployed
+API ([API tests](#api-tests)).
+
+**Found in production and fixed** (each with a regression test)
+* **Ask latency, ~10.6 s → ~3 s when warm.** Per-stage timings showed two costs: Gemini's thinking phase (6.5 s)
+  and reranking on 1 CPU (3 s). Fixed with `LLM_REASONING_EFFORT=minimal` (same answers) and 2 CPUs.
+* **Cold start of bp-rag, 257 s → 8 s.** The model warm-up ran in a background thread, which Cloud Run starves of
+  CPU outside requests. It now runs during startup (`RAG_WARMUP=sync`, startup CPU boost). bp-api now waits 40 s
+  for bp-rag instead of 25 s, which covers a full cold start.
+* **Answers skipped reranking during warm-up** (a race: the reranker was marked loaded before it was). It is now
+  loaded under a lock.
+* **False conflict**: Gemini split "finished her whole breakfast and most of her dinner" into two facts, and the
+  agent compared the second with the first. Facts from one note are no longer compared with each other.
+  `SEED_RESET=1` replays a case after such a fix.
+* **Newsletter came back empty on Cloud Run** and the empty result was cached for 6 hours. Feeds now follow
+  redirects, a failed feed is logged with its HTTP status and URL, and empty results are not cached.
+* Noisy ChromaDB telemetry ERROR lines that would have tripped the error alert are silenced. Pending cards show
+  one tag instead of "conflict conflict".
+
+## API
+
+FastAPI service `bp-api`. Base URL on Cloud Run: **https://bp-api-6yhcjibbna-uc.a.run.app** (locally
+`http://localhost:8000`). Interactive documentation, generated from the code, where every endpoint can be tried
+from the browser: **`/docs`** (Swagger UI) and **`/redoc`**; the schema is at `/openapi.json`. Requests and
+responses are JSON. There is no login: this prototype has one user (`u_rita`) and one pet (`p_mimi`, Mimi).
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/health` | liveness + whether Gemini is configured (used by the uptime check) |
+| GET | `/api/me` | the user, the pet (conditions, care plan) and baseline measurements |
+| POST | `/api/observations/text` | a typed note → Record & Reconcile agent → decision for each fact |
+| POST | `/api/observations/audio` | a voice note (multipart `file`) → Cloud Storage → Speech-to-Text → agent |
+| GET | `/api/pending` | questions and confirmations waiting for the owner |
+| POST | `/api/pending/{pending_id}` | answer one: `confirm`, `discard`, `keep_existing`, `use_new`, `mark_uncertain` |
+| GET | `/api/timeline` | confirmed events, newest first, each with the notes it came from (`limit`, `offset`) |
+| GET | `/api/events/{event_id}/versions` | how an event changed over time and which note changed it |
+| GET | `/api/messages`, `/api/messages/{id}`, `/api/messages/{id}/audio` | notes, one note, its audio |
+| POST | `/api/reports` | visit report for a date range: summary + itemized observations with evidence, PDF |
+| GET | `/api/reports/{report_id}.pdf` | download the PDF |
+| POST | `/api/ask` | Ask BetterPaws: cited answer from the curated knowledge base (bp-rag → Gemini) |
+| GET | `/api/groups`, `/api/groups/recommended` | support groups (search), recommended for the pet's conditions |
+| POST | `/api/groups/{id}/join`, `/leave`, `/messages` | join, leave, post |
+| GET | `/api/groups/{id}/messages` | a group's messages |
+| GET | `/api/newsletter` | local pet news by ZIP code and radius (`zip`, `radius` = 5, 10, 25 miles) |
+
+**Examples** (responses shortened; `/health` and `/api/ask` are real outputs of the deployed API):
+
+```bash
+API=https://bp-api-6yhcjibbna-uc.a.run.app
+curl -s $API/health
+```
+```json
+{"ok": true, "llm": "configured"}
+```
+
+Ask a care question. The answer cites the passages it used; `timings` shows where the time went (ms):
+
+```bash
+curl -s -X POST $API/api/ask -H 'Content-Type: application/json' \
+  -d '{"question": "How can I get my cat to drink more water?"}'
+```
+```json
+{
+  "answer": "To encourage your cat to drink more, you can try offering different types of water ... [1]. Serve liquids at room temperature, and try adding water to your cat's meals [2]. ...",
+  "citations": [
+    {"n": 1, "title": "How to encourage your cat to drink", "publisher": "International Cat Care",
+     "url": "https://icatcare.org/articles/how-to-encourage-your-cat-to-drink", "section": "Types of water",
+     "score": 0.706, "rerank": 5.8, "chunk_id": "icatcare_hydration::004"},
+    {"n": 2, "...": "..."}
+  ],
+  "sufficient": true, "scope": null, "generator": "google/gemini-3.5-flash", "latency_ms": 3035,
+  "timings": {"vector_ms": 135, "bm25_ms": 96, "rerank_ms": 1377, "llm_ms": 1363, "total_ms": 3035}
+}
+```
+
+The guard refuses doses, diagnoses and treatment changes (`scope`), and emergencies go straight to the vet:
+
+```bash
+curl -s -X POST $API/api/ask -H 'Content-Type: application/json' -d '{"question": "How much gabapentin should I give my cat?"}'
+```
+```json
+{"answer": "I can't give medication doses - please ask your veterinarian. Here is general information that may help: ...",
+ "sufficient": true, "scope": "dosing", "...": "..."}
+```
+
+Record a note. The agent decides how each fact relates to the history and asks back when it can't tell:
+
+```bash
+curl -s -X POST $API/api/observations/text -H 'Content-Type: application/json' -d '{"text": "She threw up the other day."}'
+```
+```json
+{"transcript": "She threw up the other day.", "message_id": "msg_1a2b3c4d", "status": "needs_clarification",
+ "items": [{"decision": "clarify", "reason": ["ambiguous_time"], "question": "Which day did this happen?", "pending_id": 2}]}
+```
+
+Answer the question with a reply note (`{"text": "Monday evening", "reply_to": "msg_1a2b3c4d"}`), or resolve a pending
+item directly: `curl -s -X POST $API/api/pending/2 -H 'Content-Type: application/json' -d '{"choice": "discard"}'`.
+
+Make a visit report for a period and download the PDF:
+
+```bash
+curl -s -X POST $API/api/reports -H 'Content-Type: application/json' -d '{"start": "2026-09-21", "end": "2026-10-01"}'
+#  {"report_id": "rp_40823477", "markdown": "...", "evidence": {...}, "pdf_key": "reports/pets/p_mimi/rp_40823477.pdf"}
+curl -s -o report.pdf $API/api/reports/rp_40823477.pdf
+```
+
+Errors use FastAPI's `{"detail": "..."}` with a status code: 404 (unknown id), 422 (invalid body, with the field),
+502 (Speech-to-Text failed: type the note instead), 503/504 (the knowledge base service is unavailable or slow).
+
+`bp-rag` (private) has its own API: `POST /answer`, `GET /health`, `GET /stats`; only bp-api can call it on Cloud Run.
+
+### API tests
+
+| Tests | What they check | Run |
+|---|---|---|
+| Endpoint tests, [`tests/test_api.py`](src/api-service/tests/test_api.py) (+ `test_messages.py`, `test_obs.py`) | the real FastAPI app and routes with the database, bp-rag and the agent stubbed: responses, status codes (404, 422, 503, 504), the chat log row, the monitoring events | in CI on every push |
+| Integration tests, [`tests/integration/test_live_api.py`](src/api-service/tests/integration/test_live_api.py) | the **deployed** API end to end: health, Cloud SQL profile and timeline, a cited Gemini answer with reranking, dose and emergency refusals, 422/404, `/docs` | against Cloud Run, below |
+| Unit tests (agent, report, conditions, storage, newsletter; rag-service: retrieval, scope guard, answers) | the logic behind the endpoints | in CI on every push |
+
+```bash
+cd src/api-service
+uv run pytest                                   # unit + endpoint tests (integration tests are skipped without API_URL)
+API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration -v    # 8 passed against Cloud Run
+```
+
+The integration tests only read, apart from one chat-log row per Ask, so they are safe to run against production.
+
+## Deployment
+
+Production runs on Cloud Run in `us-central1` (project `ac215-project-509923`), deployed by hand with two scripts.
+The full guide is [DEPLOY.md](DEPLOY.md).
+
+| Service / job | Image | Access | Size |
+|---|---|---|---|
+| `bp-frontend` | nginx + static app; forwards `/api/` to bp-api | public | 1 CPU, 256 MiB, 0–2 instances |
+| `bp-api` | FastAPI; Cloud SQL (unix socket), Cloud Storage, Speech-to-Text, Gemini | public | 1 CPU, 1 GiB, 0–3 instances |
+| `bp-rag` | hybrid retrieval + ONNX reranker + Gemini | private (only bp-api) | 2 CPU + startup boost, 2 GiB, 0–2 instances |
+| `bp-chromadb` | ChromaDB 0.6.3, collection `care_kb` | private (only bp-rag) | 1 CPU, 1 GiB, 1 instance |
+| `bp-kb-load`, `betterpaws-seed` | jobs: load the knowledge base; schema + demo case | – | – |
+
+All settings (CPU, memory, instances, timeouts, service accounts, environment variables, the database secret) are
+flags in [`deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh). They are listed in
+[DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), and nothing is changed by hand in the
+console.
+
+```bash
+bash src/deployment/setup_gcp.sh                    # once: APIs, registry, bucket, Cloud SQL, secret, service accounts
+bash src/deployment/deploy_cloudrun.sh first        # first deploy: build, push, deploy everything, seed, smoke test
+python3 src/deployment/setup_monitoring.py          # once: metrics, uptime checks, alerts, dashboard
+```
+
+**Redeploy** after a change: commit and push, `git pull` on the VM, then build and deploy only what changed. Each
+deploy is a new revision tagged with the git commit; rolling back sends traffic to an earlier one
+([DEPLOY.md → Redeploy](DEPLOY.md#redeploy-after-a-change)).
+
+```bash
+bash src/deployment/deploy_cloudrun.sh build api frontend   # api-service / frontend changes
+bash src/deployment/deploy_cloudrun.sh build rag            # rag-service changes
+bash src/deployment/deploy_cloudrun.sh build kb             # knowledge base changes: re-embed and reload
+bash src/deployment/deploy_cloudrun.sh smoke                # check /health, /api/me, /api/ask
+```
+
+## Monitoring
+
+Full details: [DEPLOY.md → Monitoring](DEPLOY.md#monitoring). Everything is created by
+[`setup_monitoring.py`](src/deployment/setup_monitoring.py).
+
+| What is monitored | How | Where to look |
+|---|---|---|
+| Every Ask (end-to-end time, time per stage: retrieval, rerank, Gemini), every note and agent decision, speech-to-text, reports, Gemini fallbacks, server errors | structured JSON logs in **Cloud Logging**, one event per line (`jsonPayload.event`) | Logs Explorer, query e.g. `jsonPayload.event="ask"`; or Cloud Run → service → Logs |
+| Ask latency (p50/p95), Gemini and rerank time, agent decisions by type, Gemini fallbacks, error lines | 6 log-based metrics | dashboard "BetterPaws production" |
+| Request rate by response class, request latency, instances per service, Cloud SQL CPU | Cloud Run and Cloud SQL built-in metrics | same dashboard |
+| The API and the web app are up | uptime checks every 5 min from several regions | Monitoring → Uptime checks |
+| Service down, 5xx errors, slow answers (p95 > 15 s), Gemini failing, error bursts | 5 alert policies, each with a runbook | Monitoring → Alerting |
+
+```bash
+gcloud logging read 'jsonPayload.event="ask"' --limit 10 --format='value(jsonPayload.message)'                 # recent Ask timings
+gcloud logging read 'resource.type="cloud_run_revision" AND severity>=ERROR' --limit 20                          # errors
+gcloud run services logs read bp-api --region us-central1 --limit 50                                              # one service
+```
+
+Console: [dashboard](https://console.cloud.google.com/monitoring/dashboards?project=ac215-project-509923),
+[alerts](https://console.cloud.google.com/monitoring/alerting?project=ac215-project-509923),
+[logs](https://console.cloud.google.com/logs/query?project=ac215-project-509923).
+
 ## Template mapping
 
 The repo follows the course MLOps template: one folder per service under `src/`, each with `Dockerfile`,
@@ -58,7 +289,7 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 | `data-processor/` | `src/data-processor` | ✅ | `kb-preprocess`, `kb-embed-load` jobs |
 | `model-deploy/` | `src/rag-service` | ✅ (named for what it serves) | `rag` :8002, `retrieval-demo`, `retrieval-eval`, `scope-eval` jobs |
 | `frontend-app/` | `src/frontend-app` | ✅ (no `pyproject.toml`: nginx + static JS, no Python) | `frontend` :8080 |
-| `deployment/` | `src/deployment` | ✅ | `deployment` toolbox (profile `deploy`) |
+| `deployment/` | `src/deployment` | ✅ | `deployment` toolbox (profile `deploy`); Cloud Run + monitoring scripts |
 | `mcp-service/` | – | not needed yet: no external agent calls our tools in this milestone | |
 | `model-training/` | – | not needed: we use pre-trained MiniLM + cross-encoder, no fine-tuning | |
 | `ml-workflow/` | – | orchestration is `docker-compose.yml` (`depends_on`) for now; Vertex AI Pipelines later | |
@@ -82,12 +313,30 @@ The repo follows the course MLOps template: one folder per service under `src/`,
 | frontend | betterpaws-frontend | service :8080 | mobile web UI |
 | deployment | betterpaws-deployment | tool | gcloud + ssh for VMs and deploys (`docker compose run --rm --service-ports deployment`) |
 
-Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). Cloud deployment (Cloud Run + Cloud SQL, by hand
-like the course tutorial): [DEPLOY.md](DEPLOY.md), scripts `src/deployment/setup_gcp.sh` and `src/deployment/deploy_cloudrun.sh`.
+Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). The same images run on Cloud Run in production
+([Deployment](#deployment)).
 
 ## Screenshots
 
-Files in [docs/screenshots/](docs/screenshots/). The first three are from the GCP VM run (`docker compose up -d`).
+Files in [docs/screenshots/](docs/screenshots/).
+
+**Milestone 3: Cloud Run**
+
+| Services | Jobs | Revisions (image = git commit) | Logs |
+|---|---|---|---|
+| <img src="docs/screenshots/09_cloudrun_services.png" width="220"> | <img src="docs/screenshots/10_cloudrun_jobs.png" width="220"> | <img src="docs/screenshots/11_cloudrun_revisions.png" width="220"> | <img src="docs/screenshots/12_cloudrun_rag_logs.png" width="220"> |
+
+| Web app on Cloud Run: Record | Ask | Report | API with curl |
+|---|---|---|---|
+| <img src="docs/screenshots/13_cloud_app_record.png" width="220"> | <img src="docs/screenshots/14_cloud_app_ask.png" width="220"> | <img src="docs/screenshots/15_cloud_app_report.png" width="220"> | <img src="docs/screenshots/16_cloud_curl.png" width="220"> |
+
+**Milestone 3: monitoring**
+
+| Dashboard "BetterPaws production" | Alert policies | Uptime checks | Structured log (`jsonPayload.event="ask"`) |
+|---|---|---|---|
+| <img src="docs/screenshots/17_monitoring_dashboard.png" width="220"> | <img src="docs/screenshots/18_monitoring_alerts.png" width="220"> | <img src="docs/screenshots/19_monitoring_uptime.png" width="220"> | <img src="docs/screenshots/20_logs_structured.png" width="220"> |
+
+**Milestone 2.** The first three are from the GCP VM run (`docker compose up -d`).
 
 **VM, containers, images**
 
@@ -128,10 +377,10 @@ src/                             one folder per service (Dockerfile, pyproject.t
   data-collector/                        collect.py (validate + snapshot + upload), fetch_full_text.py
   data-processor/                        kb.py (chunking), vectordb.py, pipeline/{chunk, embed_load}.py
   rag-service/                           app.py, retrieval.py (BM25 + RRF + rerank), vectordb.py, pipeline/{retrieve_demo, eval_retrieval}.py
-  api-service/                           app/{main, stt, storage, auth, report}.py, agent/, routers/, scripts/seed.py (case-ingest)
+  api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
   frontend-app/                          nginx template + public/{index.html, app.js, style.css}
-  deployment/                            Dockerfile (gcloud), setup_team.sh, add_member.sh, create_vm.sh, ssh_vm.sh, vm_startup.sh, setup_gcp.sh, deploy_cloudrun.sh
-data/observations/case01    12 voice notes + gold annotations;  data/VERSIONS.json
+  deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
+data/observations/case01..case10   10 cases: voice notes (WAV) + gold annotations;  data/VERSIONS.json
 knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
 docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)

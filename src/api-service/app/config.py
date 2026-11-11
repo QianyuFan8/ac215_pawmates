@@ -22,6 +22,9 @@ STT_PHRASES = [p.strip() for p in os.getenv(
 ).split(",") if p.strip()]
 
 RAG_URL = os.getenv("RAG_URL", "http://localhost:8002")
+# a cold bp-rag on Cloud Run needs ~20 s to start (12 s container + 8 s model warm-up) before it answers;
+# kept below the web app's 45 s Ask timeout so the user sees our message, not a browser abort
+RAG_TIMEOUT_S = float(os.getenv("RAG_TIMEOUT_S", "40"))
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
