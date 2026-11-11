@@ -23,6 +23,7 @@ reaches http://localhost:8080 on the laptop. Do not run the local stack at the s
 | `vm_startup.sh` | every dev VM at boot (passed by `create_vm.sh`) | installs Docker, git |
 | `setup_gcp.sh` | project owner, once | Cloud Run prerequisites: APIs, registry, bucket, Cloud SQL, DB secret, one runtime service account per service |
 | `deploy_cloudrun.sh <step>` | owner, on the VM | build + push images, deploy the 4 Cloud Run services and 2 jobs, smoke test, cleanup ([DEPLOY.md](../../DEPLOY.md)) |
+| `setup_monitoring.py` | owner, once after the first deploy | log-based metrics, uptime checks, alert policies, dashboard ([DEPLOY.md](../../DEPLOY.md#monitoring)) |
 
 No service-account JSON keys are created anywhere: VMs run as `bp-vm`, each Cloud Run service runs as its own `bp-*` account.
 

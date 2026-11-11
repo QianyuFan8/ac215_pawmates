@@ -1,4 +1,5 @@
 """Profile, visit report, Ask (RAG proxy), groups, newsletter."""
+import logging
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -10,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import config, llm, report, storage
+from .. import config, llm, obs, report, storage
 from ..auth import id_token_headers
 from ..db import J, q
 
@@ -36,7 +37,10 @@ class ReportIn(BaseModel):
 
 @router.post("/reports", tags=["report"])
 def make_report(body: ReportIn):
-    return report.build(config.DEMO_PET_ID, body.start, body.end)
+    t0 = time.time()
+    r = report.build(config.DEMO_PET_ID, body.start, body.end)
+    obs.event("report", latency_ms=int((time.time() - t0) * 1000), days=(body.end - body.start).days + 1)
+    return r
 
 
 @router.get("/reports/{report_id}.pdf", tags=["report"])
@@ -65,10 +69,17 @@ def ask(body: AskIn):
                        headers=id_token_headers(config.RAG_URL), timeout=25)
         r.raise_for_status()
     except httpx.TimeoutException:
+        obs.event("ask", logging.ERROR, outcome="timeout", latency_ms=int((time.time() - t0) * 1000))
         raise HTTPException(504, "The care library did not answer in time. Please try again.")
     except httpx.HTTPError as e:
+        obs.event("ask", logging.ERROR, outcome="unavailable", error=type(e).__name__,
+                  latency_ms=int((time.time() - t0) * 1000))
         raise HTTPException(503, f"The care library is unavailable: {type(e).__name__}")
     a = r.json()
+    # end-to-end Ask latency as the user sees it (bp-rag logs its own stage timings as event rag_answer)
+    obs.event("ask", outcome="ok" if a.get("sufficient") else "not_found", latency_ms=int((time.time() - t0) * 1000),
+              rag_ms=(a.get("timings") or {}).get("total_ms"), generator=a.get("generator"),
+              citations=len(a.get("citations", [])), scope=a.get("scope"))
     q("""INSERT INTO chat_turns(user_id, question, answer, citations, sufficient, latency_ms)
          VALUES (%s,%s,%s,%s,%s,%s)""", (config.DEMO_USER_ID, body.question, a["answer"], J(a.get("citations", [])),
                                          a.get("sufficient"), int((time.time() - t0) * 1000)))

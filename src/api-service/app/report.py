@@ -8,6 +8,7 @@ be traced to a caregiver message. The counts never pass through the LLM. REPORT_
 Event types, section headings and labels come from the pet's condition packs (app/conditions).
 """
 import io
+import logging
 import re
 import uuid
 from datetime import date, datetime
@@ -18,7 +19,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
-from . import conditions, config, llm, storage
+from . import conditions, config, llm, obs, storage
 from .agent.timeparse import when_text
 from .db import J, q
 
@@ -184,7 +185,8 @@ def trend_paragraph(d: dict, facts: str, valid: set[str], start: date, end: date
     try:
         prompt = f"{pet_profile(d['pet'], end)}\nObservation period: {period_text(start, end)}\n\n{facts}"
         return _check_citations(llm.chat_text(SYS, prompt), valid)
-    except Exception:
+    except Exception as e:   # the report still has the count sentences
+        obs.event("llm_fallback", logging.WARNING, component="report_summary", error=f"{type(e).__name__}: {str(e)[:200]}")
         return ""
 
 

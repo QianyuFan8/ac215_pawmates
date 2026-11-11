@@ -1,4 +1,6 @@
 """Record & Confirm endpoints."""
+import logging
+import time
 import uuid
 from datetime import datetime
 
@@ -6,7 +8,7 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import config, storage, stt
+from .. import config, obs, storage, stt
 from ..agent import pipeline
 from ..agent.pg_store import PgStore
 from ..db import q
@@ -34,11 +36,17 @@ def store_audio(message_id, pet_id, submitted_at, data: bytes, duration=None, sr
     return aid, storage.uri(config.GCS_BUCKET_AUDIO, key)
 
 
-def run_agent(message_id, pet_id, transcript, submitted_at, reply_to):
+def run_agent(message_id, pet_id, transcript, submitted_at, reply_to, modality="text"):
+    t0 = time.time()
     res = pipeline.process_message(store, {"message_id": message_id, "pet_id": pet_id, "transcript": transcript,
                                            "submitted_at": submitted_at, "reply_to": reply_to})
     q("UPDATE messages SET status=%s WHERE message_id=%s", (res["status"], message_id))
-    res.pop("extraction", None)
+    x = res.pop("extraction", None) or {}
+    extractor = "rules_fallback" if x.get("_fallback_reason") else "llm" if "_meta" in x else "rules"
+    obs.event("observation", modality=modality, status=res["status"], extractor=extractor, reply=bool(reply_to),
+              items=len(res.get("items", [])), latency_ms=int((time.time() - t0) * 1000))
+    for it in res.get("items", []):   # one line per decision: the agent_decisions metric counts them by type
+        obs.event("agent_decision", decision=it.get("decision"), extractor=extractor)
     return res
 
 
@@ -52,13 +60,17 @@ async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(N
         raise HTTPException(503, "Voice notes are turned off in this deployment (STT_BACKEND=none). "
                                  "Type the note instead.")
     aid, uri = store_audio(mid, config.DEMO_PET_ID, now, data, content_type=file.content_type or "audio/wav")  # 1. raw audio -> Cloud Storage
+    t0 = time.time()
     try:
         asr = stt.transcribe(data, uri)                                                                      # 2. Google Speech-to-Text v2
     except Exception as e:
+        obs.event("stt", logging.ERROR, outcome="error", error=type(e).__name__, bytes=len(data))
         raise HTTPException(502, f"Speech-to-Text failed ({type(e).__name__}). Type the note instead.")
+    obs.event("stt", outcome="ok", latency_ms=int((time.time() - t0) * 1000), bytes=len(data),
+              confidence=asr.get("confidence"), low_confidence_words=len(asr.get("low_confidence_words", [])))
     save_message(mid, config.DEMO_PET_ID, now, "audio", asr["text"], aid, reply_to, asr.get("model"), asr.get("confidence"))
     return {"transcript": asr["text"], "low_confidence_words": asr.get("low_confidence_words", []),
-            **run_agent(mid, config.DEMO_PET_ID, asr["text"], now, reply_to)}
+            **run_agent(mid, config.DEMO_PET_ID, asr["text"], now, reply_to, modality="audio")}
 
 
 class TextIn(BaseModel):

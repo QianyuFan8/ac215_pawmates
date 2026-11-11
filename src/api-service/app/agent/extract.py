@@ -14,11 +14,12 @@ Output:
 }
 """
 import json
+import logging
 import re
 from datetime import datetime
 
 from .. import conditions as packs
-from .. import llm
+from .. import llm, obs
 from . import timeparse
 
 # The keyword fallback's patterns come from the pet's condition packs (app/conditions, "keywords" + "priority").
@@ -247,6 +248,7 @@ def extract(transcript: str, submitted_at: datetime, reply_mode: bool = False, c
         try:
             return extract_llm(transcript, submitted_at, reply_mode, conditions)
         except Exception as e:  # network / parse failure -> deterministic fallback
+            obs.event("llm_fallback", logging.WARNING, component="extract", error=f"{type(e).__name__}: {str(e)[:200]}")
             res = extract_rules(transcript, submitted_at, reply_mode, conditions)
             res["_fallback_reason"] = str(e)
             return res

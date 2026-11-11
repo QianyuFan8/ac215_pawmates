@@ -86,7 +86,7 @@ rag() {
   $G run deploy bp-rag --region="$REGION" --image="$REGISTRY/rag:$TAG" --port=8002 \
     --service-account="$(sa bp-rag)" --no-allow-unauthenticated \
     --cpu=2 --memory=2Gi --min-instances=0 --max-instances=2 --concurrency=10 --timeout=120 \
-    --set-env-vars="CHROMA_URL=$(url bp-chromadb),RAG_COLLECTION=care_kb,RAG_MODE=rerank,RAG_MIN_SCORE=0.35,EMBED_BACKEND=default,ANONYMIZED_TELEMETRY=FALSE,LLM_REASONING_EFFORT=minimal,${LLM_ENV}"
+    --set-env-vars="CHROMA_URL=$(url bp-chromadb),RAG_COLLECTION=care_kb,RAG_MODE=rerank,RAG_MIN_SCORE=0.35,EMBED_BACKEND=default,ANONYMIZED_TELEMETRY=FALSE,LLM_REASONING_EFFORT=minimal,LOG_FORMAT=json,${LLM_ENV}"
 }
 
 kb() {
@@ -100,7 +100,7 @@ kb() {
 }
 
 api_env() {
-  echo "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},STORAGE_BACKEND=gcs,GCS_BUCKET=${BUCKET},STT_BACKEND=google,STT_LOCATION=global,STT_MODEL=long,RAG_URL=$(url bp-rag),REPORT_SUMMARY=counts+llm,APP_TZ=America/New_York,ARTIFACTS_DIR=/tmp/artifacts,${LLM_ENV}"
+  echo "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},STORAGE_BACKEND=gcs,GCS_BUCKET=${BUCKET},STT_BACKEND=google,STT_LOCATION=global,STT_MODEL=long,RAG_URL=$(url bp-rag),REPORT_SUMMARY=counts+llm,APP_TZ=America/New_York,ARTIFACTS_DIR=/tmp/artifacts,LOG_FORMAT=json,${LLM_ENV}"
 }
 
 api() {

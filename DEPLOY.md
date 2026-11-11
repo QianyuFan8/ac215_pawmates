@@ -9,6 +9,7 @@ step; this page explains what each one does and how to check it.
 |---|---|---|
 | [`src/deployment/setup_gcp.sh`](src/deployment/setup_gcp.sh) | once, project owner | APIs, Artifact Registry, bucket, Cloud SQL, DB secret, runtime service accounts and their roles |
 | [`src/deployment/deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh) | every deploy | build + push images, deploy services and jobs, smoke test, cleanup |
+| [`src/deployment/setup_monitoring.py`](src/deployment/setup_monitoring.py) | once, after the first deploy | log-based metrics, uptime checks, alert policies, dashboard ([Monitoring](#monitoring)) |
 
 ## What runs where
 
@@ -153,23 +154,82 @@ service → **Revisions** → pick an older one → **Manage traffic**. Or deplo
 | Database | `DATABASE_URL` from secret `betterpaws-db-url` (Cloud SQL socket `/cloudsql/...`) | bp-api, seed |
 | Service URLs | `CHROMA_URL`, `RAG_URL`, `API_URL`: looked up with `gcloud run services describe` at deploy time | |
 
-## Logs
+## Monitoring
 
-Everything a service prints goes to **Cloud Logging**. Console: **Cloud Run → service → Logs**. Or:
+Production monitoring is set up by one script, from definitions kept in the repository
+([`src/deployment/setup_monitoring.py`](src/deployment/setup_monitoring.py)). Run it after the first deploy,
+from a laptop or the VM, signed in as a project owner. Running it again updates everything in place.
+
+```bash
+python3 src/deployment/setup_monitoring.py                          # metrics, uptime checks, alerts, dashboard
+python3 src/deployment/setup_monitoring.py --email you@example.com  # also email the alerts
+python3 src/deployment/setup_monitoring.py --test-alert             # fire a test alert (for the screenshot)
+```
+
+**1. Structured logs.** On Cloud Run the services log one JSON object per line (`LOG_FORMAT=json`,
+[`app/obs.py`](src/api-service/app/obs.py)). Cloud Logging reads `severity` and `message` and keeps the other
+keys as `jsonPayload` fields, so every event can be searched and counted:
+
+| `jsonPayload.event` | Service | Fields | When |
+|---|---|---|---|
+| `ask` | bp-api | `latency_ms`, `outcome` (ok / not_found / timeout / unavailable), `rag_ms`, `generator`, `citations` | every Ask question |
+| `rag_answer` | bp-rag | `vector_ms`, `bm25_ms`, `rerank_ms`, `llm_ms`, `total_ms`, `generator`, `sufficient`, `scope` | every Ask question, by stage |
+| `observation` | bp-api | `modality`, `status`, `extractor` (llm / rules / rules_fallback), `items`, `latency_ms` | every note |
+| `agent_decision` | bp-api | `decision` (new / duplicate / supplement / correction / conflict / clarify), `extractor` | each fact in a note |
+| `stt` | bp-api | `outcome`, `latency_ms`, `confidence`, `low_confidence_words` | every voice note |
+| `report` | bp-api | `latency_ms`, `days` | every visit report |
+| `llm_fallback` | bp-api, bp-rag | `component` (extract / rag_answer / report_summary), `error` | a Gemini call failed and a fallback answered (WARNING) |
+| `server_error` | bp-api | `route`, `status`, `latency_ms` (+ stack trace for crashes) | every 5xx (ERROR) |
+
+**2. Log-based metrics**, built from those fields:
+
+| Metric | Type | Labels |
+|---|---|---|
+| `betterpaws_ask_latency_ms` | distribution (ms) | `outcome` |
+| `betterpaws_rag_llm_ms`, `betterpaws_rag_rerank_ms` | distribution (ms) | |
+| `betterpaws_agent_decisions` | counter | `decision`, `extractor` |
+| `betterpaws_llm_fallbacks` | counter | `component` |
+| `betterpaws_app_errors` | counter of ERROR lines | `service` |
+
+Cloud Run's built-in metrics (request count by response class, request latency, instance count) and Cloud SQL CPU
+are used as they are.
+
+**3. Uptime checks.** `bp-api /health` and the `bp-frontend` page, over HTTPS every 5 minutes from several regions.
+
+**4. Alert policies.** Each has a runbook in its description, shown on the incident page:
+
+| Alert | Fires when | Severity |
+|---|---|---|
+| service down (uptime check) | `/health` or the web page fails from more than one region | critical |
+| bp-api 5xx errors | more than 3 server errors in 5 minutes | error |
+| Ask answers slow | p95 Ask latency above 15 s over 10 minutes | warning |
+| Gemini fallbacks | any Gemini call failed and a fallback answered | warning |
+| application errors | more than 2 ERROR log lines from one service in 5 minutes | error |
+
+Without `--email` an alert opens an incident in **Monitoring → Alerting**. With it, an email is sent too.
+
+**5. Dashboard** "BetterPaws production" (**Monitoring → Dashboards**): bp-api requests by response class,
+bp-api latency p50/p95, Ask end-to-end p50/p95, Ask time by stage (Gemini vs rerank), agent decisions by type,
+errors and Gemini fallbacks, container instances per service, Cloud SQL CPU.
+
+What the timings found: Ask took ~10.6 s per question. The stage timings showed Gemini's thinking phase
+(6.5 s) and reranking on 1 CPU (3 s) were the cost. With `LLM_REASONING_EFFORT=minimal` and 2 CPUs it is ~2.8 s
+when warm.
+
+### Reading the logs
+
+Console: **Cloud Run → service → Logs**, or **Logs Explorer** with a query such as `jsonPayload.event="ask"`.
+From a terminal:
 
 ```bash
 gcloud run services logs read bp-api --region us-central1 --limit 50
-gcloud run services logs read bp-rag --region us-central1 --limit 50
+gcloud logging read 'jsonPayload.event="rag_answer"' --limit 10 --format='value(jsonPayload.message)'
+gcloud logging read 'resource.type="cloud_run_revision" AND severity>=ERROR' --limit 20
 gcloud run jobs executions list --job bp-kb-load --region us-central1
 ```
 
-Where the time of an Ask question goes: `bp-rag` logs one line per question, and `/api/ask` returns the same
-numbers as `timings` (milliseconds: `vector_ms` embed + chromadb, `bm25_ms` keyword search, `rerank_ms`
-cross-encoder, `llm_ms` Gemini, `total_ms`):
-
-```bash
-gcloud logging read 'resource.labels.service_name="bp-rag" AND textPayload:"answer timings"' --limit 10 --format='value(textPayload)'
-```
+`/api/ask` also returns the stage timings as `timings` (milliseconds: `vector_ms` embed + chromadb, `bm25_ms`
+keyword search, `rerank_ms` cross-encoder, `llm_ms` Gemini, `total_ms`).
 
 ## Troubleshooting
 

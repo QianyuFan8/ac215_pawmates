@@ -11,6 +11,7 @@ import time
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+import obs
 import retrieval
 import vectordb
 
@@ -22,6 +23,7 @@ LLM_KEY = "" if os.getenv("LLM_API_KEY", "") in ("", "none") else os.getenv("LLM
 REASONING_EFFORT = os.getenv("LLM_REASONING_EFFORT", "")
 _creds = None
 
+obs.setup()
 app = FastAPI(title="BetterPaws RAG")
 log = logging.getLogger("uvicorn.error")   # uvicorn configures this one, so the lines actually appear
 
@@ -170,10 +172,10 @@ def _ms(t0: float) -> int:
     return int((time.time() - t0) * 1000)
 
 
-def _log_timings(tm: dict, generator: str, sufficient: bool):
-    """One line per question, so Cloud Logging shows where the time goes (vector / bm25 / rerank / llm)."""
-    log.info("answer timings %s generator=%s sufficient=%s",
-             " ".join(f"{k}={v}" for k, v in tm.items()), generator, sufficient)
+def _log_timings(tm: dict, generator: str, sufficient: bool, scope=None):
+    """One rag_answer event per question: where the time goes (vector / bm25 / rerank / llm milliseconds).
+    The log-based metrics betterpaws_rag_llm_ms and betterpaws_rag_rerank_ms are built from these fields."""
+    obs.event("rag_answer", **tm, generator=generator, sufficient=sufficient, scope=scope)
 
 
 @app.post("/answer")
@@ -192,7 +194,7 @@ def answer(body: AskIn):
                "treatment_change": "I can't advise on changing treatment"}.get(s)
     if not good:
         tm["total_ms"] = _ms(t0)
-        _log_timings(tm, "none", False)
+        _log_timings(tm, "none", False, s)
         return {"answer": (refusal + " - please ask your veterinarian. " if refusal else "")
                           + "The BetterPaws knowledge base doesn't have enough information to answer that. "
                           "Please ask your veterinarian.", "citations": [], "sufficient": False, "scope": s,
@@ -212,6 +214,7 @@ def answer(body: AskIn):
             text, generator = r.choices[0].message.content, os.getenv("LLM_MODEL")
         except Exception as e:   # auth / network / model error -> still answer, from the passages
             llm_error = f"{type(e).__name__}: {str(e)[:200]}"
+            obs.event("llm_fallback", logging.WARNING, component="rag_answer", error=llm_error)
             text = extractive_answer(body.question, good)
     else:
         text = extractive_answer(body.question, good)
@@ -222,6 +225,6 @@ def answer(body: AskIn):
               "section": h["section"], "score": h["score"], "rerank": h.get("rerank"), "chunk_id": h["id"]}
              for i, h in enumerate(good[p - 1] for p in order or range(1, len(good) + 1))]
     tm["total_ms"] = _ms(t0)
-    _log_timings(tm, generator, True)
+    _log_timings(tm, generator, True, s)
     return {"answer": prefix + text, "citations": cites, "sufficient": True, "scope": s, "generator": generator,
             **({"llm_error": llm_error} if llm_error else {}), "latency_ms": tm["total_ms"], "timings": tm}
