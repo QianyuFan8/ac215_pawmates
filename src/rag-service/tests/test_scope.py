@@ -37,7 +37,7 @@ def test_out_of_scope_answer_carries_a_refusal_without_an_llm(monkeypatch):
     hits = [{"id": "a::0", "doc_id": "a", "title": "Anorexia", "publisher": "Cornell", "source_url": "https://x/a",
              "section": "Treatment", "score": 0.8, "text": "Anorexia - Treatment\nMirtazapine stimulates appetite."}]
     monkeypatch.setattr(app, "ensure_ready", lambda: None)
-    monkeypatch.setattr(app, "retrieve", lambda q, species, topic: [dict(h) for h in hits])
+    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None: [dict(h) for h in hits])
     monkeypatch.setattr(app, "LLM_KEY", "")
     r = app.answer(app.AskIn(question="How much mirtazapine should I give her?"))
     assert r["scope"] == "dosing"

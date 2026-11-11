@@ -158,9 +158,19 @@ def renumber_citations(text: str, n_passages: int) -> tuple[str, list[int]]:
     return re.sub(r"(\s*)\[(\d+)\]", lambda m: f"{m[1]}[{new[int(m[2])]}]" if int(m[2]) in new else "", text), order
 
 
-def retrieve(question: str, species: str, topic: str | None):
+def retrieve(question: str, species: str, topic: str | None, timings: dict | None = None):
     where = {"species": species} if not topic else {"$and": [{"species": species}, {"topic": topic}]}
-    return retrieval.search(question, where=where, mode=RAG_MODE)
+    return retrieval.search(question, where=where, mode=RAG_MODE, timings=timings)
+
+
+def _ms(t0: float) -> int:
+    return int((time.time() - t0) * 1000)
+
+
+def _log_timings(tm: dict, generator: str, sufficient: bool):
+    """One line per question, so Cloud Logging shows where the time goes (vector / bm25 / rerank / llm)."""
+    log.info("answer timings %s generator=%s sufficient=%s",
+             " ".join(f"{k}={v}" for k, v in tm.items()), generator, sufficient)
 
 
 @app.post("/answer")
@@ -171,19 +181,23 @@ def answer(body: AskIn):
         return {"answer": "This may be an emergency. Please contact your veterinarian or an emergency animal hospital now.",
                 "citations": [], "sufficient": False, "scope": s}
     ensure_ready()
-    hits = retrieve(body.question, body.species, body.topic)
+    tm = {}   # milliseconds per stage: vector_ms, bm25_ms, rerank_ms, llm_ms, total_ms
+    hits = retrieve(body.question, body.species, body.topic, tm)
     # hits are ordered by the reranker; the sufficiency gate stays on cosine similarity (comparable across modes)
     good = [h for h in hits if h["score"] >= MIN_SCORE][:4]   # selective context: fewer, better passages
     refusal = {"dosing": "I can't give medication doses", "diagnosis": "I can't diagnose your pet",
                "treatment_change": "I can't advise on changing treatment"}.get(s)
     if not good:
+        tm["total_ms"] = _ms(t0)
+        _log_timings(tm, "none", False)
         return {"answer": (refusal + " - please ask your veterinarian. " if refusal else "")
                           + "The BetterPaws knowledge base doesn't have enough information to answer that. "
                           "Please ask your veterinarian.", "citations": [], "sufficient": False, "scope": s,
-                "retrieved": hits[:5], "latency_ms": int((time.time() - t0) * 1000)}
+                "retrieved": hits[:5], "latency_ms": tm["total_ms"], "timings": tm}
     ctx = "\n\n".join(f"[{i + 1}] ({h['title']}, {h['publisher']})\n{h['text']}" for i, h in enumerate(good))
     prefix = (refusal + " - please ask your veterinarian. Here is general information that may help: ") if refusal else ""
     generator, llm_error = "extractive", None
+    t_llm = time.time()
     if LLM_KEY:
         try:
             from openai import OpenAI
@@ -197,10 +211,13 @@ def answer(body: AskIn):
             text = extractive_answer(body.question, good)
     else:
         text = extractive_answer(body.question, good)
+    tm["llm_ms"] = _ms(t_llm)
     # list only the passages the answer actually cites (all of them if it cites none), numbered as they appear
     text, order = renumber_citations(text, len(good))
     cites = [{"n": i + 1, "title": h["title"], "publisher": h["publisher"], "url": h["source_url"],
               "section": h["section"], "score": h["score"], "rerank": h.get("rerank"), "chunk_id": h["id"]}
              for i, h in enumerate(good[p - 1] for p in order or range(1, len(good) + 1))]
+    tm["total_ms"] = _ms(t0)
+    _log_timings(tm, generator, True)
     return {"answer": prefix + text, "citations": cites, "sufficient": True, "scope": s, "generator": generator,
-            **({"llm_error": llm_error} if llm_error else {}), "latency_ms": int((time.time() - t0) * 1000)}
+            **({"llm_error": llm_error} if llm_error else {}), "latency_ms": tm["total_ms"], "timings": tm}

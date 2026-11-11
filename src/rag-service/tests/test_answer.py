@@ -17,7 +17,7 @@ HITS = [
 
 def _client(monkeypatch, key):
     monkeypatch.setattr(app, "ensure_ready", lambda: None)
-    monkeypatch.setattr(app, "retrieve", lambda q, species, topic: [dict(h) for h in HITS])
+    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None: [dict(h) for h in HITS])
     monkeypatch.setattr(app, "LLM_KEY", key)
     return TestClient(app.app)
 
@@ -66,3 +66,19 @@ def test_adc_mode_uses_google_token(monkeypatch):
     assert app.llm_api_key() == "ya29.test-token"
     monkeypatch.setattr(app, "LLM_KEY", "static-key")
     assert app.llm_api_key() == "static-key"
+
+
+def test_answer_reports_stage_timings(monkeypatch):
+    r = _client(monkeypatch, "").post("/answer", json={"question": "How can my cat drink more water?"}).json()
+    assert {"llm_ms", "total_ms"} <= set(r["timings"]) and r["latency_ms"] == r["timings"]["total_ms"]
+
+
+def test_search_fills_stage_timings(monkeypatch):
+    import retrieval
+    import vectordb
+    monkeypatch.setattr(vectordb, "query", lambda q, k, where=None: [])
+    monkeypatch.setattr(retrieval, "bm25_search", lambda q, k, where=None: [])
+    monkeypatch.setattr(retrieval, "reranker", lambda: None)
+    tm = {}
+    retrieval.search("water", mode="rerank", timings=tm)
+    assert set(tm) == {"vector_ms", "bm25_ms", "rerank_ms"}

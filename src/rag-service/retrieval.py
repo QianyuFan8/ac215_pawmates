@@ -10,6 +10,7 @@ means the same thing whatever ranked the passage. Modes (for the retrieval-eval 
 """
 import logging
 import os
+import time
 import re
 
 import numpy as np
@@ -126,12 +127,23 @@ def reranker() -> Reranker | None:
     return _reranker["model"]
 
 
-def search(query: str, where: dict | None = None, mode: str = "rerank", k: int = CANDIDATES) -> list[dict]:
+def search(query: str, where: dict | None = None, mode: str = "rerank", k: int = CANDIDATES,
+           timings: dict | None = None) -> list[dict]:
     """Ranked hits, best first. Each hit: id, text, metadata, score (cosine) and, where computed,
-    vector_rank, bm25_rank, rrf, rerank."""
+    vector_rank, bm25_rank, rrf, rerank. Pass a dict as `timings` to get the milliseconds of each stage
+    (vector_ms: embed + chromadb, bm25_ms: keyword search + cosine for keyword-only hits, rerank_ms)."""
+    tm = timings if timings is not None else {}
+    t = time.perf_counter()
+
+    def lap(name):
+        nonlocal t
+        now = time.perf_counter()
+        tm[name] = int((now - t) * 1000)
+        t = now
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     dense = vectordb.query(query, k=CANDIDATES, where=where) if mode != "bm25" else []
+    lap("vector_ms")
     if mode == "vector":
         return [{**h, "vector_rank": i + 1} for i, h in enumerate(dense)][:k]
     keyword = bm25_search(query, k=CANDIDATES, where=where)
@@ -143,6 +155,7 @@ def search(query: str, where: dict | None = None, mode: str = "rerank", k: int =
     missing = [cid for cid, h in hits.items() if h.get("score") is None]
     for cid, cos in _cosine_for(query, missing).items():
         hits[cid]["score"] = cos
+    lap("bm25_ms")
 
     if mode == "bm25":
         return sorted(hits.values(), key=lambda h: h["bm25_rank"])[:k]
@@ -156,4 +169,5 @@ def search(query: str, where: dict | None = None, mode: str = "rerank", k: int =
         for h, s in zip(ranked, model.score(query, [h["text"] for h in ranked])):
             h["rerank"] = round(s, 3)
         ranked.sort(key=lambda h: -h["rerank"])
+    lap("rerank_ms")
     return ranked[:k]

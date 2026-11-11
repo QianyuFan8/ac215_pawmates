@@ -160,6 +160,14 @@ gcloud run services logs read bp-rag --region us-central1 --limit 50
 gcloud run jobs executions list --job bp-kb-load --region us-central1
 ```
 
+Where the time of an Ask question goes: `bp-rag` logs one line per question, and `/api/ask` returns the same
+numbers as `timings` (milliseconds: `vector_ms` embed + chromadb, `bm25_ms` keyword search, `rerank_ms`
+cross-encoder, `llm_ms` Gemini, `total_ms`):
+
+```bash
+gcloud logging read 'resource.labels.service_name="bp-rag" AND textPayload:"answer timings"' --limit 10 --format='value(textPayload)'
+```
+
 ## Troubleshooting
 
 | Symptom | Check |
