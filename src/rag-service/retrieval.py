@@ -12,6 +12,7 @@ import logging
 import os
 import time
 import re
+import threading
 
 import numpy as np
 from rank_bm25 import BM25Okapi
@@ -114,16 +115,22 @@ class Reranker:
 
 
 _reranker = {"model": None, "tried": False}
+_reranker_lock = threading.Lock()
 
 
 def reranker() -> Reranker | None:
-    """Loaded once. Missing model files (e.g. unit tests outside the image) -> no reranking, with a warning."""
-    if not _reranker["tried"]:
-        _reranker["tried"] = True
-        if RERANK_ON and os.path.exists(os.path.join(RERANK_DIR, "model.onnx")):
-            _reranker["model"] = Reranker(RERANK_DIR)
-        else:
-            log.warning("reranker off (RAG_RERANK=%s, model dir %s)", os.getenv("RAG_RERANK", "1"), RERANK_DIR)
+    """Loaded once. Missing model files (e.g. unit tests outside the image) -> no reranking, with a warning.
+    The lock makes a request that arrives while the warm-up is still loading the model WAIT for it, instead of
+    seeing "tried" and silently answering without reranking (seen on Cloud Run as rerank_ms=0)."""
+    if _reranker["tried"]:
+        return _reranker["model"]
+    with _reranker_lock:
+        if not _reranker["tried"]:
+            if RERANK_ON and os.path.exists(os.path.join(RERANK_DIR, "model.onnx")):
+                _reranker["model"] = Reranker(RERANK_DIR)
+            else:
+                log.warning("reranker off (RAG_RERANK=%s, model dir %s)", os.getenv("RAG_RERANK", "1"), RERANK_DIR)
+            _reranker["tried"] = True
     return _reranker["model"]
 
 

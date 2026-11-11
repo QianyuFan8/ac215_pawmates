@@ -44,6 +44,11 @@ def setup():
         lg.propagate = True
     # Cloud Run already writes one request log per HTTP request (status, latency): no second access log
     logging.getLogger("uvicorn.access").disabled = True
+    # one INFO line per outgoing HTTP call (chromadb, Vertex AI) is noise in production
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # chromadb 0.6 client: its posthog telemetry call fails with "capture() takes 1 positional argument" and logs
+    # ERROR on every client start, although ANONYMIZED_TELEMETRY=FALSE; it is harmless and would trip the error alert
+    logging.getLogger("chromadb.telemetry.product.posthog").setLevel(logging.CRITICAL)
 
 
 def event(name: str, level: int = logging.INFO, **fields):

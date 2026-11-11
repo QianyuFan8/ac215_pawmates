@@ -27,15 +27,18 @@ obs.setup()
 app = FastAPI(title="BetterPaws RAG")
 log = logging.getLogger("uvicorn.error")   # uvicorn configures this one, so the lines actually appear
 
-WARMUP = os.getenv("RAG_WARMUP", "1") == "1"
+# 1 = warm up in a background thread (docker compose: the health check passes at once)
+# sync = warm up before the server accepts traffic (Cloud Run: outside requests the CPU is throttled, so a
+#        background warm-up crawled for minutes; during startup the instance has full CPU, plus startup boost)
+# 0 = no warm-up
+WARMUP = os.getenv("RAG_WARMUP", "1")
 
 
 @app.on_event("startup")
 def warmup():
     """The first query otherwise pays for three lazy loads at once - the MiniLM embedder, the BM25 index
-    built from the whole collection, and the ONNX cross-encoder. Do it in a background thread so the
-    container still passes its health check immediately."""
-    if not WARMUP:
+    built from the whole collection, and the ONNX cross-encoder."""
+    if WARMUP not in ("1", "sync"):
         return
 
     def run():
@@ -47,7 +50,10 @@ def warmup():
         except Exception as e:   # an empty collection is normal before kb-embed-load has run
             log.warning("warm-up skipped: %s: %s", type(e).__name__, e)
 
-    threading.Thread(target=run, daemon=True, name="warmup").start()
+    if WARMUP == "sync":
+        run()
+    else:
+        threading.Thread(target=run, daemon=True, name="warmup").start()
 
 
 def llm_api_key() -> str:

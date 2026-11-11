@@ -164,7 +164,7 @@ def dashboard():
     tiles = [
         _chart("bp-api requests per second by response class", [(
             f'{api} AND metric.type="run.googleapis.com/request_count"',
-            _agg("ALIGN_RATE", "REDUCE_SUM", ["metric.label.response_code_class"]), "${metric.label.response_code_class}")],
+            _agg("ALIGN_RATE", "REDUCE_SUM", ["metric.label.response_code_class"]), "${metric.labels.response_code_class}")],
             "STACKED_BAR", "req/s"),
         _chart("bp-api request latency (ms)", [
             (f'{api} AND metric.type="run.googleapis.com/request_latencies"', _agg("ALIGN_DELTA", r), name)
@@ -177,17 +177,17 @@ def dashboard():
             for m, name in (("betterpaws_rag_llm_ms", "Gemini"), ("betterpaws_rag_rerank_ms", "rerank"))], y="ms"),
         _chart("Agent decisions on new notes", [(
             f'{RUN} AND metric.type="{user("betterpaws_agent_decisions")}"',
-            _agg("ALIGN_SUM", "REDUCE_SUM", ["metric.label.decision"], period="300s"), "${metric.label.decision}")],
+            _agg("ALIGN_SUM", "REDUCE_SUM", ["metric.label.decision"], period="300s"), "${metric.labels.decision}")],
             "STACKED_BAR", "decisions"),
         _chart("Errors and Gemini fallbacks", [
             (f'{RUN} AND metric.type="{user("betterpaws_app_errors")}"',
-             _agg("ALIGN_SUM", "REDUCE_SUM", ["metric.label.service"], period="300s"), "errors ${metric.label.service}"),
+             _agg("ALIGN_SUM", "REDUCE_SUM", ["metric.label.service"], period="300s"), "errors ${metric.labels.service}"),
             (f'{RUN} AND metric.type="{user("betterpaws_llm_fallbacks")}"',
-             _agg("ALIGN_SUM", "REDUCE_SUM", ["metric.label.component"], period="300s"), "fallback ${metric.label.component}")],
+             _agg("ALIGN_SUM", "REDUCE_SUM", ["metric.label.component"], period="300s"), "fallback ${metric.labels.component}")],
             "STACKED_BAR", "count"),
         _chart("Container instances per service", [(
             f'{RUN} AND metric.type="run.googleapis.com/container/instance_count"',
-            _agg("ALIGN_MAX", "REDUCE_SUM", ["resource.label.service_name"]), "${resource.label.service_name}")],
+            _agg("ALIGN_MAX", "REDUCE_SUM", ["resource.label.service_name"]), "${resource.labels.service_name}")],
             y="instances"),
         _chart("Cloud SQL CPU utilization", [(
             'resource.type="cloudsql_database" AND metric.type="cloudsql.googleapis.com/database/cpu/utilization"',

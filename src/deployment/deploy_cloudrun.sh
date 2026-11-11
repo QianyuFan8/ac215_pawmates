@@ -80,13 +80,15 @@ rag() {
   say "bp-rag (private; only bp-api may call it)"
   # 2 CPUs: the cross-encoder reranker scores 20 passages per question on CPU (about 3 s on 1 CPU).
   # LLM_REASONING_EFFORT=minimal: Gemini answers without a thinking phase (measured 2.4 s -> 1.1 s, same answers).
+  # RAG_WARMUP=sync + --cpu-boost: load the models during startup, when the instance has full CPU (a background
+  # warm-up only gets CPU while a request is running and took 257 s).
   # rag (and the kb job, which runs as bp-rag) may call chromadb
   $G run services add-iam-policy-binding bp-chromadb --region="$REGION" \
     --member="serviceAccount:$(sa bp-rag)" --role=roles/run.invoker >/dev/null
   $G run deploy bp-rag --region="$REGION" --image="$REGISTRY/rag:$TAG" --port=8002 \
-    --service-account="$(sa bp-rag)" --no-allow-unauthenticated \
+    --service-account="$(sa bp-rag)" --no-allow-unauthenticated --cpu-boost \
     --cpu=2 --memory=2Gi --min-instances=0 --max-instances=2 --concurrency=10 --timeout=120 \
-    --set-env-vars="CHROMA_URL=$(url bp-chromadb),RAG_COLLECTION=care_kb,RAG_MODE=rerank,RAG_MIN_SCORE=0.35,EMBED_BACKEND=default,ANONYMIZED_TELEMETRY=FALSE,LLM_REASONING_EFFORT=minimal,LOG_FORMAT=json,${LLM_ENV}"
+    --set-env-vars="CHROMA_URL=$(url bp-chromadb),RAG_COLLECTION=care_kb,RAG_MODE=rerank,RAG_MIN_SCORE=0.35,EMBED_BACKEND=default,ANONYMIZED_TELEMETRY=FALSE,LLM_REASONING_EFFORT=minimal,LOG_FORMAT=json,RAG_WARMUP=sync,${LLM_ENV}"
 }
 
 kb() {
