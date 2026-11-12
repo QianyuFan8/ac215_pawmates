@@ -14,13 +14,19 @@
 #   kb         bp-kb-load    job              chunk the knowledge base, embed it, load it into bp-chromadb
 #   api        bp-api        public service   FastAPI backend: agent, reports, Ask, groups (Cloud SQL, GCS, STT, Gemini)
 #   frontend   bp-frontend   public service   web app; nginx forwards /api/ to bp-api
-#   seed       betterpaws-seed job            schema + migrations + demo household (case01+case11) -> visit reports
+#   migrate    betterpaws-migrate job        apply database migrations ONLY (no demo data). Run deliberately.
+#   migrate_check  betterpaws-migrate-check job  report whether the database matches this code; fails if behind
+#   seed       betterpaws-seed job            schema + demo household (case01+case11) -> visit reports
 #   urls       print the service URLs
-#   smoke      curl the deployed API: /health, /api/me, /api/ask
+#   ready_gate GET /health/ready and FAIL if the revision cannot serve (database or migrations behind)
+#   smoke      curl the deployed API and FAIL on any non-2xx: health, ready, me, conditions, groups, users, ask
 #   status     list the deployed services and jobs with their image tags
 #   cleanup    delete the services and jobs and stop Cloud SQL (asks first)
-#   first      = build chroma rag kb api frontend seed urls smoke
-#   all        = build chroma rag kb api frontend urls smoke
+#   first      = build chroma rag kb api frontend seed urls ready_gate smoke
+#   all        = build chroma rag kb api frontend urls ready_gate smoke
+#
+# `migrate` is NOT part of `all` or `first`: a deployment checks the schema, it never changes it. If
+# ready_gate reports "schema": "behind", run `migrate` yourself and then re-run `all`.
 #
 # Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR SEED_RESET (1 = replay the case from scratch)
 set -euo pipefail
@@ -43,7 +49,7 @@ say() { printf '\n== %s\n' "$*"; }
 LLM_ENV="LLM_API_KEY=adc,LLM_MODEL=google/gemini-3.5-flash,LLM_BASE_URL=https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/endpoints/openapi"
 
 usage() {
-  sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2
   echo "usage: bash src/deployment/deploy_cloudrun.sh <step> [step ...]" >&2
   exit 1
 }
@@ -127,6 +133,28 @@ frontend() {
     --set-env-vars="API_URL=$(url bp-api),DNS_RESOLVER=169.254.169.254"
 }
 
+migrate() {
+  say "betterpaws-migrate job: apply database migrations to Cloud SQL (schema only, no demo data)"
+  $G run jobs deploy betterpaws-migrate --region="$REGION" --image="$REGISTRY/api:$TAG" \
+    --service-account="$(sa bp-api)" --command=python --args="-m,app.scripts.migrate" \
+    --cpu=1 --memory=512Mi --task-timeout=600 --max-retries=0 \
+    --set-cloudsql-instances="$CLOUDSQL" \
+    --set-env-vars="$(api_env)" \
+    --set-secrets="DATABASE_URL=betterpaws-db-url:latest"
+  $G run jobs execute betterpaws-migrate --region="$REGION" --wait
+}
+
+migrate_check() {
+  say "betterpaws-migrate job (--check): is the database up to date with this code?"
+  $G run jobs deploy betterpaws-migrate-check --region="$REGION" --image="$REGISTRY/api:$TAG" \
+    --service-account="$(sa bp-api)" --command=python --args="-m,app.scripts.migrate,--check" \
+    --cpu=1 --memory=512Mi --task-timeout=300 --max-retries=0 \
+    --set-cloudsql-instances="$CLOUDSQL" \
+    --set-env-vars="$(api_env)" \
+    --set-secrets="DATABASE_URL=betterpaws-db-url:latest"
+  $G run jobs execute betterpaws-migrate-check --region="$REGION" --wait
+}
+
 seed() {
   say "betterpaws-seed job: schema + demo user/pet + case ${SEED_CASE} -> agent -> Cloud SQL -> visit report (first deploy only)"
   $G run jobs deploy betterpaws-seed --region="$REGION" --image="$REGISTRY/api:$TAG" \
@@ -145,14 +173,57 @@ urls() {
   echo "private : bp-rag $(url bp-rag) | bp-chromadb $(url bp-chromadb)"
 }
 
+# curl that reports its status and fails the script on anything that is not 2xx. The old smoke test used
+# plain `curl -sS`, so a 500 printed "Internal Server Error" and the deployment was reported as finished.
+check() {
+  local label="$1" expect="$2"; shift 2
+  local code body
+  body=$(curl -sS -o /tmp/bp_smoke.out -w '%{http_code}' "$@") || { echo "   $label  REQUEST FAILED"; return 1; }
+  code="$body"
+  if [ "$code" != "$expect" ]; then
+    echo "   $label  HTTP $code (expected $expect)"
+    head -c 300 /tmp/bp_smoke.out; echo
+    return 1
+  fi
+  echo "   $label  HTTP $code"
+  return 0
+}
+
+ready_gate() {
+  local A; A=$(url bp-api)
+  say "readiness gate: $A/health/ready"
+  if ! check "/health/ready" 200 --max-time 90 "$A/health/ready"; then
+    cat <<'MSG'
+
+   The revision is deployed but NOT ready. If the body above says "schema": "behind",
+   the database is missing migrations this code needs. Apply them explicitly:
+
+       bash src/deployment/deploy_cloudrun.sh migrate
+
+   Migrations are never applied automatically by a deployment.
+MSG
+    return 1
+  fi
+}
+
 smoke() {
   local A; A=$(url bp-api)
+  local fails=0
   say "smoke test against $A"
-  echo "-- GET /health";  curl -sS --max-time 60 "$A/health"; echo
-  echo "-- GET /api/me";  curl -sS --max-time 60 "$A/api/me" | head -c 400; echo
-  echo "-- POST /api/ask"
-  curl -sS --max-time 90 -X POST "$A/api/ask" -H 'Content-Type: application/json' \
-    -d '{"question":"How much water should a cat with kidney disease drink?"}' | head -c 1200; echo
+  check "GET  /health            " 200 --max-time 60 "$A/health"                || fails=$((fails+1))
+  check "GET  /health/ready      " 200 --max-time 90 "$A/health/ready"          || fails=$((fails+1))
+  check "GET  /api/me            " 200 --max-time 60 "$A/api/me"                || fails=$((fails+1))
+  check "GET  /api/conditions    " 200 --max-time 60 "$A/api/conditions"        || fails=$((fails+1))
+  check "GET  /api/groups        " 200 --max-time 60 "$A/api/groups"            || fails=$((fails+1))
+  check "GET  /api/demo/users    " 200 --max-time 60 "$A/api/demo/users"        || fails=$((fails+1))
+  check "POST /api/ask           " 200 --max-time 120 -X POST "$A/api/ask" \
+        -H 'Content-Type: application/json' \
+        -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
+  if [ "$fails" -gt 0 ]; then
+    say "SMOKE TEST FAILED: $fails check(s) did not pass"
+    return 1
+  fi
+  say "smoke test passed"
 }
 
 status() {
@@ -180,10 +251,10 @@ case "$TAG" in *-dirty) echo "note: uncommitted changes under src/ db/ data/ kno
 STEPS=()
 for a in "$@"; do
   case "$a" in
-    first) STEPS+=(build chroma rag kb api frontend seed urls smoke) ;;
-    all) STEPS+=(build chroma rag kb api frontend urls smoke) ;;
-    build|chroma|rag|kb|api|frontend|seed|urls|smoke|status|cleanup) STEPS+=("$a") ;;
+    first) STEPS+=(build chroma rag kb api frontend seed urls ready_gate smoke) ;;
+    all) STEPS+=(build chroma rag kb api frontend urls ready_gate smoke) ;;
+    build|chroma|rag|kb|api|frontend|migrate|migrate_check|ready_gate|seed|urls|smoke|status|cleanup) STEPS+=("$a") ;;
     *) echo "unknown step: $a" >&2; usage ;;
   esac
 done
-for s in "${STEPS[@]}"; do "$s"; done
+for s in "${STEPS[@]}"; do "$s" || { echo; echo "STEP FAILED: $s"; exit 1; }; done

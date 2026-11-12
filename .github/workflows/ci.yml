@@ -29,3 +29,40 @@ jobs:
         run: |
           for S in data-collector data-processor rag-service api-service deployment; do (cd src/$S && uv run pytest -q); done
           bash src/frontend-app/tests/check_static.sh
+
+  # The 16 database integration tests were written but never ran: CI set no TEST_DATABASE_URL, so they
+  # skipped, and the multi-caregiver schema went to production unverified. They WIPE the schema they run
+  # against, so this job gives them a throwaway database of their own (named *_test, which the conftest
+  # guard requires) that lives and dies with the job.
+  db-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: betterpaws
+          POSTGRES_PASSWORD: betterpaws
+          POSTGRES_DB: betterpaws_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U betterpaws"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - uses: astral-sh/setup-uv@v5
+      - name: Database integration tests (isolated scratch database)
+        env:
+          TEST_DATABASE_URL: postgresql://betterpaws:betterpaws@localhost:5432/betterpaws_test
+        run: cd src/api-service && uv run pytest tests/integration -q
+      - name: Migrations apply cleanly to an empty database, and again (idempotent)
+        env:
+          DATABASE_URL: postgresql://betterpaws:betterpaws@localhost:5432/betterpaws_test
+          SCHEMA_DIR: ${{ github.workspace }}/db/init
+        run: |
+          cd src/api-service
+          uv run python -m app.scripts.migrate
+          uv run python -m app.scripts.migrate --check
+          uv run python -m app.scripts.migrate            # second run must be a no-op
+          uv run python -m app.scripts.migrate --check
