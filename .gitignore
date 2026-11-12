@@ -7,3 +7,4 @@ __pycache__/
 .pytest_cache/
 .Rhistory
 wandb/
+src/workflow/scope_pipeline.yaml

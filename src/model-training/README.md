@@ -9,6 +9,7 @@ service only produces a model and the numbers to judge it by. Wiring it in is a 
 | | |
 |---|---|
 | `train.py` | embed → fit → sweep on `val` → compare the three guards → save the model, metrics and a W&B run |
+| `stages.py` | the same work as three steps: `prepare` / `train` / `evaluate`. What the Vertex pipeline runs. |
 | `scope_model.py` | the model format: classes, coefficients, intercepts as JSON. No pickle. |
 | `trained/` | the committed result of the run in [RESULTS.md](RESULTS.md) |
 
@@ -23,6 +24,17 @@ uv run python train.py --no-wandb      # no tracking at all
 
 First run embeds 810 questions (~50 s) and caches them in `artifacts/scope-classifier/emb_*.npz`; later runs
 reuse the cache unless the dataset changes.
+
+`stages.py` runs the same thing in three pieces, which is what
+[`src/workflow`](../workflow) submits to Vertex AI Pipelines. It imports `train.py`'s sweep and acceptance
+criterion rather than reimplementing them, and produces a bit-identical model:
+
+```bash
+uv run python stages.py prepare  --features ../../artifacts/wf/features   # validate, then embed
+uv run python stages.py train    --features ../../artifacts/wf/features --model-dir ../../artifacts/wf/model
+uv run python stages.py evaluate --features ../../artifacts/wf/features --model-dir ../../artifacts/wf/model \
+                                 --results-dir ../../artifacts/wf/results
+```
 
 **`--final` also scores `challenge` and `gold`.** Run it once, when the configuration is frozen — see
 [`data/scope/GOVERNANCE.md`](../../data/scope/GOVERNANCE.md). Without it those two sets are never read.
@@ -47,5 +59,5 @@ m.predict_with_confidence(embeddings)      # [(label, probability), ...]
 ## Tests
 
 ```bash
-uv run pytest        # format round-trip, metric definitions, hybrid logic, governance guard
+uv run pytest        # format round-trip, metric definitions, hybrid logic, the three stages, governance
 ```

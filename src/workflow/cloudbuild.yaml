@@ -1,0 +1,11 @@
+# Fallback for `gcloud builds submit --tag`, which cannot pass a build argument. Used by
+# src/workflow/run_pipeline.sh when the plain --tag build fails; also the thing to copy into a
+# GitHub Actions job if the image build ever moves into CI.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "src/model-training/Dockerfile",
+           "--build-arg", "GIT_SHA=${_GIT_SHA}", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY

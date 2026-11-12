@@ -32,5 +32,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: Unit tests (each container's tests/ folder)
         run: |
-          for S in data-collector data-processor rag-service api-service deployment model-training; do (cd src/$S && uv run pytest -q); done
+          for S in data-collector data-processor rag-service api-service deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
           bash src/frontend-app/tests/check_static.sh
+      - name: The Vertex AI pipeline still compiles (offline; the image tag is not resolved)
+        run: (cd src/workflow && uv run python pipeline.py compile --image ci-compile-check:0 --out /tmp/scope_pipeline.yaml)

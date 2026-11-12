@@ -1,0 +1,17 @@
+[project]
+name = "betterpaws-workflow"
+version = "0.1.0"
+description = "Vertex AI Pipeline that trains the scope classifier"
+requires-python = ">=3.11"
+# Compiles and submits the pipeline. Nothing here runs inside the pipeline containers - those run the
+# model-training image, which has its own, much heavier, dependency set.
+dependencies = [
+    "kfp==2.11.0",
+    "google-cloud-aiplatform==1.71.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

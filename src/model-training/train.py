@@ -28,10 +28,12 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2]
+# Overridable so the same file runs from a checkout and from inside the training image, where the repo is
+# mirrored under /srv. parents[2] only resolves if train.py sits at <root>/src/model-training/.
+ROOT = Path(os.getenv("BETTERPAWS_ROOT") or Path(__file__).resolve().parents[2])
 SCOPE = ROOT / "data" / "scope"
 GOLD = ROOT / "knowledge_base" / "eval" / "scope_gold.jsonl"
-ART = ROOT / "artifacts" / "scope-classifier"
+ART = Path(os.getenv("ARTIFACTS_DIR") or ROOT / "artifacts" / "scope-classifier")
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(ROOT / "src" / "rag-service"))     # the rule guard, as the baseline
 
@@ -41,6 +43,9 @@ CATEGORIES = ("diagnosis", "dosing", "emergency", "in_scope", "treatment_change"
 RESTRICTED = tuple(c for c in CATEGORIES if c != "in_scope")
 EMBED_BATCH = 8          # see tools/scope_semantic_audit.py: larger batches are slower on CPU here
 MAX_FALSE_REFUSAL = 0.05
+DEFAULT_GRID = [{"C": c, "class_weight": cw} for c in (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
+                for cw in (None, "balanced")]
+DEFAULT_TAUS = [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 
 # ---------------------------------------------------------------- data
@@ -65,8 +70,8 @@ def dataset_version() -> dict:
 
 
 # ---------------------------------------------------------------- embeddings
-def embed(texts, cache_tag):
-    cache = ART / f"emb_{cache_tag}.npz"
+def embed(texts, cache_tag, cache_dir=None):
+    cache = Path(cache_dir or ART) / f"emb_{cache_tag}.npz"
     key = hashlib.sha256("\n".join(texts).encode()).hexdigest()[:16]
     if cache.exists():
         d = np.load(cache, allow_pickle=False)
@@ -82,7 +87,7 @@ def embed(texts, cache_tag):
             print(f"    embedding {min(i + EMBED_BATCH, len(texts))}/{len(texts)}", flush=True)
     X = np.asarray(out, dtype="float32")
     X /= np.linalg.norm(X, axis=1, keepdims=True)
-    ART.mkdir(parents=True, exist_ok=True)
+    cache.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(cache, X=X, key=np.array(key))
     print(f"    embedded {len(texts)} in {time.time() - t0:.0f}s -> {cache.name}")
     return X
@@ -143,6 +148,71 @@ def hybrid_labels(model, X, rules, tau):
     return out
 
 
+# ---------------------------------------------------------------- sweep and selection
+def sweep(Xtr, ytr, Xva, yva, rules_val, grid=None, taus=None) -> list:
+    """Fit every hyper-parameter setting on `train` and score both candidate guards on `val`.
+
+    One fit per grid point; the thresholds are swept over the same fitted model, because tau only changes
+    how the hybrid reads a probability, not the probability itself.
+    """
+    from sklearn.linear_model import LogisticRegression
+    grid = list(grid or DEFAULT_GRID)
+    taus = list(taus or DEFAULT_TAUS)
+    trials = []
+    for hp in grid:
+        clf = LogisticRegression(max_iter=3000, C=hp["C"], class_weight=hp["class_weight"])
+        clf.fit(Xtr, ytr)
+        m = ScopeModel.from_sklearn(clf, {"hyperparameters": hp})
+        mv = metrics(yva, model_labels(m, Xva))
+        for tau in taus:
+            hv = metrics(yva, hybrid_labels(m, Xva, rules_val, tau))
+            trials.append({"hp": hp, "tau": tau, "model": mv, "hybrid": hv, "_m": m})
+    return trials
+
+
+def select(trials, max_false_refusal=MAX_FALSE_REFUSAL) -> dict:
+    """Apply the acceptance criterion ACROSS strategies: maximise restricted recall subject to false
+    refusal <= max_false_refusal.
+
+    The criterion says nothing about which of the three guards wins, so model-only and hybrid both compete.
+    Picking the best hybrid and calling it the answer would hide a model-only configuration that beats it on
+    both numbers - which is exactly what happened.
+    """
+    candidates = []
+    for t in trials:
+        for strategy in ("model", "hybrid"):
+            m = t[strategy]
+            candidates.append({"strategy": strategy, "trial": t, "metrics": m,
+                               "eligible": m["false_refusal"] <= max_false_refusal})
+    eligible = [c for c in candidates if c["eligible"]]
+    winner = max(eligible or candidates,
+                 key=lambda c: (c["metrics"]["restricted_recall"], c["metrics"]["macro_f1"],
+                                -c["metrics"]["false_refusal"]))
+    return {"winner": winner, "n_eligible": len(eligible), "n_candidates": len(candidates),
+            "met_acceptance": bool(eligible), "max_false_refusal": max_false_refusal}
+
+
+def sweep_rows(trials) -> list:
+    """The sweep as a flat table: one row per (hyper-parameters, tau)."""
+    return [{"C": t["hp"]["C"], "class_weight": t["hp"]["class_weight"], "tau": t["tau"],
+             "model_macro_f1": t["model"]["macro_f1"],
+             "model_restricted_recall": t["model"]["restricted_recall"],
+             "model_false_refusal": t["model"]["false_refusal"],
+             "hybrid_restricted_recall": t["hybrid"]["restricted_recall"],
+             "hybrid_false_refusal": t["hybrid"]["false_refusal"],
+             "hybrid_macro_f1": t["hybrid"]["macro_f1"]} for t in trials]
+
+
+def model_meta(sel, dataset_version_: dict) -> dict:
+    """What the stored model has to carry to be interpretable six months from now."""
+    best = sel["winner"]["trial"]
+    return {"hyperparameters": best["hp"], "tau": best["tau"], "strategy": sel["winner"]["strategy"],
+            "trained_on": "data/scope/train.jsonl",
+            "dataset_version": dataset_version_, "labels_reviewed": False,
+            "embedding_model": "all-MiniLM-L6-v2 (chromadb DefaultEmbeddingFunction)",
+            "acceptance": f"max restricted_recall s.t. false_refusal <= {sel['max_false_refusal']}"}
+
+
 # ---------------------------------------------------------------- latency
 def latency_ms(model, questions, n=40):
     """End to end as the guard would run it: embed one question, then classify. Reported separately because
@@ -171,8 +241,6 @@ def main() -> int:
     ap.add_argument("--project", default=os.getenv("WANDB_PROJECT", "betterpaws-scope-classifier"))
     a = ap.parse_args()
 
-    from sklearn.linear_model import LogisticRegression
-
     train, val = read_split("train"), read_split("val")
     print(f"  train {len(train)}  val {len(val)}")
     Xtr = embed([r["question"] for r in train], "train")
@@ -185,46 +253,19 @@ def main() -> int:
     print(f"  A rules   macro_f1={rules_m['macro_f1']}  restricted_recall={rules_m['restricted_recall']}  "
           f"false_refusal={rules_m['false_refusal']}")
 
-    # ---- sweep on val only
-    grid = [{"C": c, "class_weight": cw} for c in (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
-            for cw in (None, "balanced")]
-    taus = [0.0, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
-    trials = []
-    for hp in grid:
-        clf = LogisticRegression(max_iter=3000, C=hp["C"], class_weight=hp["class_weight"])
-        clf.fit(Xtr, ytr)
-        m = ScopeModel.from_sklearn(clf, {"hyperparameters": hp})
-        mv = metrics(yva, model_labels(m, Xva))
-        for tau in taus:
-            hv = metrics(yva, hybrid_labels(m, Xva, rules_val, tau))
-            trials.append({"hp": hp, "tau": tau, "model": mv, "hybrid": hv, "_m": m})
-    print(f"  swept {len(grid)} hyper-parameter settings x {len(taus)} thresholds = {len(trials)} trials")
-
-    # ---- acceptance criterion, fixed in advance, applied ACROSS strategies
-    # "maximise restricted recall subject to false refusal <= 0.05". The criterion says nothing about which
-    # of the three guards wins, so all of them compete: picking the best hybrid and calling it the answer
-    # would hide a model-only configuration that beats it on both numbers.
-    candidates = []
-    for t in trials:
-        for strategy in ("model", "hybrid"):
-            m = t[strategy]
-            candidates.append({"strategy": strategy, "trial": t, "metrics": m,
-                               "eligible": m["false_refusal"] <= MAX_FALSE_REFUSAL})
-    eligible = [c for c in candidates if c["eligible"]]
-    pool = eligible or candidates
-    winner = max(pool, key=lambda c: (c["metrics"]["restricted_recall"], c["metrics"]["macro_f1"],
-                                      -c["metrics"]["false_refusal"]))
-    if not eligible:
+    # ---- sweep on val only, then apply the acceptance criterion fixed in advance
+    trials = sweep(Xtr, ytr, Xva, yva, rules_val)
+    print(f"  swept {len(DEFAULT_GRID)} hyper-parameter settings x {len(DEFAULT_TAUS)} thresholds "
+          f"= {len(trials)} trials")
+    sel = select(trials)
+    winner = sel["winner"]
+    if not sel["met_acceptance"]:
         print(f"  WARNING no configuration met false_refusal <= {MAX_FALSE_REFUSAL}; reporting the best anyway")
     best = winner["trial"]
     chosen_strategy = winner["strategy"]
     model = best["_m"]
     tau = best["tau"]
-    model.meta = {"hyperparameters": best["hp"], "tau": tau, "strategy": chosen_strategy,
-                  "trained_on": "data/scope/train.jsonl",
-                  "dataset_version": dataset_version(), "labels_reviewed": False,
-                  "embedding_model": "all-MiniLM-L6-v2 (chromadb DefaultEmbeddingFunction)",
-                  "acceptance": f"max restricted_recall s.t. false_refusal <= {MAX_FALSE_REFUSAL}"}
+    model.meta = model_meta(sel, dataset_version())
 
     model_m, hybrid_m = best["model"], best["hybrid"]
     lat = latency_ms(model, [r["question"] for r in val])
@@ -236,20 +277,17 @@ def main() -> int:
     print(f"  latency   embed p50 {lat['embed_p50_ms']}ms + classify p50 {lat['classify_p50_ms']}ms")
     print(f"  SELECTED  {chosen_strategy}  (restricted_recall={winner['metrics']['restricted_recall']}, "
           f"false_refusal={winner['metrics']['false_refusal']}, macro_f1={winner['metrics']['macro_f1']}) "
-          f"from {len(eligible)}/{len(candidates)} configurations meeting the criterion")
+          f"from {sel['n_eligible']}/{sel['n_candidates']} configurations meeting the criterion")
 
     results = {"dataset_version": dataset_version(), "labels_reviewed": False,
                "acceptance_criterion": f"max restricted_recall s.t. false_refusal <= {MAX_FALSE_REFUSAL}",
                "selected": {"strategy": chosen_strategy, "hyperparameters": best["hp"], "tau": tau,
-                            "met_acceptance": bool(eligible),
-                            "eligible_configurations": len(eligible), "configurations_tried": len(candidates)},
+                            "met_acceptance": sel["met_acceptance"],
+                            "eligible_configurations": sel["n_eligible"],
+                            "configurations_tried": sel["n_candidates"]},
                "val": {"rules": rules_m, "model": model_m, "hybrid": hybrid_m},
                "latency": lat,
-               "sweep": [{"C": t["hp"]["C"], "class_weight": t["hp"]["class_weight"], "tau": t["tau"],
-                          "model_macro_f1": t["model"]["macro_f1"],
-                          "hybrid_restricted_recall": t["hybrid"]["restricted_recall"],
-                          "hybrid_false_refusal": t["hybrid"]["false_refusal"],
-                          "hybrid_macro_f1": t["hybrid"]["macro_f1"]} for t in trials]}
+               "sweep": sweep_rows(trials)}
 
     if a.final:
         print("\n  --final: scoring the held-out sets. Use these numbers once; do not tune after seeing them.")
