@@ -1,6 +1,13 @@
 # Scope classifier: model recommendation and experiment plan
 
-Milestone 3 training project. The dataset is built (`data/scope/`); **no model has been trained**.
+Milestone 3 training project.
+
+> **Trained and measured.** Results are in
+> [`src/model-training/RESULTS.md`](../src/model-training/RESULTS.md). Two predictions below turned out
+> wrong and are corrected there: the hybrid was expected to win (model-only dominates it), and the guard
+> was predicted at "single-digit milliseconds" (classification is 0.03 ms, but the embedding it needs costs
+> ~52 ms unless shared with retrieval). The reasoning is kept as written so the predictions can be checked
+> against the outcome.
 
 ## The case for training one
 
@@ -41,7 +48,7 @@ Why this and not something larger:
 | Constraint | How this fits |
 |---|---|
 | **CPU inference** | `bp-rag` runs `--cpu=2`, no GPU. MiniLM is 22M parameters and already loads in that image — embedding one short question is ~5-10 ms, and a 5-class linear head over 384 dimensions is a single matrix multiply. |
-| **Nothing new in the image** | The MiniLM ONNX model is **already baked in** (`src/rag-service/Dockerfile`) for retrieval. The classifier adds a ~8 KB coefficient matrix, not a model. Image size, cold start and the warm-up path are unchanged. |
+| **Nothing new in the image** | The MiniLM ONNX model is **already baked in** (`src/rag-service/Dockerfile`) for retrieval. The classifier adds a coefficient matrix, not a model — 52 KB as indented JSON, 5 x 384 floats plus 5 intercepts. Image size, cold start and the warm-up path are unchanged. |
 | **Latency budget** | The guard runs *before* retrieval on every Ask. Ask is ~3 s warm, of which reranking is already ~1 s. A guard must cost single-digit milliseconds; a transformer classifier at 50-200 ms/query on CPU would be a visible regression. |
 | **Training cost** | Seconds on a laptop. No GPU, no Vertex AI training job, no quota. Fits the "do not run billable training" constraint permanently, not just for this task. |
 | **961 training rows** | Far too few to fine-tune a transformer without overfitting. A linear probe on frozen embeddings is the standard answer at this scale and degrades gracefully. |
@@ -73,8 +80,9 @@ question → MiniLM (ONNX, already in the image) → 384-d → logistic regressi
 | **B — model only** | classifier label; `in_scope` means answer. |
 | **C — hybrid** | refuse if **either** the rules refuse **or** the classifier refuses with p ≥ τ. Rules are a floor the model can only add to. |
 
-C is the one expected to ship: the rules' 0.015 false-refusal rate is good, and a union can only improve
-recall, at some cost in false refusals. That trade is the experiment.
+C was expected to ship: the rules' low false-refusal rate looked like a free floor, and a union can only
+improve recall. **It did not.** The union added no recall — the model already catches everything the rules
+do — and inherited their false refusals. See RESULTS.md.
 
 ### Metrics
 

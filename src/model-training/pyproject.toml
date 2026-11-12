@@ -1,0 +1,22 @@
+[project]
+name = "betterpaws-model-training"
+version = "0.1.0"
+description = "Train the scope classifier: MiniLM embeddings + logistic regression"
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb==0.6.3",          # same pin as data-processor and rag-service: identical MiniLM weights
+    "scikit-learn==1.5.2",
+    "numpy>=1.26,<2",
+    "wandb==0.18.7",
+    # the rule baseline is src/rag-service/app.py, which imports retrieval.py; these are what that needs.
+    # Cheaper than duplicating scope() here, and a copy would drift from the guard it is compared against.
+    "rank-bm25==0.2.2",
+    "fastapi>=0.115",
+    "pydantic>=2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

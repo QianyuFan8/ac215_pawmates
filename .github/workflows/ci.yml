@@ -32,5 +32,5 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: Unit tests (each container's tests/ folder)
         run: |
-          for S in data-collector data-processor rag-service api-service deployment; do (cd src/$S && uv run pytest -q); done
+          for S in data-collector data-processor rag-service api-service deployment model-training; do (cd src/$S && uv run pytest -q); done
           bash src/frontend-app/tests/check_static.sh
