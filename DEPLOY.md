@@ -28,7 +28,7 @@ jobs: bp-kb-load (knowledge base → chromadb)   betterpaws-seed (schema + demo 
 | `bp-rag` | `rag` (FastAPI) | service | private: only `bp-api` | `bp-rag` | 2 CPU, 2 GiB, 0–2 instances |
 | `bp-chromadb` | `chromadb/chroma:0.6.3` | service | private: only `bp-rag` | `bp-chroma` | 1 CPU, 1 GiB, exactly 1 instance |
 | `bp-kb-load` | `data-processor` | job | — | `bp-rag` | chunk + embed + load the knowledge base |
-| `betterpaws-seed` | `api` | job | — | `bp-api` | schema + demo user/pet + case01 → visit report |
+| `betterpaws-seed` | `api` | job | — | `bp-api` | schema + demo households (case01, case11–13) → visit reports |
 
 Compared with `docker compose up` on the VM: Postgres becomes **Cloud SQL**, the chromadb container becomes
 a Cloud Run service, `kb-preprocess` + `kb-embed-load` become the `bp-kb-load` job and `case-ingest` becomes
@@ -99,10 +99,11 @@ without `seed`):
 | `urls` | print the URLs | |
 | `smoke` | `curl` `/health`, `/api/me`, `/api/ask` on the deployed API | |
 
-`seed` creates the tables (and applies `db/init/003+` migrations to an existing database), then runs Rita's
-household through the agent into Cloud SQL: case01 (Mimi, 12 voice notes, audio in Cloud Storage) and case11
-(Pepper, 14 notes by Rita, her partner Dan and a pet sitter), each with a visit report. A case already loaded is
-skipped. Use `SEED_CASE=case03` (any case, or several: `case01+case11+case12`) or `SEED_USE_ASR=1` (transcribe with
+`seed` creates the tables (and applies `db/init/003+` migrations to an existing database), then runs the demo
+households through the agent into Cloud SQL: case01 (Mimi, 12 voice notes, audio in Cloud Storage), case11
+(Pepper, 14 notes by Rita, her partner Dan and a pet sitter), case12 (Bramble, Leo and Ana, Mia viewer) and case13
+(Juniper, Kenji and a pet sitter, Omar viewer), each with a visit report (~5 min). A case already loaded is
+skipped. Use `SEED_CASE=case03` (any case, or several: `case01+case03`) or `SEED_USE_ASR=1` (transcribe with
 Speech-to-Text) to change it, e.g. `SEED_CASE=case03 bash src/deployment/deploy_cloudrun.sh seed`.
 After an agent fix, `SEED_RESET=1 bash src/deployment/deploy_cloudrun.sh seed` deletes that pet's messages, events,
 pending questions and reports and replays the case (the user, groups and Ask history stay).
@@ -208,7 +209,7 @@ the deployment changes (no setting is edited by hand in the console).
 | bp-rag | `CHROMA_URL` = the bp-chromadb URL, `RAG_COLLECTION=care_kb`, `RAG_MODE=rerank`, `RAG_MIN_SCORE=0.35`, `EMBED_BACKEND=default`, `LLM_REASONING_EFFORT=minimal` (Gemini skips its thinking phase), `RAG_WARMUP=sync` (load models during startup, when the CPU is not throttled), `LOG_FORMAT=json`, Gemini |
 | bp-chromadb | `ANONYMIZED_TELEMETRY=FALSE` |
 | job `bp-kb-load` (runs as `bp-rag`) | `CHROMA_URL`, `RAG_COLLECTION=care_kb`, `EMBED_BACKEND=default`, `ARTIFACTS_DIR=/tmp/artifacts` |
-| job `betterpaws-seed` (runs as `bp-api`) | everything bp-api has, plus `SEED_CASE=case01+case11`, `SEED_USE_ASR=0`, `SEED_RESET=0` |
+| job `betterpaws-seed` (runs as `bp-api`) | everything bp-api has, plus `SEED_CASE=case01+case11+case12+case13`, `SEED_USE_ASR=0`, `SEED_RESET=0` |
 
 The service URLs (`CHROMA_URL`, `RAG_URL`, `API_URL`) are looked up with `gcloud run services describe` at deploy
 time, which is why the steps run in order: chroma → rag → api → frontend.

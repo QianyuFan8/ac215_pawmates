@@ -54,8 +54,9 @@ apart with different volumes and call it a conflict.
 Every case has `pet_profile.json`, `messages.jsonl`, the hand-written `gold_spec.json` and the four gold files built
 from it, plus one WAV per note in `audio/` and `audio_manifest.jsonl`: 16 kHz mono, Kokoro-82M TTS
 (`tools/generate_audio.py`), a different voice per owner so speech-to-text is tested on more than one voice.
-Load into the app with `SEED_CASE=<case>` (case-ingest), or several at once: `SEED_CASE=case01+case11` (the default)
-loads Rita's household - Mimi and Pepper - with Dan and Sam as Pepper's other caregivers. In the database a note's id
+Load into the app with `SEED_CASE=<case>` (case-ingest), or several at once: `SEED_CASE=case01+case11` loads Rita's
+household - Mimi and Pepper - with Dan and Sam as Pepper's other caregivers; the default, `case01+case11+case12+case13`, adds
+Bramble's and Juniper's households. In the database a note's id
 is `<message_id>-<case>` (`m03-case11`), since every case numbers its notes from m01.
 
 ## case01 - Mimi, 13 y, feline CKD (split: dev)
