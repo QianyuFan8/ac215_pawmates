@@ -24,6 +24,7 @@ CPU only. Nothing here requests an accelerator, and the default machine is the s
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -129,6 +130,28 @@ def build_pipeline(image: str):
     return pipe
 
 
+# ---------------------------------------------------------------- credentials
+def credentials():
+    """Application Default Credentials if they exist, otherwise the token gcloud already holds.
+
+    `gcloud auth login` does NOT create ADC - that is a second, separate browser flow
+    (`gcloud auth application-default login`). Everything else in this repo authenticates as the gcloud
+    CLI, so requiring a different credential just for this one script would be a trap for whoever runs it
+    next. The fallback token is short-lived (about an hour), which is ample for submitting a run but is the
+    reason `--wait` on a long run should use ADC.
+    """
+    import google.auth
+    try:
+        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        return creds, "application default credentials"
+    except Exception:
+        from google.oauth2.credentials import Credentials
+        r = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True)
+        if r.returncode != 0:
+            sys.exit("  no credentials: run `gcloud auth login` (or `gcloud auth application-default login`)")
+        return Credentials(token=r.stdout.strip()), "gcloud access token (expires in ~1h)"
+
+
 # ---------------------------------------------------------------- CLI
 def do_compile(a) -> int:
     out = Path(a.out)
@@ -162,11 +185,14 @@ def do_run(a) -> int:
         print("  --dry-run: compiled only, nothing submitted")
         return 0
 
-    aiplatform.init(project=a.project, location=a.region, staging_bucket=f"gs://{a.bucket}")
+    creds, how = credentials()
+    print(f"  credentials    {how}")
+    aiplatform.init(project=a.project, location=a.region, staging_bucket=f"gs://{a.bucket}",
+                    credentials=creds)
     job = aiplatform.PipelineJob(display_name=PIPELINE_NAME, template_path=str(template),
                                  pipeline_root=pipeline_root, parameter_values=params,
                                  job_id=run_name, enable_caching=not a.no_cache,
-                                 project=a.project, location=a.region)
+                                 project=a.project, location=a.region, credentials=creds)
     job.submit(service_account=a.service_account or None)
     print(f"\n  submitted: {job.resource_name}")
     print(f"  console:   https://console.cloud.google.com/vertex-ai/locations/{a.region}/pipelines/runs/"
@@ -175,6 +201,23 @@ def do_run(a) -> int:
         job.wait()
         print(f"  final state: {job.state}")
         return 0 if "SUCCEEDED" in str(job.state) else 1
+    return 0
+
+
+def do_status(a) -> int:
+    """`gcloud ai pipeline-jobs` does not exist in every gcloud version, so this goes through the SDK."""
+    from google.cloud import aiplatform
+
+    creds, how = credentials()
+    aiplatform.init(project=a.project, location=a.region, credentials=creds)
+    jobs = aiplatform.PipelineJob.list(order_by="create_time desc", project=a.project, location=a.region,
+                                       credentials=creds)[:a.limit]
+    if not jobs:
+        print(f"  no pipeline runs in {a.project}/{a.region}")
+        return 0
+    for j in jobs:
+        print(f"  {j.name:28} {str(j.state).replace('PipelineState.PIPELINE_STATE_', ''):10} "
+              f"{j.create_time:%Y-%m-%d %H:%M}")
     return 0
 
 
@@ -213,6 +256,12 @@ def build_parser():
     r.add_argument("--wait", action="store_true", help="block until the run finishes")
     r.add_argument("--dry-run", action="store_true")
     r.set_defaults(fn=do_run)
+
+    s_ = sub.add_parser("status", help="list recent pipeline runs")
+    s_.add_argument("--project", default=os.getenv("GCP_PROJECT"), required=not os.getenv("GCP_PROJECT"))
+    s_.add_argument("--region", default=os.getenv("GCP_REGION", DEFAULT_REGION))
+    s_.add_argument("--limit", type=int, default=10)
+    s_.set_defaults(fn=do_status)
     return ap
 
 

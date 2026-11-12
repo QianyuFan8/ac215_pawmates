@@ -55,13 +55,22 @@ setup() {
   say "bucket gs://$BUCKET"
   $G storage buckets describe "gs://$BUCKET" >/dev/null 2>&1 ||
     $G storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access
+  local num; num="$($G projects describe "$PROJECT_ID" --format='value(projectNumber)')"
   # Vertex runs each step as this service account; it needs to read the image and read/write the bucket.
-  local sa; sa="$($G projects describe "$PROJECT_ID" --format='value(projectNumber)')-compute@developer.gserviceaccount.com"
-  say "service account $sa"
+  local sa="${num}-compute@developer.gserviceaccount.com"
+  say "step service account $sa"
   $G projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$sa" \
      --role=roles/aiplatform.user --condition=None >/dev/null
   $G storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$sa" \
      --role=roles/storage.objectAdmin >/dev/null
+  # The Vertex *service agent* pulls the image before any step runs, and it is a different account from the
+  # one the steps run as. Without this the run is created and then fails immediately with
+  # "does not have permission to access Artifact Registry repository" - which reads like a bug in the
+  # pipeline and is not.
+  local agent="service-${num}@gcp-sa-aiplatform-cc.iam.gserviceaccount.com"
+  say "service agent $agent"
+  $G artifacts repositories add-iam-policy-binding betterpaws --location="$REGION" \
+     --member="serviceAccount:$agent" --role=roles/artifactregistry.reader >/dev/null
   echo "  ok"
 }
 
@@ -93,9 +102,9 @@ submit() {
 }
 
 status() {
+  # through the SDK: `gcloud ai pipeline-jobs` does not exist in every gcloud version
   say "recent pipeline runs"
-  $G ai pipeline-jobs list --region="$REGION" --limit=10 \
-     --format='table(displayName,state,createTime.date("%Y-%m-%d %H:%M"),name.basename())'
+  wf status --project "$PROJECT_ID" --region "$REGION"
 }
 
 fetch() {

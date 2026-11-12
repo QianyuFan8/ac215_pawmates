@@ -45,6 +45,15 @@ gcloud auth login
 PROJECT_ID=your-project bash src/workflow/run_pipeline.sh all
 ```
 
+**On credentials.** `gcloud auth login` does *not* create Application Default Credentials — that is a
+second, separate browser flow. Rather than make that a prerequisite, `pipeline.py` uses ADC when they exist
+and otherwise falls back to the token `gcloud` already holds, printing which it used. The fallback token
+lasts about an hour: ample to submit a run, but `--wait` on a long one should use ADC:
+
+```bash
+gcloud auth application-default login     # optional; only --wait on a long run needs it
+```
+
 That is `setup` → `build` → `compile` → `submit --wait`. Each step also runs on its own:
 
 ```bash
@@ -72,6 +81,19 @@ bash src/workflow/run_pipeline.sh fetch      # download the latest run's results
 --service-account`), so nothing about the project is baked into the pipeline definition. The one exception
 is the **image**, which is fixed at compile time because KFP cannot parameterise a container image at run
 time — which is a feature here: the compiled YAML always names the exact image its numbers came from.
+
+### Two accounts, not one
+
+`setup` grants two different service accounts, and missing either produces a confusing failure:
+
+| | |
+|---|---|
+| `PROJECT_NUMBER-compute@developer.gserviceaccount.com` | runs each **step**; needs `aiplatform.user` and object access to the bucket |
+| `service-PROJECT_NUMBER@gcp-sa-aiplatform-cc.iam.gserviceaccount.com` | the Vertex **service agent**; pulls the image before any step runs, so it needs `artifactregistry.reader` on the repo |
+
+Without the second one the run is *created* and then fails immediately with `does not have permission to
+access Artifact Registry repository`, which reads like a bug in the pipeline and is not. This is what the
+first attempted run here failed on.
 
 ### Why Cloud Build
 
