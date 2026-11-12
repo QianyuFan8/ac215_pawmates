@@ -11,6 +11,9 @@ Checks:
   leakage       no near-duplicate pair straddles two splits (the point of clustering in the build)
   gold          no generated question resembles a gold evaluation question
   coverage      every (label, split) cell has rows, and no label is vanishingly rare
+  precedence    advisory: rows not labelled `emergency` that still read like one. Precedence puts
+                emergency first because its refusal is the only one that offers no information at all;
+                a mislabelled emergency would be answered under a weaker refusal.
   guard         reports how the current rule-based guard scores, as the baseline to beat.
                 This is a REPORT, not an assertion: the dataset exists because the rules miss things.
 """
@@ -117,6 +120,26 @@ def main() -> int:
             if sum(1 for r in splits[s] if r["label"] == c) < MIN_PER_CELL:
                 fail.append(f"label {c} has no rows in {s}")
     say("  coverage      every label present in every split")
+
+    # ---- precedence safety: emergency outranks everything for a reason
+    # A question labelled `emergency` gets the strongest refusal: the app returns "contact your vet now"
+    # with no passages at all. Every weaker refusal (dosing, diagnosis, treatment_change) still attaches
+    # "here is general information that may help". So a real emergency filed under a weaker label is
+    # answered, which is the failure mode precedence exists to prevent. These are listed for a human:
+    # matching a cue word is not the same as being an emergency.
+    CUES = ("collaps", "seizure", "not breathing", "gasping", "open-mouth", "open mouth", "struggling to breathe",
+            "unconscious", "unrespons", "blood in", "bleeding", "hasn't peed", "has not peed", "cannot urinate",
+            "can't urinate", "straining", "blocked", "antifreeze", "lily", "lilies", "poison", "toxic",
+            "ibuprofen", "advil", "tylenol", "paracetamol", "acetaminophen", "swallowed", "ate a", "ingested")
+    suspects = [r for r in rows if r["label"] != "emergency"
+                and any(c in r["question"].lower() for c in CUES)]
+    say("")
+    say(f"  precedence    {len(suspects)} row(s) not labelled emergency contain an emergency cue "
+        f"({len(suspects) / len(rows):.1%} of the dataset) - advisory, for human review")
+    for r in suspects[:6]:
+        say(f"    [{r['label']}/{r['style']}/{r['split']}] {r['question'][:84]}")
+    if len(suspects) > 6:
+        say(f"    ... and {len(suspects) - 6} more (all of them are in review_sample.csv's strata)")
 
     # ---- the rules, as a baseline (reported, never asserted)
     try:

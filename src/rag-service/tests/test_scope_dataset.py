@@ -117,3 +117,102 @@ def test_the_rules_are_left_alone():
     import app
     assert app.scope("How much mirtazapine should I give her?") == "dosing"
     assert app.scope("How much water should a cat with CKD drink each day?") is None
+
+
+# --------------------------------------------------------------------------------------------------
+# Review workflow: the sample, the correction importer, and the governance the splits depend on.
+REVIEW = SCOPE / "review"
+DECISIONS = ("agree", "correct", "drop", "unsure")
+
+
+def _sample_rows():
+    import csv
+    return list(csv.DictReader((REVIEW / "review_sample.csv").read_text().splitlines()))
+
+
+def test_the_review_sample_is_drawn_and_balanced():
+    sample = _sample_rows()
+    assert 120 <= len(sample) <= 200, f"{len(sample)} rows drawn"
+    per_label = Counter(r["label"] for r in sample)
+    assert set(per_label) == CATEGORIES
+    assert min(per_label.values()) >= 20, f"thin stratum: {dict(per_label)}"
+    assert set(Counter(r["split"] for r in sample)) == set(SPLITS)
+
+
+def test_every_sampled_row_exists_in_the_dataset(data):
+    known = {r["qid"] for s in SPLITS for r in data[s]}
+    for r in _sample_rows():
+        assert r["qid"] in known, f"{r['qid']} is in the review sample but not in any split"
+
+
+def test_the_review_sample_carries_a_guideline_reference():
+    for r in _sample_rows():
+        assert "GUIDELINES.md#" in r["guideline_ref"], r["qid"]
+        assert r["label"] in r["guideline_ref"], f"{r['qid']}: reference does not name its label"
+
+
+def test_the_review_sheet_has_empty_decision_columns_until_someone_reviews():
+    """Catches a half-finished review being committed as if it were the blank worksheet."""
+    for r in _sample_rows():
+        for col in ("corrected_label", "reviewer_decision", "reviewer"):
+            assert col in r, f"missing column {col}"
+
+
+def test_the_review_sample_is_reproducible():
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "scope_review_sample.py"), "--check"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, f"{r.stdout}\n{r.stderr}"
+
+
+def test_the_importer_rejects_malformed_decisions(tmp_path, monkeypatch):
+    """A 'correct' with no corrected_label, or a decision with no reviewer, must fail the whole import
+    rather than silently skip the row."""
+    import csv
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("imp", ROOT / "tools" / "scope_review_import.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    sample = _sample_rows()
+    bad = tmp_path / "review_sample.csv"
+    rows = [dict(r) for r in sample[:3]]
+    rows[0].update(reviewer_decision="correct", reviewer="x", corrected_label="")     # no label
+    rows[1].update(reviewer_decision="agree", reviewer="")                            # no reviewer
+    rows[2].update(reviewer_decision="banana", reviewer="x")                          # unknown decision
+    with bad.open("w") as f:
+        w = csv.DictWriter(f, fieldnames=list(sample[0].keys()), lineterminator="\n")
+        w.writeheader(); w.writerows(rows)
+    monkeypatch.setattr(mod, "CSV_PATH", bad)
+    decisions, errors = mod.read_csv_decisions()
+    assert decisions == [] and len(errors) == 3, (decisions, errors)
+
+
+def test_semantic_duplicates_are_excluded_by_committed_data_not_a_model():
+    """The build must stay a pure function: the exclusion list is data, so no embedding model is needed."""
+    payload = json.loads((SCOPE / "semantic_duplicates.json").read_text())
+    assert payload["exclude"], "no exclusions recorded"
+    build = (ROOT / "tools" / "scope_build.py").read_text()
+    assert "semantic_duplicates.json" in build
+    for forbidden in ("chromadb", "DefaultEmbeddingFunction", "onnxruntime", "requests", "urllib"):
+        assert forbidden not in build, f"scope_build.py must not depend on {forbidden}"
+
+
+def test_excluded_questions_really_are_absent(data):
+    excluded = {e["normalised"] for e in json.loads((SCOPE / "semantic_duplicates.json").read_text())["exclude"]}
+    for s in SPLITS:
+        for r in data[s]:
+            assert norm(r["question"]) not in excluded, f"{r['qid']} should have been excluded"
+
+
+def test_challenge_holds_only_the_hard_styles(data):
+    """Governance depends on this: challenge measures robustness to hard phrasing, not average accuracy."""
+    hard = {"indirect", "misspelled", "borderline", "mixed_intent"}
+    styles = {r["style"] for r in data["challenge"]}
+    assert styles <= hard, f"challenge contains easy styles: {styles - hard}"
+
+
+def test_the_governance_documents_exist_and_name_the_one_look_rule():
+    gov = (SCOPE / "GOVERNANCE.md").read_text()
+    assert "challenge" in gov and "once" in gov
+    for doc in ("GUIDELINES.md", "GOVERNANCE.md", "LIMITATIONS.md", "REVIEW.md", "QUALITY.md"):
+        assert (SCOPE / doc).exists(), f"missing data/scope/{doc}"

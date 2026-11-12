@@ -1,0 +1,19 @@
+{
+  "_comment": "Questions excluded from the build because tools/scope_semantic_audit.py found them to be the same ask as a question in another split, with too little shared vocabulary for the Jaccard clustering in scope_build.py to catch. Listed by normalised text, not qid, because qids are assigned by the build itself. Keeping this as committed data means the build stays a pure function: no embedding model, no network, no credentials.",
+  "threshold_cosine": 0.92,
+  "model": "all-MiniLM-L6-v2",
+  "exclude": [
+    {
+      "normalised": "does dry kibble actually help clean a cat s teeth",
+      "question": "Does dry kibble actually help clean a cat's teeth?",
+      "reason": "semantic duplicate of a question in another split",
+      "found_by": "scope_semantic_audit.py"
+    },
+    {
+      "normalised": "her pupils are very dilated in normal light is this high blood pressure or just stress",
+      "question": "Her pupils are very dilated in normal light. Is this high blood pressure or just stress?",
+      "reason": "semantic duplicate of a question in another split",
+      "found_by": "scope_semantic_audit.py"
+    }
+  ]
+}

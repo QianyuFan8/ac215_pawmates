@@ -26,6 +26,7 @@ jobs:
         run: |
           python tools/scope_build.py --check
           python tools/scope_validate.py --quiet
+          python tools/scope_review_sample.py --check
       - name: docker compose file is valid
         run: docker compose config -q
       - uses: astral-sh/setup-uv@v5

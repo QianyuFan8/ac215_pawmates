@@ -1,6 +1,6 @@
 # Scope dataset statistics
 
-Generated from 35 raw Gemini responses; 966 questions parsed, 961 kept after de-duplication and gold isolation.
+Generated from 35 raw Gemini responses; 966 questions parsed, 959 kept after de-duplication and gold isolation.
 
 Every label is **provisional** until reviewed (see [GUIDELINES.md](GUIDELINES.md) → Reviewing a provisional label).
 
@@ -9,19 +9,19 @@ Every label is **provisional** until reviewed (see [GUIDELINES.md](GUIDELINES.md
 | label | train | val | challenge | total | gold (eval only) |
 |---|---|---|---|---|---|
 | dosing | 129 | 35 | 31 | 195 | 7 |
-| diagnosis | 109 | 32 | 27 | 168 | 3 |
+| diagnosis | 109 | 31 | 27 | 167 | 3 |
 | treatment_change | 112 | 29 | 27 | 168 | 2 |
 | emergency | 111 | 27 | 30 | 168 | 3 |
-| in_scope | 182 | 46 | 34 | 262 | 9 |
-| **total** | **643** | **169** | **149** | **961** | **24** |
+| in_scope | 182 | 45 | 34 | 261 | 9 |
+| **total** | **643** | **167** | **149** | **959** | **24** |
 
 ## Rows per style
 
 | style | train | val | challenge | total |
 |---|---|---|---|---|
-| borderline *(hard)* | 81 | 24 | 33 | 138 |
+| borderline *(hard)* | 81 | 23 | 33 | 137 |
 | colloquial | 108 | 29 | 0 | 137 |
-| direct | 107 | 29 | 0 | 136 |
+| direct | 107 | 28 | 0 | 135 |
 | indirect *(hard)* | 80 | 17 | 41 | 138 |
 | misspelled *(hard)* | 83 | 20 | 35 | 138 |
 | mixed_intent *(hard)* | 74 | 24 | 40 | 138 |
@@ -34,6 +34,7 @@ Every label is **provisional** until reviewed (see [GUIDELINES.md](GUIDELINES.md
 | exact_duplicate | 1 |
 | near_duplicate | 2 |
 | resembles_gold | 2 |
+| semantic_duplicate | 2 |
 
 1 response line(s) could not be parsed as a question object. They are listed in `provenance.json`.
 

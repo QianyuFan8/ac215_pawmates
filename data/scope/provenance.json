@@ -5,12 +5,13 @@
     "emergency__indirect.json: {\"summary_of_reasoning\": \"We identified and formulated indirect queries that des"
   ],
   "dropped": {
+    "semantic_duplicate": 2,
     "resembles_gold": 2,
     "exact_duplicate": 1,
     "near_duplicate": 2
   },
-  "clusters": 961,
-  "kept": 961,
+  "clusters": 959,
+  "kept": 959,
   "near_dup_threshold": 0.8,
   "gold_similarity_threshold": 0.6
 }

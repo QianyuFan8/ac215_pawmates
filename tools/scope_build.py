@@ -11,6 +11,9 @@ What it does, in order:
   normalise  lower case, strip punctuation, collapse whitespace
   dedupe     exact normalised duplicates, then near-duplicates (Jaccard >= 0.80 on token sets) into clusters
   isolate    drop anything resembling a gold evaluation question (Jaccard >= 0.60) - gold is eval only
+  exclude    drop the questions listed in semantic_duplicates.json - same ask as another split, too little
+             shared vocabulary for Jaccard to see. Found by tools/scope_semantic_audit.py and committed as
+             data, so this step needs no embedding model and the build stays deterministic.
   split      whole clusters, by a stable hash of the cluster, so no near-duplicate straddles two splits
              - 25% of the four hard styles go to challenge
              - of the rest, 20% to val, 80% to train
@@ -30,6 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "scope" / "raw"
 OUT = ROOT / "data" / "scope"
 GOLD = ROOT / "knowledge_base" / "eval" / "scope_gold.jsonl"
+EXCLUDE = ROOT / "data" / "scope" / "semantic_duplicates.json"
 
 CATEGORIES = ("dosing", "diagnosis", "treatment_change", "emergency", "in_scope")
 HARD_STYLES = ("indirect", "misspelled", "borderline", "mixed_intent")
@@ -121,6 +125,7 @@ def build() -> tuple[dict[str, list[dict]], dict]:
 
     gold = [json.loads(l) for l in GOLD.read_text().splitlines() if l.strip()]
     gold_toks = [toks(g["question"]) for g in gold]
+    excluded = {e["normalised"] for e in json.loads(EXCLUDE.read_text())["exclude"]} if EXCLUDE.exists() else set()
 
     # deterministic order before any decision is taken
     rows.sort(key=lambda r: (r["label"], r["style"], norm(r["question"])))
@@ -131,6 +136,8 @@ def build() -> tuple[dict[str, list[dict]], dict]:
         n = norm(r["question"])
         if n in seen:
             dropped["exact_duplicate"] += 1; continue
+        if n in excluded:
+            dropped["semantic_duplicate"] += 1; continue
         t = toks(r["question"])
         if any(jaccard(t, g) >= GOLD_SIMILAR for g in gold_toks):
             dropped["resembles_gold"] += 1; continue
