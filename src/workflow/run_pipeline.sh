@@ -75,14 +75,12 @@ setup() {
 }
 
 build() {
+  # Via cloudbuild.yaml, not `--tag`: `--tag` requires a Dockerfile at the root of the build context and
+  # ours is at src/model-training/Dockerfile, so it fails with "Dockerfile required when specifying --tag".
+  # The config also lets GIT_SHA reach the image, which `--tag` cannot do.
   say "Cloud Build $REGISTRY/$IMAGE_NAME:$TAG (linux/amd64)"
-  $G builds submit --tag "$REGISTRY/$IMAGE_NAME:$TAG" \
-     --machine-type=e2-highcpu-8 --timeout=30m \
-     --substitutions=_GIT_SHA="$TAG" --suppress-logs 2>&1 | tail -20 ||
-  { # --tag ignores build args, so GIT_SHA is stamped by the inline config below when it matters
-    echo "  plain --tag build failed; retrying with an inline config" >&2
-    $G builds submit --config=src/workflow/cloudbuild.yaml \
-       --substitutions=_IMAGE="$REGISTRY/$IMAGE_NAME:$TAG",_GIT_SHA="$TAG" --timeout=30m; }
+  $G builds submit --config=src/workflow/cloudbuild.yaml --timeout=30m \
+     --substitutions=_IMAGE="$REGISTRY/$IMAGE_NAME:$TAG",_GIT_SHA="$TAG"
   $G artifacts docker images describe "$REGISTRY/$IMAGE_NAME:$TAG" --format='value(image_summary.digest)'
 }
 
@@ -109,13 +107,17 @@ status() {
 
 fetch() {
   say "artifacts of the most recent run"
-  local root; root="gs://$BUCKET/pipeline-root"
-  $G storage ls "$root/**/results.json" 2>/dev/null | tail -3
-  local latest; latest=$($G storage ls "$root/**/results.json" 2>/dev/null | tail -1)
+  local root="gs://$BUCKET/pipeline-root"
+  # grep -v wandb: an offline W&B run directory also contains a results.json, and it is ZERO BYTES -
+  # wandb saves files by symlinking them, and gcsfuse has no symlinks, so the copy lands empty. The real
+  # file is its sibling in the step's output directory.
+  local latest
+  latest=$($G storage ls "$root/**/results.json" 2>/dev/null | grep -v '/wandb/' | tail -1)
   [ -z "$latest" ] && { echo "  no results.json under $root yet"; return 0; }
+  local dir; dir=$(dirname "$latest")
+  echo "  $dir"
   mkdir -p "$OUT/run"
-  $G storage cp "$(dirname "$latest")/results.json" "$(dirname "$latest")/metrics.json" \
-     "$(dirname "$latest")/scope_model.json" "$OUT/run/"
+  $G storage cp "$dir/results.json" "$dir/metrics.json" "$dir/scope_model.json" "$OUT/run/"
   echo "  -> $OUT/run/"
 }
 

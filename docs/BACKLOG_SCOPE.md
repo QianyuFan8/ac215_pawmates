@@ -53,6 +53,16 @@ Deferred so Milestone 3 lands. Nothing here blocks the current result; each entr
 - [ ] **A model-registry step.** The pipeline writes `scope_model.json` to the bucket and stops. Uploading
       it to the Vertex AI Model Registry would give versioning and a lineage link - but the model is 52 KB
       of JSON that nothing serves yet, so a registry entry would be ceremony until the guard is wired in.
+- [ ] **Shrink the training image.** 1.6 GB, and pulling it three times is most of the pipeline's 14-minute
+      wall clock while the actual work is ~1 s of fitting and ~2 min of embedding. Most of the weight is
+      chromadb's dependency tree, pulled in only for `DefaultEmbeddingFunction`. Using onnxruntime and the
+      MiniLM weights directly would cut it hard - but it would also make the training embedder a different
+      code path from the serving one, which is the property that makes the comparison valid at all.
+- [ ] **Give W&B a local run directory and copy it up at the end.** `--wandb-dir` points at the output
+      artifact, which is a gcsfuse mount, and `wandb.Run.save` records a file by symlinking it - gcsfuse has
+      no symlinks, so those copies land as zero-byte files. The `.wandb` log itself is intact, so nothing is
+      lost and `wandb sync` still works, but `run_pipeline.sh fetch` has to filter `/wandb/` out to avoid
+      downloading an empty `results.json`.
 - [ ] **Schedule it.** Vertex supports cron schedules for a pipeline. Worth doing when the dataset starts
       changing - re-running a pipeline over an unchanged dataset just re-derives the same artifact, and
       caching already makes that free.

@@ -31,6 +31,8 @@ deploys nothing, and the model it produces is an artifact in a bucket.
 
 | | |
 |---|---|
+| [`RESULTS.md`](RESULTS.md) | **the one real run**: `scope-20261112-163911`, SUCCEEDED, 14 min, and what it showed |
+| [`runs/`](runs) | that run's compiled template, metrics and model, as committed evidence |
 | [`pipeline.py`](pipeline.py) | the KFP pipeline: three `ContainerSpec`s and the submit CLI |
 | [`run_pipeline.sh`](run_pipeline.sh) | setup → build → compile → submit, one command |
 | [`cloudbuild.yaml`](cloudbuild.yaml) | fallback build config, for when a build argument is needed |
@@ -155,6 +157,14 @@ wandb login && wandb sync /tmp/wandb-runs/offline-run-*
 
 With a key available, `WANDB_MODE=online` logs live instead. One W&B *group* per pipeline run, one run per
 step: resuming a single run across containers would need the run directory to travel between them.
+
+## The run that exists
+
+[`RESULTS.md`](RESULTS.md) records run `scope-20261112-163911`: SUCCEEDED, 14 min 13 s, and the same
+metrics as the laptop run to four decimal places on all three guards. Two things it showed that a local run
+could not — the model is **not** bit-identical across architectures (7.7 × 10⁻⁶ on the coefficients, no
+change to any metric), and embedding costs **120 ms** on the 2 vCPU a step gets rather than the 52 ms a
+laptop measures, which is the number production would actually pay.
 
 ## Cost
 

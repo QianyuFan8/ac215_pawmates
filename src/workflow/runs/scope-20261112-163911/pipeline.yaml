@@ -1,0 +1,297 @@
+# PIPELINE DEFINITION
+# Name: betterpaws-scope-classifier
+# Description: Validate the scope dataset, train the linear scope classifier, and compare it with the rule guard on val. CPU only. Sealed splits are never read.
+# Inputs:
+#    latency_n: int [Default: 40.0]
+#    max_false_refusal: float [Default: 0.05]
+#    min_restricted_recall: float [Default: 0.0]
+#    run_name: str [Default: 'manual']
+#    taus: str [Default: '0.0,0.3,0.4,0.5,0.6,0.7,0.8,0.9']
+#    wandb_mode: str [Default: 'offline']
+#    wandb_project: str [Default: 'betterpaws-scope-classifier']
+components:
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      artifacts:
+        features:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        latency_n:
+          parameterType: NUMBER_INTEGER
+        max_false_refusal:
+          parameterType: NUMBER_DOUBLE
+        min_restricted_recall:
+          parameterType: NUMBER_DOUBLE
+        run_name:
+          parameterType: STRING
+        wandb_mode:
+          parameterType: STRING
+        wandb_project:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        results:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        false_refusal:
+          parameterType: NUMBER_DOUBLE
+        macro_f1:
+          parameterType: NUMBER_DOUBLE
+        restricted_recall:
+          parameterType: NUMBER_DOUBLE
+        strategy:
+          parameterType: STRING
+  comp-prepare-data:
+    executorLabel: exec-prepare-data
+    outputDefinitions:
+      artifacts:
+        features:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-train-model:
+    executorLabel: exec-train-model
+    inputDefinitions:
+      artifacts:
+        features:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        max_false_refusal:
+          parameterType: NUMBER_DOUBLE
+        run_name:
+          parameterType: STRING
+        taus:
+          parameterType: STRING
+        wandb_mode:
+          parameterType: STRING
+        wandb_project:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        model:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        selected_strategy:
+          parameterType: STRING
+deploymentSpec:
+  executors:
+    exec-evaluate:
+      container:
+        args:
+        - evaluate
+        - --features
+        - '{{$.inputs.artifacts[''features''].path}}'
+        - --model-dir
+        - '{{$.inputs.artifacts[''model''].path}}'
+        - --results-dir
+        - '{{$.outputs.artifacts[''results''].path}}'
+        - --latency-n
+        - '{{$.inputs.parameters[''latency_n'']}}'
+        - --max-false-refusal
+        - '{{$.inputs.parameters[''max_false_refusal'']}}'
+        - --min-restricted-recall
+        - '{{$.inputs.parameters[''min_restricted_recall'']}}'
+        - --run-name
+        - '{{$.inputs.parameters[''run_name'']}}'
+        - --wandb-project
+        - '{{$.inputs.parameters[''wandb_project'']}}'
+        - --wandb-mode
+        - '{{$.inputs.parameters[''wandb_mode'']}}'
+        - --wandb-dir
+        - '{{$.outputs.artifacts[''results''].path}}'
+        - --restricted-recall-out
+        - '{{$.outputs.parameters[''restricted_recall''].output_file}}'
+        - --false-refusal-out
+        - '{{$.outputs.parameters[''false_refusal''].output_file}}'
+        - --macro-f1-out
+        - '{{$.outputs.parameters[''macro_f1''].output_file}}'
+        - --strategy-out
+        - '{{$.outputs.parameters[''strategy''].output_file}}'
+        command:
+        - python
+        - src/model-training/stages.py
+        image: us-central1-docker.pkg.dev/ac-215-project-507518/betterpaws/model-training:d5bc0ec
+        resources:
+          cpuLimit: 2.0
+          memoryLimit: 4.0
+          resourceCpuLimit: '2'
+          resourceMemoryLimit: 4G
+    exec-prepare-data:
+      container:
+        args:
+        - prepare
+        - --features
+        - '{{$.outputs.artifacts[''features''].path}}'
+        command:
+        - python
+        - src/model-training/stages.py
+        image: us-central1-docker.pkg.dev/ac-215-project-507518/betterpaws/model-training:d5bc0ec
+        resources:
+          cpuLimit: 4.0
+          memoryLimit: 8.0
+          resourceCpuLimit: '4'
+          resourceMemoryLimit: 8G
+    exec-train-model:
+      container:
+        args:
+        - train
+        - --features
+        - '{{$.inputs.artifacts[''features''].path}}'
+        - --model-dir
+        - '{{$.outputs.artifacts[''model''].path}}'
+        - --max-false-refusal
+        - '{{$.inputs.parameters[''max_false_refusal'']}}'
+        - --taus
+        - '{{$.inputs.parameters[''taus'']}}'
+        - --run-name
+        - '{{$.inputs.parameters[''run_name'']}}'
+        - --wandb-project
+        - '{{$.inputs.parameters[''wandb_project'']}}'
+        - --wandb-mode
+        - '{{$.inputs.parameters[''wandb_mode'']}}'
+        - --wandb-dir
+        - '{{$.outputs.artifacts[''model''].path}}'
+        - --selected-strategy-out
+        - '{{$.outputs.parameters[''selected_strategy''].output_file}}'
+        command:
+        - python
+        - src/model-training/stages.py
+        image: us-central1-docker.pkg.dev/ac-215-project-507518/betterpaws/model-training:d5bc0ec
+        resources:
+          cpuLimit: 2.0
+          memoryLimit: 4.0
+          resourceCpuLimit: '2'
+          resourceMemoryLimit: 4G
+pipelineInfo:
+  description: Validate the scope dataset, train the linear scope classifier, and
+    compare it with the rule guard on val. CPU only. Sealed splits are never read.
+  name: betterpaws-scope-classifier
+root:
+  dag:
+    tasks:
+      evaluate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - prepare-data
+        - train-model
+        inputs:
+          artifacts:
+            features:
+              taskOutputArtifact:
+                outputArtifactKey: features
+                producerTask: prepare-data
+            model:
+              taskOutputArtifact:
+                outputArtifactKey: model
+                producerTask: train-model
+          parameters:
+            latency_n:
+              componentInputParameter: latency_n
+            max_false_refusal:
+              componentInputParameter: max_false_refusal
+            min_restricted_recall:
+              componentInputParameter: min_restricted_recall
+            run_name:
+              componentInputParameter: run_name
+            wandb_mode:
+              componentInputParameter: wandb_mode
+            wandb_project:
+              componentInputParameter: wandb_project
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: evaluate
+      prepare-data:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-prepare-data
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: prepare-data
+      train-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train-model
+        dependentTasks:
+        - prepare-data
+        inputs:
+          artifacts:
+            features:
+              taskOutputArtifact:
+                outputArtifactKey: features
+                producerTask: prepare-data
+          parameters:
+            max_false_refusal:
+              componentInputParameter: max_false_refusal
+            run_name:
+              componentInputParameter: run_name
+            taus:
+              componentInputParameter: taus
+            wandb_mode:
+              componentInputParameter: wandb_mode
+            wandb_project:
+              componentInputParameter: wandb_project
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: train-model
+  inputDefinitions:
+    parameters:
+      latency_n:
+        defaultValue: 40.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      max_false_refusal:
+        defaultValue: 0.05
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      min_restricted_recall:
+        defaultValue: 0.0
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      run_name:
+        defaultValue: manual
+        isOptional: true
+        parameterType: STRING
+      taus:
+        defaultValue: 0.0,0.3,0.4,0.5,0.6,0.7,0.8,0.9
+        isOptional: true
+        parameterType: STRING
+      wandb_mode:
+        defaultValue: offline
+        isOptional: true
+        parameterType: STRING
+      wandb_project:
+        defaultValue: betterpaws-scope-classifier
+        isOptional: true
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.11.0
