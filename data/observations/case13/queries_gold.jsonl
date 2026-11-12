@@ -1,0 +1,1 @@
+{"message_id": "m12", "intent": "count_and_last", "event_type": "straining", "since": "2026-11-01", "gold_answer": {"count": 2, "episodes": ["E3: Mon Nov 2, around 8 pm, 5 min, nothing came out (Kenji)", "E7: Wed Nov 4, around 3 pm, 2 min (Kenji, pet camera)"], "last": "E7 - Wed Nov 4, around 3 pm", "evidence": ["m02", "m05"]}}

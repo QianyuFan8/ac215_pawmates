@@ -1,0 +1,1 @@
+{"message_id": "m14", "intent": "count_and_last", "event_type": "vomiting", "since": "2026-10-05", "gold_answer": {"count": 2, "episodes": ["E4: Tue Oct 6, around 7 am, hairball (reported by Dan and Rita)", "E10: Mon Oct 12, around 7 am, white foam, count uncertain (Sam: 2, Dan: 1)"], "last": "E10 - Mon Oct 12, around 7 am", "evidence": ["m03", "m04", "m10", "m11"]}}

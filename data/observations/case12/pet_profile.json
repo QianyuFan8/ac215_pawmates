@@ -1,0 +1,72 @@
+{
+ "case_id": "case12",
+ "split": "test",
+ "user": {
+  "user_id": "u_leo",
+  "display_name": "Leo",
+  "zip_code": "60614"
+ },
+ "caregivers": [
+  {
+   "user_id": "u_leo",
+   "display_name": "Leo",
+   "role": "owner",
+   "relation": "owner",
+   "zip_code": "60614"
+  },
+  {
+   "user_id": "u_ana",
+   "display_name": "Ana",
+   "role": "editor",
+   "relation": "partner",
+   "zip_code": "60614"
+  },
+  {
+   "user_id": "u_mia",
+   "display_name": "Mia",
+   "role": "viewer",
+   "relation": "daughter"
+  }
+ ],
+ "pet": {
+  "pet_id": "p_bramble",
+  "name": "Bramble",
+  "species": "cat",
+  "breed": "Ragdoll",
+  "sex": "female (spayed)",
+  "birth_date": "2010-04-02",
+  "conditions": [
+   {
+    "name": "chronic kidney disease",
+    "code": "FCKD",
+    "diagnosed_on": "2026-06-15",
+    "stage_note": "IRIS stage 2 (fictional)"
+   }
+  ],
+  "care_plan_from_vet": [
+   "Subcutaneous fluids, 100 mL every other evening",
+   "Renal diet",
+   "Weigh at home once a week"
+  ],
+  "baseline_measurements": [
+   {
+    "type": "weight",
+    "value": 8.6,
+    "unit": "lb",
+    "measured_on": "2026-10-15",
+    "source": "vet visit"
+   }
+  ]
+ },
+ "scenario_window": {
+  "start": "2026-10-20",
+  "end": "2026-11-01",
+  "timezone": "America/Chicago"
+ },
+ "report_request": {
+  "from": "2026-10-20",
+  "to": "2026-11-01",
+  "purpose": "fluids check 2026-11-03"
+ },
+ "notes": "Fictional case. Two caregivers share sub-Q fluids and both report the same sessions; their daughter Mia can read the record but never writes. Tests cross-caregiver duplicates, similar-but-separate sessions (one person tops up the other's), and corrections of the other person's report."
+}

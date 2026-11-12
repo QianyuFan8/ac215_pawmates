@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-10",
+  "generated": "2026-11-11",
   "algorithm": "sha256(relpath + sha256(file)), 12 hex",
   "datasets": {
     "care_kb": {
@@ -1254,6 +1254,150 @@
           "path": "timeline_gold.jsonl",
           "sha256": "62c0179c846fe226",
           "bytes": 55956
+        }
+      ]
+    },
+    "case11": {
+      "path": "data/observations/case11",
+      "snapshot_id": "case-1cc0621b1a77",
+      "files": 7,
+      "bytes": 58875,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py"
+      ],
+      "files_detail": [
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "19c5307e808e791d",
+          "bytes": 552
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "33fed87284fab5c7",
+          "bytes": 6044
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "dbf77e9dab6779c3",
+          "bytes": 8110
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "2bc722ec38c7c9fe",
+          "bytes": 4811
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "89eef0aed4c87a35",
+          "bytes": 1776
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "2ee8ae333bed2bac",
+          "bytes": 370
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "eb12c1d9b51f2137",
+          "bytes": 37212
+        }
+      ]
+    },
+    "case12": {
+      "path": "data/observations/case12",
+      "snapshot_id": "case-653e327b8bc1",
+      "files": 7,
+      "bytes": 47192,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py"
+      ],
+      "files_detail": [
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "6ae16c2503ca990f",
+          "bytes": 557
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "aa17e8674e2971fb",
+          "bytes": 5239
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "3f43a571f6cf7956",
+          "bytes": 6991
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "8af7865e332ec0cd",
+          "bytes": 4581
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "3efc0ce520bd9a54",
+          "bytes": 1643
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "a2ae37b4053e3e8a",
+          "bytes": 476
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "af31b96e129696aa",
+          "bytes": 27705
+        }
+      ]
+    },
+    "case13": {
+      "path": "data/observations/case13",
+      "snapshot_id": "case-a82e53b3799d",
+      "files": 7,
+      "bytes": 47633,
+      "consumed_by": [
+        "api-service: case-ingest (SEED_CASE)",
+        "tools/evaluate_case.py",
+        "tools/validate_case.py"
+      ],
+      "files_detail": [
+        {
+          "path": "clarifications_gold.jsonl",
+          "sha256": "94bd4d82019da900",
+          "bytes": 282
+        },
+        {
+          "path": "events_gold.jsonl",
+          "sha256": "2edebc69f31f1838",
+          "bytes": 4652
+        },
+        {
+          "path": "gold_spec.json",
+          "sha256": "58dad926c1834835",
+          "bytes": 6287
+        },
+        {
+          "path": "messages.jsonl",
+          "sha256": "174e759f91de2ab5",
+          "bytes": 3985
+        },
+        {
+          "path": "pet_profile.json",
+          "sha256": "ea3bc7d5f79c561f",
+          "bytes": 1774
+        },
+        {
+          "path": "queries_gold.jsonl",
+          "sha256": "ae90513da622ec4f",
+          "bytes": 330
+        },
+        {
+          "path": "timeline_gold.jsonl",
+          "sha256": "8dea3c5408580e75",
+          "bytes": 30323
         }
       ]
     }

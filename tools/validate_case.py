@@ -53,6 +53,22 @@ def validate(case: Path) -> list[str]:
     for k in ("user_id", "display_name", "zip_code"):
         if not user.get(k):
             E(f"user.{k} missing")
+    # caregivers (optional, several-caregiver cases): user = the owner, each with a role; older cases = the owner only
+    carers = prof.get("caregivers") or [{**user, "role": "owner", "relation": "owner"}]
+    by_id = {c.get("user_id"): c for c in carers}
+    if len(by_id) != len(carers):
+        E("caregivers: duplicate user_id")
+    owners = [c for c in carers if c.get("role") == "owner"]
+    if len(owners) != 1 or owners[0].get("user_id") != user.get("user_id"):
+        E("caregivers: exactly one owner, and it must be `user`")
+    for c in carers:
+        if c.get("role") not in ("owner", "editor", "viewer") or not c.get("display_name"):
+            E(f"caregiver {c.get('user_id')}: role must be owner|editor|viewer, display_name required")
+        if c.get("valid_until"):
+            try:
+                iso(c["valid_until"])
+            except Exception as e:
+                E(f"caregiver {c.get('user_id')}: valid_until {e}")
     if not re.fullmatch(r"\d{5}", str(user.get("zip_code", ""))):
         E("user.zip_code must be a 5-digit US ZIP")
     for k in ("pet_id", "name", "species", "breed", "sex", "birth_date", "conditions", "care_plan_from_vet", "baseline_measurements"):
@@ -80,9 +96,16 @@ def validate(case: Path) -> list[str]:
         mid = m.get("message_id")
         if mid != f"m{i:02d}":
             E(f"message {i}: id {mid!r}, expected m{i:02d}")
-        for k, v in (("case_id", case.name), ("user_id", user.get("user_id")), ("pet_id", pet.get("pet_id"))):
+        for k, v in (("case_id", case.name), ("pet_id", pet.get("pet_id"))):
             if m.get(k) != v:
                 E(f"{mid}: {k} {m.get(k)!r} != {v!r}")
+        author = by_id.get(m.get("user_id"))
+        if not author:
+            E(f"{mid}: user_id {m.get('user_id')!r} is not a caregiver of this pet")
+        elif author.get("role") == "viewer":
+            E(f"{mid}: {author['user_id']} is a viewer and cannot record notes")
+        elif author.get("valid_until") and "submitted_at" in m and iso(m["submitted_at"]) > iso(author["valid_until"]):
+            E(f"{mid}: {author['user_id']}'s access ended {author['valid_until']}, before this note")
         try:
             t = iso(m["submitted_at"])
             if not (w0 <= t.date() <= w1):
@@ -169,6 +192,12 @@ def validate(case: Path) -> list[str]:
                             if k not in types[timeline[eid]["event_type"]]["attributes"] and k not in DERIVED:
                                 E(f"{where}: {path} not defined for {timeline[eid]['event_type']}")
                 if dec == "conflict":
+                    for who in it.get("assignees", []) + ([it["resolved_by"]] if it.get("resolved_by") else []):
+                        if who not in by_id or by_id[who].get("role") == "viewer":
+                            E(f"{where}: {who!r} is not a caregiver who can settle a conflict")
+                    if it.get("resolved_by") and it.get("assignees") and it["resolved_by"] not in it["assignees"] \
+                            and by_id.get(it["resolved_by"], {}).get("role") != "owner":
+                        E(f"{where}: resolved_by {it['resolved_by']} is neither an assignee nor the owner")
                     if it.get("gold_resolution") not in RESOLUTIONS:
                         E(f"{where}: gold_resolution must be one of {sorted(RESOLUTIONS)}")
                     if not it.get("clarification", {}).get("question"):

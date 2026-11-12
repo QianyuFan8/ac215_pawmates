@@ -1,0 +1,2 @@
+{"message_id": "m04", "reason": ["contradicts_another_caregiver"], "question": "Ana logged appetite on Oct 21 with fraction eaten = 0.5; Leo says 1.0. Which is right, or should it be marked uncertain?", "gold_resolution": "use_new", "assignees": ["u_ana"], "resolved_by": "u_ana"}
+{"message_id": "m09", "reason": ["corrects_another_caregiver"], "question": "Ana logged vomiting on Oct 24 with time = 7:00 PM; Leo says 7:30 PM. Which is right, or should it be marked uncertain?", "gold_resolution": "use_new", "assignees": ["u_ana"], "resolved_by": "u_ana"}

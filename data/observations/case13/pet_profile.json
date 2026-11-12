@@ -1,0 +1,72 @@
+{
+ "case_id": "case13",
+ "split": "test",
+ "user": {
+  "user_id": "u_kenji",
+  "display_name": "Kenji",
+  "zip_code": "55408"
+ },
+ "caregivers": [
+  {
+   "user_id": "u_kenji",
+   "display_name": "Kenji",
+   "role": "owner",
+   "relation": "owner",
+   "zip_code": "55408"
+  },
+  {
+   "user_id": "u_bea",
+   "display_name": "Bea",
+   "role": "editor",
+   "relation": "pet sitter",
+   "valid_until": "2026-11-08T23:59:00-06:00"
+  },
+  {
+   "user_id": "u_omar",
+   "display_name": "Omar",
+   "role": "viewer",
+   "relation": "neighbor"
+  }
+ ],
+ "pet": {
+  "pet_id": "p_juniper",
+  "name": "Juniper",
+  "species": "cat",
+  "breed": "Domestic shorthair",
+  "sex": "female (spayed)",
+  "birth_date": "2014-09-01",
+  "conditions": [
+   {
+    "name": "chronic constipation (megacolon)",
+    "code": "FCON",
+    "diagnosed_on": "2026-08-10",
+    "stage_note": "Recurrent constipation, megacolon suspected (fictional)"
+   }
+  ],
+  "care_plan_from_vet": [
+   "Lactulose oral liquid with dinner every day",
+   "High-fiber diet and extra water",
+   "Note every stool and any straining"
+  ],
+  "baseline_measurements": [
+   {
+    "type": "weight",
+    "value": 10.8,
+    "unit": "lb",
+    "measured_on": "2026-10-20",
+    "source": "vet visit"
+   }
+  ]
+ },
+ "scenario_window": {
+  "start": "2026-11-01",
+  "end": "2026-11-10",
+  "timezone": "America/Chicago"
+ },
+ "report_request": {
+  "from": "2026-11-01",
+  "to": "2026-11-10",
+  "purpose": "constipation recheck 2026-11-12"
+ },
+ "notes": "Fictional case. Kenji travels Nov 3-8; Bea, a pet sitter with editor access until Nov 8, visits twice a day; the neighbour Omar can only read. Kenji watches a pet camera and relays what Bea told him. Tests an owner's remote correction that the caregiver who was there declines (keep_existing)."
+}

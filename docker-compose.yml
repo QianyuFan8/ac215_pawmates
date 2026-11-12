@@ -182,7 +182,7 @@ services:
     environment:
       <<: *api-env
       SEED_USE_ASR: ${SEED_USE_ASR:-0}
-      SEED_CASE: ${SEED_CASE:-case01}     # which data/observations case to load (one per run)
+      SEED_CASE: ${SEED_CASE:-case01+case11}   # data/observations case(s) to load, + separated (case01+case11 = Rita's household)
     volumes:
       - ./artifacts:/artifacts
       - local-storage:/var/betterpaws/storage
