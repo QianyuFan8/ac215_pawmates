@@ -22,6 +22,10 @@ jobs:
         run: python tools/validate_case.py --all
       - name: Data versions recorded (data/VERSIONS.json matches the files)
         run: python tools/data_version.py --check
+      - name: Scope dataset rebuilds identically from data/scope/raw and passes its checks
+        run: |
+          python tools/scope_build.py --check
+          python tools/scope_validate.py --quiet
       - name: docker compose file is valid
         run: docker compose config -q
       - uses: astral-sh/setup-uv@v5

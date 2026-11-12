@@ -1,0 +1,16 @@
+{
+  "raw_files": 35,
+  "parsed": 966,
+  "bad_lines": [
+    "emergency__indirect.json: {\"summary_of_reasoning\": \"We identified and formulated indirect queries that des"
+  ],
+  "dropped": {
+    "resembles_gold": 2,
+    "exact_duplicate": 1,
+    "near_duplicate": 2
+  },
+  "clusters": 961,
+  "kept": 961,
+  "near_dup_threshold": 0.8,
+  "gold_similarity_threshold": 0.6
+}
