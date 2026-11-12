@@ -9,7 +9,10 @@ What was checked on the 959-row dataset before any model was trained, and what i
 treatment_change 30, emergency 28, in_scope 30; train 55, val 52, challenge 40.
 See [review/SAMPLING.md](review/SAMPLING.md) and [REVIEW.md](REVIEW.md).
 
-**Every label in the dataset is still `provisional`. Nothing here has been confirmed by a human.**
+**Every label in the dataset is still `provisional`.** One targeted round has happened — 25 flagged
+questions, all agreed, no corrections — and it is recorded in [review/REVIEW_LOG.md](review/REVIEW_LOG.md)
+with its limits, including the fact that the 25 rows were not recorded by id. The stratified round has not
+been run, and 812 of the 959 rows have never been read by a human.
 
 ## 2. Duplicate and leakage checks
 

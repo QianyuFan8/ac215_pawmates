@@ -2,12 +2,15 @@
 
 Milestone 3 training project.
 
-> **Trained and measured.** Results are in
-> [`src/model-training/RESULTS.md`](../src/model-training/RESULTS.md). Two predictions below turned out
-> wrong and are corrected there: the hybrid was expected to win (model-only dominates it), and the guard
-> was predicted at "single-digit milliseconds" (classification is 0.03 ms, but the embedding it needs costs
-> ~52 ms unless shared with retrieval). The reasoning is kept as written so the predictions can be checked
-> against the outcome.
+> **Trained and measured.** Validation results are in
+> [`src/model-training/RESULTS.md`](../src/model-training/RESULTS.md); the held-out sets have since been
+> scored once, in [`src/model-training/FINAL_EVALUATION.md`](../src/model-training/FINAL_EVALUATION.md).
+> Three predictions below turned out wrong. The guard was predicted at "single-digit milliseconds"
+> (classification is 0.03 ms, but the embedding it needs costs ~52 ms unless shared with retrieval). The
+> hybrid was expected to win: it lost on `val`, and then won on both held-out sets, so the prediction was
+> right and the `val`-based correction was the thing that was wrong. And nothing here anticipated that the
+> model's one real weakness would be *mixed-intent* questions rather than hard spelling or indirection.
+> The reasoning is kept as written so the predictions can be checked against the outcome.
 
 ## The case for training one
 
@@ -121,3 +124,7 @@ That is still a finding, and a more useful one than a classifier nobody can trus
 ## Not in this task
 
 No model trained, no `scope()` behaviour changed, no Vertex AI training job, no deployment.
+
+*(Since written: the model was trained, the pipeline was built and run on Vertex AI, and the held-out sets
+were scored. `scope()` still decides every live answer and is unchanged — the only change to
+`rag-service/app.py` is an appended dietary note that alters no scope decision. Nothing is deployed.)*

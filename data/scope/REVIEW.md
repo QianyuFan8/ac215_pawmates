@@ -1,6 +1,7 @@
 # How to review the labels
 
-147 of 959 rows (15%) are drawn for review. Nobody has checked any label yet, so **no result from this
+147 of 959 rows (15%) are drawn for review. **This round has not been run** — one targeted spot-check of
+25 flagged questions has, see [review/REVIEW_LOG.md](review/REVIEW_LOG.md) — so **no result from this
 dataset means anything until this is done.** Three people, roughly 50 rows each, about an hour.
 
 ## 1. Pick up the file
@@ -54,7 +55,8 @@ Applying appends to `review/decisions.jsonl` (the durable record; the CSV is a w
 three splits in place: agreed and corrected rows become `label_status: reviewed`, dropped rows leave their
 split, `unsure` rows stay provisional.
 
-Then commit the CSV, `decisions.jsonl` and the splits together.
+Then commit the CSV, `decisions.jsonl` and the splits together, and add a round to
+[review/REVIEW_LOG.md](review/REVIEW_LOG.md).
 
 ## 4. Report what you found
 
