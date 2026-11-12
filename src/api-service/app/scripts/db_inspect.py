@@ -3,9 +3,11 @@
 SELECT statements only - it writes nothing and takes no locks beyond a read snapshot. Run it before
 applying a migration to a database whose contents you are not certain about.
 
-    DATABASE_URL=postgresql://... python tools/db_inspect.py
-    # against Cloud SQL, as a job that borrows bp-api's identity and secret:
-    #   see DEPLOY.md -> "Inspect the database before migrating"
+    python -m app.scripts.db_inspect          # DATABASE_URL from the environment
+
+Lives in app/scripts because it has to run where the database is: the api image ships app/ but not tools/,
+so this is the only copy and it works both locally and as a Cloud Run job (DEPLOY.md ->
+"Inspect before migrating").
 
 Migration 003 is additive except for one statement, inside a block guarded by
 `IF NOT EXISTS (group_members.user_id)`:
