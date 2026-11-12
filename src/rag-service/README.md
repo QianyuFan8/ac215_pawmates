@@ -14,9 +14,29 @@ it never writes it. One image (`betterpaws-rag`), three entrypoints:
 * `retrieval.py`: dense top-20 + BM25 top-20 → Reciprocal Rank Fusion (k=60) → ONNX cross-encoder
   `ms-marco-MiniLM-L6-v2` rerank (baked in, pinned commit + sha256; no PyTorch)
 * `vectordb.py`: ChromaDB client + the same all-MiniLM-L6-v2 embedding as data-processor (for queries)
-* `app.py`: scope check (no dosing/diagnosis), hybrid retrieval, cosine ≥ 0.35 sufficiency gate, cited answer
+* `app.py`: scope check (no dosing/diagnosis), hybrid retrieval, cosine ≥ 0.35 sufficiency gate, cited answer,
+  dietary note appended to answers about food
   (LLM or extractive); returns 503 if the collection is empty or was embedded with another model
 * `pipeline/`: the demo and evaluation jobs
+
+## The dietary note
+
+A question about food gets one sentence appended to its answer:
+
+> Please consult your veterinarian for dietary recommendations tailored to your pet's condition.
+
+Diet is the general advice this service gives that a vet most often overrides on the individual animal — a
+CKD cat's phosphorus ceiling, a diabetic's carbohydrate load, the two conflicting prescription diets a cat
+with both CKD and hyperthyroidism needs.
+
+It is **additive and changes no scope decision**. A dietary question is still `in_scope`, still retrieved,
+still answered with citations; `scope()` is untouched. The note is suppressed when the answer already sends
+the owner to the vet — a scope refusal opens with *"please ask your veterinarian"*, and `SYS` tells the
+generator to defer on anything specific to the pet — because two referrals in three sentences read as a
+template and get skimmed.
+
+`dietary_note()` in `app.py`; tests in `tests/test_dietary_note.py`, which assert both the appending and
+the two suppressions, and that every dietary phrasing still returns `scope() is None`.
 
 ## Build and run
 
