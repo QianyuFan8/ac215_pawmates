@@ -1,8 +1,9 @@
 # BetterPaws
 
-Single-user, voice + text prototype of BetterPaws (no images, no roles) for a cat with chronic kidney disease,
-on Google Cloud (`ac215-project-509923`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
-RAG "Ask BetterPaws", support groups, local newsletter.
+Voice + text prototype of BetterPaws for cats with chronic conditions, with multiple pets per caregiver and
+multiple caregivers per pet, on Google Cloud (`ac215-project-509923`). Caregivers have owner, editor or viewer
+roles; the app currently uses demo user switching rather than a real login. Modules: Record & Reconcile agent,
+evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
@@ -61,6 +62,12 @@ Common commands: `docker compose logs -f <service>` · `docker compose down` · 
 (also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
 the current code. Every job writes its output and log to `artifacts/`.
 
+The default seed (`SEED_CASE=case01+case11+case12+case13`) loads the demo pets and caregivers
+(4 pets, 9 people): Rita owns Mimi and Pepper (Dan editor, Sam an expired pet sitter), Leo owns Bramble (Ana
+editor, Mia viewer) and Kenji owns Juniper (Bea an expired pet sitter, Omar viewer). Use the web app's user
+switcher to try their roles. Dataset details and how to select other cases are in
+[data/observations/README.md](data/observations/README.md).
+
 ## Changes since Milestone 2
 
 **Production deployment (Cloud Run)**
@@ -78,10 +85,18 @@ the current code. Every job writes its output and log to `artifacts/`.
   "BetterPaws production". All are created by one idempotent script, so the monitoring setup lives in this repo.
 
 **Data and domain**
-* **10 observation cases** instead of 1 (`data/observations/case01`–`case10`). Each is a different fictional cat,
-  owner, city and chronic condition (CKD, hyperthyroidism, hypertension + CKD, PKD, osteoarthritis, megacolon,
-  dental disease, bladder stones, anemia, IBD), 7–16 voice notes over 15 days to 2 months, with gold annotations
-  and Kokoro TTS audio in a different voice per owner. Validated by `tools/validate_case.py --all` in CI.
+* **13 observation cases** instead of 1 (`data/observations/case01`–`case13`): ten single-caregiver voice-note
+  cases (`case01`–`case10`) and three cases with typed notes from several caregivers (`case11`–`case13`).
+  The first ten cover different fictional cats, owners, cities and chronic conditions (CKD, hyperthyroidism,
+  hypertension + CKD, PKD, osteoarthritis, megacolon, dental disease, bladder stones, anemia, IBD), with gold
+  annotations and Kokoro TTS audio in a different voice per owner. The three new cases add 40 typed notes
+  covering corroboration, corrections and contradictions across caregivers, plus temporary access. All cases
+  have gold annotations and are validated by `tools/validate_case.py --all` in CI
+  ([dataset details](data/observations/README.md)).
+* **Multiple pets and caregivers**: owner, editor and viewer roles, invitations and temporary access; demo user
+  switching (`AUTH_MODE=demo`). Notes and report evidence identify their authors. The agent assigns conflicts
+  to the relevant caregivers, checks for stale proposals, and uses a per-pet database lock when deciding and
+  applying changes. The default seed loads `case01+case11+case12+case13` (4 pets, 9 caregivers).
 * **Condition packs** (`src/api-service/app/conditions/`): which event types and attributes a pet can have now
   comes from its conditions (common types + one JSON pack per condition). The Gemini extraction prompt, the
   keyword fallback and the report sections all read the same packs.
@@ -404,7 +419,7 @@ src/                             one folder per service (Dockerfile, pyproject.t
   api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
   frontend-app/                          nginx template + public/{index.html, app.js, style.css}
   deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
-data/observations/case01..case10   10 cases: voice notes (WAV) + gold annotations;  data/VERSIONS.json
+data/observations/case01..case13   13 cases: 10 voice-note + 3 multi-caregiver text cases, gold annotations; data/VERSIONS.json
 knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
 docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)
@@ -412,7 +427,7 @@ docs/sample_run_vm/              outputs + logs of `docker compose up` on the GC
 
 ## Notes
 
-* `tools/evaluate_case.py`: the rule-based extractor was written against this case, so 13/13 is a smoke test, not a result.
+* `tools/evaluate_case.py`: the rule-based extractor was written against `case01`, so its 13/13 is a smoke test, not an independent evaluation result.
 * Knowledge base files are paraphrased summaries with source URLs; `COLLECT_MODE=full_text` (data-collector) can pull full text locally where each publisher's terms allow.
 * The system never diagnoses or gives doses; RAG answers cite sources or say the KB is insufficient.
 * LLM: Gemini on Vertex AI with the VM's service account (`LLM_API_KEY=adc`, no API key; our Google Cloud
