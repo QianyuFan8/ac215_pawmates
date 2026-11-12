@@ -1,0 +1,2 @@
+{"message_id": "m06", "reason": ["corrects_another_caregiver"], "question": "Dan logged water intake on Oct 7 with amount bowls = 2; Rita says 1. Which is right, or should it be marked uncertain?", "gold_resolution": "use_new", "assignees": ["u_dan"], "resolved_by": "u_dan"}
+{"message_id": "m11", "reason": ["contradicts_another_caregiver"], "question": "Sam logged vomiting on Oct 12 with count = 2; Dan says 1. Which is right, or should it be marked uncertain?", "gold_resolution": "mark_uncertain", "assignees": ["u_sam"], "resolved_by": "u_rita"}

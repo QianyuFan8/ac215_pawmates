@@ -1,7 +1,8 @@
 # Longitudinal Pet Observation Dataset
 
-Simulated, single-user voice-note histories for pets with chronic conditions. All people, pets and
-events are fictional. One folder per case; every case of a pet stays in the same split.
+Simulated note histories for pets with chronic conditions: ten single-caregiver voice-note cases (case01-10) and
+three cases where several caregivers record for the same pet (case11-13). All people, pets and events are fictional.
+One folder per case; every case of a pet stays in the same split.
 
 ## Cases
 
@@ -24,10 +25,38 @@ written for CKD, so the other cases are where LLM extraction has to earn its pla
 | `case09` | Clementine, Domestic shorthair, female (spayed) | anemia (FANE) | Nadia, Philadelphia | 31 | 10 | 14 | am_adam | 10/16 |
 | `case10` | Zephyr, Bengal, male (intact) | chronic vomiting (suspected inflammatory bowel disease) (FIBD) | Jordan, Portland | 61 | 16 | 16 | af_nova | 12/19 |
 
+### Several caregivers per pet (case11-13)
+
+Typed notes (no audio), each written by one of the pet's caregivers. `pet_profile.json` lists the `caregivers` with
+their role (owner / editor / viewer) and relation; a temporary caregiver has `valid_until`; viewers never write.
+"Assignees" = conflicts the agent sends to the caregiver who reported the contested value (gold `assignees`).
+
+| case | pet | condition | caregivers (role) | days | notes | events | rule baseline | assignees |
+|---|---|---|---|---|---|---|---|---|
+| `case11` (dev) | Pepper, Domestic shorthair, female (spayed) | hyperthyroidism (FHT) | Rita (owner), Dan (partner, editor), Sam (pet sitter, editor until Oct 14) - Rita also owns Mimi (case01) | 12 | 14 | 12 | 10/17 | 1/2 |
+| `case12` (test) | Bramble, Ragdoll, female (spayed) | chronic kidney disease (FCKD) | Leo (owner), Ana (partner, editor), Mia (daughter, viewer) | 13 | 14 | 8 | 12/14 | 2/2 |
+| `case13` (test) | Juniper, Domestic shorthair, female (spayed) | chronic constipation (megacolon) (FCON) | Kenji (owner), Bea (pet sitter, editor until Nov 8), Omar (neighbor, viewer) | 10 | 12 | 11 | 10/14 | 0/1 |
+
+Phenomena (in `messages.jsonl` `phenomena`): `cross_caregiver_duplicate` (a second caregiver reports the same episode:
+corroboration, one event, both names in the report), `cross_caregiver_correction` ("actually ..." about a value someone
+else reported: a conflict for them, not an overwrite), `cross_caregiver_contradiction` (a different value without a
+correction cue), `own_correction` (a caregiver correcting themself: a plain correction), `similar_but_separate`
+(case12 m06: one caregiver tops up the fluids the other could not finish - a second session, not a conflict),
+`owner_vs_present_caregiver` (case13 m07: the owner's camera view vs the sitter who was there; the sitter keeps her
+value), `temporary_caregiver`, `relayed`. A value belongs to whoever stated it last: after Dan's count is accepted,
+Rita changing it again would go to Dan.
+
+The rule baseline misses mostly in extraction (it does not know "lactulose" or "the gel", reads "Did Pepper's
+evening gel ..." as a question, cannot date "from the ninth"); where it extracts the fact, conflicts go to the right
+caregiver. case12 m06 (`similar_but_separate`) is a deliberate hard case: the rules see two fluid sessions 45 minutes
+apart with different volumes and call it a conflict.
+
 Every case has `pet_profile.json`, `messages.jsonl`, the hand-written `gold_spec.json` and the four gold files built
 from it, plus one WAV per note in `audio/` and `audio_manifest.jsonl`: 16 kHz mono, Kokoro-82M TTS
 (`tools/generate_audio.py`), a different voice per owner so speech-to-text is tested on more than one voice.
-Load one into the app with `SEED_CASE=<case>` (case-ingest).
+Load into the app with `SEED_CASE=<case>` (case-ingest), or several at once: `SEED_CASE=case01+case11` (the default)
+loads Rita's household - Mimi and Pepper - with Dan and Sam as Pepper's other caregivers. In the database a note's id
+is `<message_id>-<case>` (`m03-case11`), since every case numbers its notes from m01.
 
 ## case01 - Mimi, 13 y, feline CKD (split: dev)
 
@@ -53,8 +82,8 @@ account; disagreements come from what she relays from her partner.
 
 | file | content |
 |---|---|
-| `pet_profile.json` | user, pet, condition, vet care plan, baseline weight, scenario window |
-| `messages.jsonl` | one row per note: `message_id, submitted_at, modality, audio_file, reply_to, phenomena[], transcript` (gold transcript) |
+| `pet_profile.json` | user (the owner), optional `caregivers` [{user_id, display_name, role, relation, valid_until?}], pet, condition, vet care plan, baseline weight, scenario window |
+| `messages.jsonl` | one row per note: `message_id, user_id` (its author), `submitted_at, modality, audio_file, reply_to, phenomena[], transcript` (gold transcript) |
 | `audio/*.wav` | 16 kHz mono PCM16, Kokoro-82M TTS (voice `af_heart`), -45 dB noise floor |
 | `audio_manifest.jsonl` | duration, sha256, TTS settings per clip |
 | `events_gold.jsonl` | per message: expected candidates, decision, target event, changes / conflicting values |
@@ -72,4 +101,7 @@ Attributes per type: vomiting{count, content, amount, context}; appetite{meal, f
 
 ## Adding cases
 
-Copy the folder, edit `pet_profile.json` + `messages.jsonl`, write a `build_gold_<case>.py` (or extend the existing one), then generate audio. Vary phrasing, include missing details, ambiguous times, repeats, conflicts and similar-but-separate events (proposal data-quality plan). Two reviewers annotate independently; the third resolves disagreements.
+Copy the folder, edit `pet_profile.json` + `messages.jsonl`, write the case's `gold_spec.json`, build the gold files
+(`tools/build_gold.py`), then generate audio. For several caregivers add `caregivers` to the profile, give each note
+its author's `user_id`, and give each conflict the expected `assignees` (who must settle it; [] = the note's author)
+and `resolved_by` (who did, an assignee or the owner) - `tools/validate_case.py` checks all of it. Vary phrasing, include missing details, ambiguous times, repeats, conflicts and similar-but-separate events (proposal data-quality plan). Two reviewers annotate independently; the third resolves disagreements.

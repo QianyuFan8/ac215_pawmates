@@ -5,6 +5,7 @@
 
 Input  <case>/gold_spec.json  {"messages": [{"message_id", "items": [...]}]}, one entry per message, in order.
        Item decisions: new | duplicate | supplement | correction | conflict | clarify | query
+       A conflict may name `assignees` (the caregivers who must settle it) and `resolved_by` (who did).
 Output <case>/events_gold.jsonl     what the agent should extract and decide, per message
        <case>/timeline_gold.jsonl   the expected event timeline after each message
        <case>/clarifications_gold.jsonl, <case>/queries_gold.jsonl
@@ -61,7 +62,8 @@ def build(case: Path) -> str:
                     ev["version"] += 1
                 if it.get("conflict_note"):
                     ev["conflict_note"] = it["conflict_note"]
-                clar.append({"message_id": mid, **it["clarification"], "gold_resolution": res})
+                clar.append({"message_id": mid, **it["clarification"], "gold_resolution": res,
+                             **{k: it[k] for k in ("assignees", "resolved_by") if k in it}})
             elif dec == "clarify":
                 clar.append({"message_id": mid, **it["clarification"], "pending_event": it["pending_event"]})
             elif dec == "query":

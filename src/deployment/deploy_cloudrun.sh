@@ -14,7 +14,7 @@
 #   kb         bp-kb-load    job              chunk the knowledge base, embed it, load it into bp-chromadb
 #   api        bp-api        public service   FastAPI backend: agent, reports, Ask, groups (Cloud SQL, GCS, STT, Gemini)
 #   frontend   bp-frontend   public service   web app; nginx forwards /api/ to bp-api
-#   seed       betterpaws-seed job            schema + demo user/pet + one observation case -> visit report
+#   seed       betterpaws-seed job            schema + migrations + demo household (case01+case11) -> visit reports
 #   urls       print the service URLs
 #   smoke      curl the deployed API: /health, /api/me, /api/ask
 #   status     list the deployed services and jobs with their image tags
@@ -31,7 +31,7 @@ REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/betterpaws"
 BUCKET="${PROJECT_ID}-betterpaws"
 CLOUDSQL="${PROJECT_ID}:${REGION}:betterpaws-pg"
 CHROMA_IMAGE="docker.io/chromadb/chroma:0.6.3"
-SEED_CASE="${SEED_CASE:-case01}"
+SEED_CASE="${SEED_CASE:-case01+case11}"
 SEED_USE_ASR="${SEED_USE_ASR:-0}"
 SEED_RESET="${SEED_RESET:-0}"
 G="gcloud --project=$PROJECT_ID --quiet"

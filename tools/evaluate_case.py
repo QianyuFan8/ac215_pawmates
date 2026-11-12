@@ -5,7 +5,11 @@ No database, no containers: runs the same pipeline code on an in-memory store.
     LLM_API_KEY=sk-... python tools/evaluate_case.py data/observations/case01   # LLM extractor
 
 Metrics: decision accuracy per item, event-type accuracy, occurrence-day accuracy,
-final-timeline match (events, versions, uncertain fields), query answer correctness.
+final-timeline match (events, versions, uncertain fields), query answer correctness, and - for cases with
+several caregivers - whether each conflict went to the right people (gold `assignees`).
+
+Every note carries its author (messages.jsonl user_id); the store records who stated each value, like PgStore,
+so a correction of another caregiver's report is decided the way the service decides it.
 """
 import copy
 import json
@@ -26,16 +30,22 @@ def setp(d, path, v):
 
 
 class MemStore:
-    def __init__(self, baselines):
+    def __init__(self, baselines, authors=None, names=None):
         self.events, self.versions, self.evidence, self.pending, self.baselines = {}, [], [], {}, baselines
         self.order = []
+        self.authors, self.names = authors or {}, names or {}      # message_id -> user_id, user_id -> name
+        self.stated = {}                                             # event_id -> {"created_by", "fields"}
 
     def history(self, pet_id, start, end):
         out = []
         for e in self.events.values():
             s = datetime.fromisoformat(e["occurred_start"])
             if start <= s <= end:
-                out.append(copy.deepcopy(e))
+                e = copy.deepcopy(e)
+                if self.authors:                                     # what PgStore._with_authors adds
+                    e["_authors"] = {**copy.deepcopy(self.stated[e["event_id"]]), "names": self.names}
+                    e["_messages"] = [m for ev, m, _ in self.evidence if ev == e["event_id"]]
+                out.append(e)
         return out
 
     def get_event(self, eid):
@@ -44,6 +54,7 @@ class MemStore:
     def create_event(self, pet_id, fields, mid, quote):
         eid = f"ev{len(self.events) + 1}"
         self.events[eid] = {**fields, "event_id": eid, "version": 1, "status": "confirmed", "uncertain_fields": []}
+        self.stated[eid] = {"created_by": self.authors.get(mid), "fields": {}}
         self.order.append(eid)
         self.evidence.append((eid, mid, "new"))
         return eid
@@ -52,6 +63,7 @@ class MemStore:
         e = self.events[eid]
         for path, (_, new) in changes.items():
             setp(e, path, new)
+            self.stated[eid]["fields"][path.removesuffix("_alternatives")] = self.authors.get(mid)
         e["version"] += 1
         if uncertain:
             e["uncertain_fields"] = sorted(set(e["uncertain_fields"]) | set(uncertain))
@@ -63,7 +75,8 @@ class MemStore:
     def add_pending(self, mid, kind, dec, target, cand, q, opts, assignees=()):
         pid = len(self.pending) + 1
         self.pending[pid] = {"pending_id": pid, "message_id": mid, "kind": kind, "decision": dec,
-                             "target_event_id": target, "candidate": copy.deepcopy(cand), "question": q, "state": "open"}
+                             "target_event_id": target, "candidate": copy.deepcopy(cand), "question": q, "state": "open",
+                             "assignees": list(assignees)}
         return pid
 
     def open_pending_for(self, mid):
@@ -93,20 +106,31 @@ def main(case_dir):
     msgs = [json.loads(l) for l in open(case / "messages.jsonl")]
     gold = {g["message_id"]: g for g in map(json.loads, open(case / "events_gold.jsonl"))}
     clar_gold = {c["message_id"]: c for c in map(json.loads, open(case / "clarifications_gold.jsonl"))}
-    store = MemStore(profile["pet"]["baseline_measurements"])
+    carers = caregivers(profile)
+    names = {c["user_id"]: c["display_name"] for c in carers}
+    store = MemStore(profile["pet"]["baseline_measurements"], {m["message_id"]: m["user_id"] for m in msgs}, names)
     store.pet_conditions = profile["pet"].get("conditions", [])
     gold2sys, rows, n_ok, n = {}, [], 0, 0
+    assign_ok = assign_n = 0
 
     for m in msgs:
         msg = {"message_id": m["message_id"], "pet_id": profile["pet"]["pet_id"], "transcript": m["transcript"],
-               "submitted_at": datetime.fromisoformat(m["submitted_at"]), "reply_to": m["reply_to"]}
+               "submitted_at": datetime.fromisoformat(m["submitted_at"]), "reply_to": m["reply_to"],
+               "user_id": m["user_id"], "author_name": names.get(m["user_id"])}
         res = pipeline.process_message(store, msg, auto_confirm=True)
         g_items = gold[m["message_id"]]["items"]
         sys_items = res.get("items", []) if res["status"] != "query" else [{"decision": "query"}]
         # resolve conflicts the way the gold says the user would
         for it in sys_items:
             if it.get("decision") == "conflict" and m["message_id"] in clar_gold:
-                pipeline.resolve_pending(store, it["pending_id"], clar_gold[m["message_id"]]["gold_resolution"], msg)
+                c = clar_gold[m["message_id"]]
+                pipeline.resolve_pending(store, it["pending_id"], c["gold_resolution"],
+                                         {**msg, "user_id": c.get("resolved_by") or m["user_id"]})
+        for gi in g_items:      # did the conflict go to the right caregivers? ([] = whoever wrote the note)
+            if gi["decision"] == "conflict" and "assignees" in gi:
+                si = next((x for x in sys_items if x.get("decision") == "conflict"), None)
+                assign_n += 1
+                assign_ok += bool(si) and sorted(si.get("assignees", [])) == sorted(gi["assignees"])
         for gi, si in zip(g_items, sys_items + [{}] * (len(g_items) - len(sys_items))):
             ok = gi["decision"] == si.get("decision")
             if gi.get("event_id") and si.get("event_id"):
@@ -137,7 +161,15 @@ def main(case_dir):
     for r in rows:
         print(f"{r[0]:5} {r[1]:11} {str(r[2]):11} {r[3]}")
     print(f"\nDecision accuracy: {n_ok}/{n}   Final timeline events matched: {t_ok}/{len(final_gold)}   "
-          f"System events: {len(store.events)}")
+          f"System events: {len(store.events)}" + (f"   Conflict assignees: {assign_ok}/{assign_n}" if assign_n else ""))
+
+
+def caregivers(profile: dict) -> list[dict]:
+    """The pet's caregivers: `caregivers` in pet_profile.json, or just the owner (`user`) for older cases."""
+    if profile.get("caregivers"):
+        return profile["caregivers"]
+    u = profile["user"]
+    return [{**u, "role": "owner", "relation": "owner"}]
 
 
 if __name__ == "__main__":

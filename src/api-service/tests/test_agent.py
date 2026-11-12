@@ -58,3 +58,28 @@ def test_two_facts_in_one_note_do_not_conflict_with_each_other(monkeypatch):
                                    auto_confirm=True)
     assert [i["decision"] for i in res["items"]] == ["new", "new"] and res["status"] == "done"
     assert not store.pending
+
+
+def _eval(case, capsys):
+    import evaluate_case
+    evaluate_case.main(str(CASE.parent / case))
+    out = capsys.readouterr().out
+    m = re.search(r"Decision accuracy: (\d+)/(\d+).*Conflict assignees: (\d+)/(\d+)", out)
+    return out, m
+
+
+def test_several_caregivers_conflicts_go_to_whoever_reported_the_value(capsys):
+    """case12 (Leo and Ana share Bramble's care): where the rules extract the fact, every conflict is sent to the
+    caregiver who reported the contested value, and the duplicates from the second caregiver stay duplicates."""
+    out, m = _eval("case12", capsys)
+    assert m and m[3] == m[4] == "2"
+    rows = dict(re.findall(r"^(m\d\d)\s+duplicate\s+(\S+)", out, re.M))
+    assert rows == {"m02": "duplicate", "m11": "duplicate"}
+    assert re.search(r"^m13\s+correction\s+correction\s+OK", out, re.M)            # Leo correcting himself
+
+
+def test_multi_caregiver_rule_baseline_does_not_regress(capsys):
+    """Rule-based numbers in data/observations/README.md; a drop means the agent got worse."""
+    for case, ok in (("case11", 10), ("case12", 12), ("case13", 10)):
+        _, m = _eval(case, capsys)
+        assert m and int(m[1]) >= ok, (case, m and m.group(0))
