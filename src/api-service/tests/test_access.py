@@ -79,20 +79,22 @@ def test_the_owner_cannot_be_removed(household, monkeypatch):
 
 
 # ---------------- pending actions ----------------
-def _pending(monkeypatch, *, author="u_rita", assignees=(), target_version=None, current_version=None, pet="p_mimi"):
+def _pending(monkeypatch, *, author="u_rita", assignees=(), stale=False, pet="p_mimi"):
     p = {"pending_id": 7, "state": "open", "pet_id": pet, "message_id": "m1", "kind": "confirm",
-         "assignees": list(assignees), "target_event_id": "ev_1" if target_version else None,
-         "target_version": target_version}
+         "assignees": list(assignees), "target_event_id": None, "target_version": None}
     monkeypatch.setattr(observations.store, "get_pending", lambda pid: p)
     applied = []
-    monkeypatch.setattr(observations.pipeline, "resolve_pending",
-                        lambda store, pid, choice, msg: applied.append((choice, msg["user_id"])) or {"decision": choice})
+
+    def resolve(store, pid, choice, msg):
+        if stale and choice not in observations.pipeline.LEAVES_EVENT_AS_IS:
+            raise observations.pipeline.StaleProposal(2, 1)
+        applied.append((choice, msg["user_id"]))
+        return {"decision": choice}
+    monkeypatch.setattr(observations.pipeline, "resolve_pending", resolve)
 
     def fake_q(sql, params=(), one=False):
         if "FROM messages" in sql:
             return {"message_id": "m1", "pet_id": pet, "user_id": author}
-        if "current_version" in sql:
-            return {"current_version": current_version}
         return None
     monkeypatch.setattr(observations, "q", fake_q)
     return applied
@@ -119,10 +121,10 @@ def test_a_pending_item_of_another_pet_is_404(household, monkeypatch):
 
 
 def test_a_stale_proposal_is_refused_but_can_still_be_discarded(household, monkeypatch):
-    """Dan's supplement was proposed against v1; Rita has since corrected the event to v2."""
-    applied = _pending(monkeypatch, author="u_dan", target_version=1, current_version=2)
+    """Dan's supplement was proposed against v1; Rita has since corrected the event to v2 (the router's 409)."""
+    applied = _pending(monkeypatch, author="u_dan", stale=True)
     r = household(DAN, "POST", "/api/pets/p_mimi/pending/7", json={"choice": "confirm"})
-    assert r.status_code == 409 and "v2" in r.json()["detail"] and applied == []
+    assert r.status_code == 409 and "v2" in r.json()["detail"] and applied == []     # the check itself: test_agent_caregivers
     assert household(DAN, "POST", "/api/pets/p_mimi/pending/7", json={"choice": "discard"}).status_code == 200
 
 

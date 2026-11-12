@@ -48,7 +48,7 @@ class MemStore:
         self.evidence.append((eid, mid, "new"))
         return eid
 
-    def update_event(self, eid, changes, ctype, mid, quote, uncertain=None):
+    def update_event(self, eid, changes, ctype, mid, quote, uncertain=None, changed_by=None):
         e = self.events[eid]
         for path, (_, new) in changes.items():
             setp(e, path, new)
@@ -60,7 +60,7 @@ class MemStore:
     def add_evidence(self, eid, mid, rel, quote):
         self.evidence.append((eid, mid, rel))
 
-    def add_pending(self, mid, kind, dec, target, cand, q, opts):
+    def add_pending(self, mid, kind, dec, target, cand, q, opts, assignees=()):
         pid = len(self.pending) + 1
         self.pending[pid] = {"pending_id": pid, "message_id": mid, "kind": kind, "decision": dec,
                              "target_event_id": target, "candidate": copy.deepcopy(cand), "question": q, "state": "open"}

@@ -1,7 +1,10 @@
 """PostgreSQL implementation of pipeline.Store."""
 import copy
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
+
+import psycopg
 
 from .. import config
 from ..db import J, q, tx
@@ -26,10 +29,47 @@ def _setp(d, path, v):
 
 
 class PgStore:
+    @contextmanager
+    def pet_lock(self, pet_id):
+        """Serialize decide + apply per pet across API instances: a session advisory lock on its own connection
+        (not from the pool, so requests waiting for the lock cannot starve the pool the locked work needs)."""
+        key = "betterpaws:pet:" + pet_id
+        with psycopg.connect(config.DATABASE_URL, autocommit=True) as conn:
+            conn.execute("SELECT pg_advisory_lock(hashtext(%s))", (key,))
+            try:
+                yield
+            finally:
+                conn.execute("SELECT pg_advisory_unlock(hashtext(%s))", (key,))
+
     def history(self, pet_id, start, end):
         rows = q("""SELECT * FROM events WHERE pet_id=%s AND status='confirmed'
                     AND occurred_start BETWEEN %s AND %s ORDER BY occurred_start""", (pet_id, start, end))
-        return [_row(r) for r in rows]
+        return self._with_authors([_row(r) for r in rows])
+
+    def _with_authors(self, events):
+        """Who reported what (reconcile.decide): the caregiver whose note stated each current value - the note's
+        author, also when someone else approved it in a conflict - and the notes already on each event."""
+        if not events:
+            return events
+        ids = [e["event_id"] for e in events]
+        vs = q("""SELECT v.event_id, v.version, v.changed_fields, m.user_id AS stated_by, u.display_name
+                  FROM event_versions v JOIN messages m ON m.message_id = v.source_message_id
+                  JOIN users u ON u.user_id = m.user_id
+                  WHERE v.event_id = ANY(%s) ORDER BY v.event_id, v.version""", (ids,))
+        ev_msgs = q("SELECT event_id, message_id FROM event_evidence WHERE event_id = ANY(%s)", (ids,))
+        by_id = {e["event_id"]: e for e in events}
+        for e in events:
+            e["_authors"], e["_messages"] = {"created_by": None, "fields": {}, "names": {}}, []
+        for v in vs:
+            a = by_id[v["event_id"]]["_authors"]
+            a["names"][v["stated_by"]] = v["display_name"]
+            if v["version"] == 1:
+                a["created_by"] = v["stated_by"]
+            for f in v["changed_fields"] or []:
+                a["fields"][f.removesuffix("_alternatives")] = v["stated_by"]
+        for r in ev_msgs:
+            by_id[r["event_id"]]["_messages"].append(r["message_id"])
+        return events
 
     def get_event(self, event_id):
         return _row(q("SELECT * FROM events WHERE event_id=%s", (event_id,), one=True))
@@ -48,7 +88,7 @@ class PgStore:
             c.execute("INSERT INTO event_evidence VALUES (%s,%s,'new',%s) ON CONFLICT DO NOTHING", (eid, message_id, quote))
         return eid
 
-    def update_event(self, event_id, changes, change_type, message_id, quote, uncertain=None):
+    def update_event(self, event_id, changes, change_type, message_id, quote, uncertain=None, changed_by=None):
         with tx() as c:
             e = _row(c.execute("SELECT * FROM events WHERE event_id=%s FOR UPDATE", (event_id,)).fetchone())
             new = copy.deepcopy(e)
@@ -61,22 +101,24 @@ class PgStore:
                       (new["occurred_start"], new.get("occurred_end"), new.get("time_text"), J(new["attributes"]),
                        unc, new["version"], event_id))
             c.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, changed_fields, source_message_id,
-                         changed_by) VALUES (%s,%s,%s,%s,%s,%s,(SELECT user_id FROM messages WHERE message_id=%s))""",
+                         changed_by) VALUES (%s,%s,%s,%s,%s,%s,
+                         COALESCE(%s, (SELECT user_id FROM messages WHERE message_id=%s)))""",
                       (event_id, new["version"], J({**new, "uncertain_fields": unc}), change_type, list(changes), message_id,
-                       message_id))
+                       changed_by, message_id))
             rel = change_type if change_type in ("supplement", "correction") else "conflict"
             c.execute("INSERT INTO event_evidence VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (event_id, message_id, rel, quote))
 
     def add_evidence(self, event_id, message_id, relation, quote):
         q("INSERT INTO event_evidence VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING", (event_id, message_id, relation, quote))
 
-    def add_pending(self, message_id, kind, decision, target, candidate, question, options):
+    def add_pending(self, message_id, kind, decision, target, candidate, question, options, assignees=()):
         # pet_id comes from the note; target_version pins the event version the proposal was made against
         r = q("""INSERT INTO pending_actions(message_id, kind, decision, target_event_id, candidate, question, options,
-                     pet_id, target_version)
-                 SELECT %s,%s,%s,%s,%s,%s,%s, m.pet_id, (SELECT current_version FROM events WHERE event_id=%s)
+                     pet_id, target_version, assignees)
+                 SELECT %s,%s,%s,%s,%s,%s,%s, m.pet_id, (SELECT current_version FROM events WHERE event_id=%s), %s
                  FROM messages m WHERE m.message_id=%s RETURNING pending_id""",
-              (message_id, kind, decision, target, J(candidate), question, J(options), target, message_id), one=True)
+              (message_id, kind, decision, target, J(candidate), question, J(options), target, list(assignees),
+               message_id), one=True)
         return r["pending_id"]
 
     def open_pending_for(self, message_id):

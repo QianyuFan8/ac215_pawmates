@@ -56,8 +56,12 @@ def _fmt_attrs(et, a):
 def collect(pet_id: str, start: date, end: date) -> dict:
     pet = q("SELECT * FROM pets WHERE pet_id=%s", (pet_id,), one=True)
     # the dates are the caregiver's calendar days: a bare ::date would cut at UTC midnight (8 PM in New York)
-    events = q("""SELECT e.*, array_agg(ev.message_id ORDER BY ev.message_id) AS msgs
+    # reporters: the caregivers whose notes support the event (corroboration across caregivers is worth showing)
+    events = q("""SELECT e.*, array_agg(ev.message_id ORDER BY ev.message_id) AS msgs,
+                         array_agg(DISTINCT u.display_name) FILTER (WHERE ev.relation <> 'conflict') AS reporters,
+                         array_agg(DISTINCT u.display_name) AS voices
                   FROM events e JOIN event_evidence ev USING (event_id)
+                       JOIN messages m ON m.message_id = ev.message_id JOIN users u ON u.user_id = m.user_id
                   WHERE e.pet_id=%s AND e.status='confirmed'
                     AND (e.occurred_start AT TIME ZONE %s)::date BETWEEN %s AND %s
                   GROUP BY e.event_id ORDER BY e.occurred_start""", (pet_id, config.TZ.key, start, end))
@@ -65,9 +69,17 @@ def collect(pet_id: str, start: date, end: date) -> dict:
                    WHERE m.pet_id=%s AND p.state='open'""", (pet_id,))
     # the notes behind every [m..] marker, so the exported PDF carries its own evidence
     cited = sorted({m for e in events for m in e["msgs"]} | {p["message_id"] for p in pending})
-    messages = q("""SELECT message_id, submitted_at, modality, transcript, asr_confidence
-                    FROM messages WHERE message_id = ANY(%s) ORDER BY submitted_at""", (cited,)) if cited else []
+    messages = q("""SELECT m.message_id, m.submitted_at, m.modality, m.transcript, m.asr_confidence,
+                           u.display_name AS author, c.relation
+                    FROM messages m JOIN users u ON u.user_id = m.user_id
+                         LEFT JOIN pet_caregivers c ON c.pet_id = m.pet_id AND c.user_id = m.user_id
+                    WHERE m.message_id = ANY(%s) ORDER BY m.submitted_at""", (cited,)) if cited else []
     return {"pet": pet, "events": events, "pending": pending, "messages": messages, "start": start, "end": end}
+
+
+def _names(names: list[str]) -> str:
+    names = sorted(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
 
 
 def facts_markdown(d: dict) -> tuple[str, dict]:
@@ -84,6 +96,8 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
             s = f"- {when}: {_fmt_attrs(et, e['attributes'])} {cite}"
             if e["current_version"] > 1:
                 s += f" _(revised {e['current_version'] - 1}x)_"
+            if len(e.get("reporters") or []) > 1:
+                s += f" _(reported by {_names(e['reporters'])})_"
             lines.append(s)
             evidence[e["event_id"]] = e["msgs"]
     unc = [e for e in d["events"] if e.get("uncertain_fields")] + []
@@ -93,7 +107,8 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
     for e in unc:
         lines.append(f"- {conditions.section(e['event_type'])} on {e['occurred_start'].astimezone(config.TZ):%b %-d}: "
                      f"{', '.join(f.split('.')[-1].replace('_', ' ') for f in e['uncertain_fields'])} is uncertain "
-                     f"(conflicting reports). {''.join(f'[{m}]' for m in e['msgs'])}")
+                     f"(conflicting reports{' from ' + _names(e['voices']) if len(e.get('voices') or []) > 1 else ''}). "
+                     f"{''.join(f'[{m}]' for m in e['msgs'])}")
     for e in d["events"]:
         if e["time_certainty"] in ("window", "part_of_day", "day") and e["event_type"] in ("vomiting",):
             lines.append(f"- Exact time of {e['event_type']} on {e['occurred_start'].astimezone(config.TZ):%b %-d} is not known "
@@ -224,7 +239,9 @@ def evidence_markdown(messages: list[dict]) -> str:
     for m in messages:
         kind = "voice note" if m["modality"] == "audio" else "typed note"
         conf = f", ASR confidence {float(m['asr_confidence']):.2f}" if m.get("asr_confidence") else ""
-        lines.append(f"ANCHOR:{m['message_id']}|{m['submitted_at'].astimezone(config.TZ):%a %-d %b, %-I:%M %p} "
+        who = f"{m['author']}{' (' + m['relation'] + ')' if m.get('relation') and m['relation'] != 'owner' else ''} - " \
+            if m.get("author") else ""
+        lines.append(f"ANCHOR:{m['message_id']}|{who}{m['submitted_at'].astimezone(config.TZ):%a %-d %b, %-I:%M %p} "
                      f"- {kind}{conf}")
         lines.append(f'> {(m["transcript"] or "(no transcript)").strip()}')
         lines.append("")

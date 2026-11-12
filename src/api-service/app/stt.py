@@ -26,7 +26,7 @@ def _recognizer() -> str:
     return f"projects/{config.GCP_PROJECT}/locations/{config.STT_LOCATION}/recognizers/_"
 
 
-def _config():
+def _config(phrases: list[str] | None = None):
     from google.cloud.speech_v2.types import cloud_speech as cs
     cfg = cs.RecognitionConfig(
         auto_decoding_config=cs.AutoDetectDecodingConfig(),
@@ -34,10 +34,11 @@ def _config():
         model=config.STT_MODEL,
         features=cs.RecognitionFeatures(enable_automatic_punctuation=True, enable_word_confidence=True),
     )
-    if config.STT_PHRASES and not config.STT_MODEL.startswith("chirp"):
-        # inline phrase hints for vet / care vocabulary (model adaptation)
+    phrases = phrases if phrases is not None else config.STT_PHRASES
+    if phrases and not config.STT_MODEL.startswith("chirp"):
+        # inline phrase hints for vet / care vocabulary and the caller's pet names (model adaptation)
         cfg.adaptation = cs.SpeechAdaptation(phrase_sets=[cs.SpeechAdaptation.AdaptationPhraseSet(
-            inline_phrase_set=cs.PhraseSet(phrases=[{"value": p, "boost": 10} for p in config.STT_PHRASES]))])
+            inline_phrase_set=cs.PhraseSet(phrases=[{"value": p, "boost": 10} for p in phrases]))])
     return cfg
 
 
@@ -60,21 +61,21 @@ def _pack(results, t0) -> dict:
     }
 
 
-def transcribe(data: bytes, gcs_uri: str | None = None) -> dict:
+def transcribe(data: bytes, gcs_uri: str | None = None, phrases: list[str] | None = None) -> dict:
     if config.STT_BACKEND == "none":
         raise RuntimeError("STT disabled (STT_BACKEND=none); send text notes instead")
     from google.api_core.exceptions import InvalidArgument
     from google.cloud.speech_v2.types import cloud_speech as cs
     t0 = time.time()
     try:
-        resp = _speech().recognize(request=cs.RecognizeRequest(recognizer=_recognizer(), config=_config(), content=data))
+        resp = _speech().recognize(request=cs.RecognizeRequest(recognizer=_recognizer(), config=_config(phrases), content=data))
         return _pack(resp.results, t0)
     except InvalidArgument as e:
         if not gcs_uri or "duration" not in str(e).lower():
             raise
     # long audio: batch from Cloud Storage, results returned inline
     op = _speech().batch_recognize(request=cs.BatchRecognizeRequest(
-        recognizer=_recognizer(), config=_config(),
+        recognizer=_recognizer(), config=_config(phrases),
         files=[cs.BatchRecognizeFileMetadata(uri=gcs_uri)],
         recognition_output_config=cs.RecognitionOutputConfig(inline_response_config=cs.InlineOutputConfig()),
     ))
