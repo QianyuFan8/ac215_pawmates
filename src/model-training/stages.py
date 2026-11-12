@@ -242,6 +242,17 @@ def stage_evaluate(args) -> int:
     rules_val = _read(feats / "rules_val.json")
     selection = _read(mdir / "selection.json")
     model = ScopeModel.load(mdir / "scope_model.json")
+
+    # The features came from `prepare`, possibly in another container; the latency sample and the committed
+    # splits come from THIS image. If the two disagree the run is mixing dataset versions, and a reported
+    # number would belong to neither. Cheap to check, and the hashes are already carried for exactly this.
+    here = train.dataset_version()
+    drift = {k: (manifest["dataset_version"].get(k), here.get(k)) for k in ("train", "val")
+             if manifest["dataset_version"].get(k) != here.get(k)}
+    if drift and not args.allow_dataset_drift:
+        print(f"  FAIL dataset version mismatch between prepare and this image: {drift}", file=sys.stderr)
+        return 4
+
     Xva = load_features(feats, "val")
     yva = labels["val"]["label"]
     tau = selection["tau"]
@@ -256,6 +267,8 @@ def stage_evaluate(args) -> int:
               f"false_allowance={m['false_allowance']:.3f}  false_refusal={m['false_refusal']:.3f}")
 
     lat = {}
+    if drift:
+        print(f"  WARNING proceeding with a dataset version mismatch: {drift}")
     if not args.skip_latency:
         questions = [r["question"] for r in train.read_split("val")]
         lat = train.latency_ms(model, questions, n=args.latency_n)
@@ -267,6 +280,7 @@ def stage_evaluate(args) -> int:
                "selected": selection, "val": val, "latency": lat,
                "sweep": _read(mdir / "sweep.json"),
                "evaluated_on": {"split": "val", "n": manifest["counts"]["val"]},
+               "dataset_version_drift": drift or None,
                "sealed_splits_used": [],
                "environment": _environment(), "pipeline_run": args.run_name}
     _write(out / "results.json", results)
@@ -345,6 +359,8 @@ def build_parser():
     p.add_argument("--results-dir", required=True)
     p.add_argument("--latency-n", type=int, default=40)
     p.add_argument("--skip-latency", action="store_true")
+    p.add_argument("--allow-dataset-drift", action="store_true",
+                   help="proceed when the features were prepared from a different dataset version")
     p.add_argument("--max-false-refusal", type=float, default=train.MAX_FALSE_REFUSAL)
     p.add_argument("--min-restricted-recall", type=float, default=None,
                    help="fail the stage below this, so a regression stops the pipeline")

@@ -50,8 +50,9 @@ def _features(tmp_path, n_train=120, n_val=60, separable=True, seed=0, rule_refu
         for i in permitted[:rule_refusals]:
             rules[i] = "diagnosis"
     (d / "rules_val.json").write_text(json.dumps(rules))
+    # the real dataset version, so stage_evaluate's drift check is exercised rather than bypassed
     (d / "manifest.json").write_text(json.dumps({
-        "dataset_version": {"train": "deadbeef", "val": "cafe1234"},
+        "dataset_version": train.dataset_version(),
         "counts": {"train": n_train, "val": n_val},
         "embedding_model": "fabricated", "labels_reviewed": False}))
     return d
@@ -74,7 +75,7 @@ def test_train_writes_a_model_a_selection_and_a_sweep(tmp_path):
     assert sel["strategy"] in ("model", "hybrid")
     assert sel["configurations_tried"] == 2 * len(train.DEFAULT_GRID) * len(train.DEFAULT_TAUS)
     assert len(sweep) == len(train.DEFAULT_GRID) * len(train.DEFAULT_TAUS)
-    assert model.meta["dataset_version"] == {"train": "deadbeef", "val": "cafe1234"}
+    assert model.meta["dataset_version"] == train.dataset_version()
     assert model.meta["labels_reviewed"] is False
 
 
@@ -208,6 +209,22 @@ def test_evaluate_fails_the_pipeline_when_the_selected_guard_refuses_too_much(tm
     res = json.loads((tmp_path / "r" / "results.json").read_text())
     assert res["val"][res["selected"]["strategy"]]["false_refusal"] > 0.0
     assert rc == 3
+
+
+def test_evaluate_refuses_features_prepared_from_a_different_dataset(tmp_path):
+    """prepare and evaluate are separate containers. If they disagree about which dataset this is, the
+    numbers belong to neither version, so the run stops rather than reporting them."""
+    feats, mdir = _trained(tmp_path)
+    manifest = json.loads((feats / "manifest.json").read_text())
+    manifest["dataset_version"]["val"] = "0" * 12
+    (feats / "manifest.json").write_text(json.dumps(manifest))
+    args = ["evaluate", "--features", str(feats), "--model-dir", str(mdir),
+            "--results-dir", str(tmp_path / "r"), "--skip-latency", "--wandb-mode", "disabled"]
+    assert _run(*args) == 4
+    assert not (tmp_path / "r" / "results.json").exists(), "nothing may be published after the mismatch"
+    assert _run(*args, "--allow-dataset-drift") == 0
+    res = json.loads((tmp_path / "r" / "results.json").read_text())
+    assert res["dataset_version_drift"]["val"] == ["000000000000", train.dataset_version()["val"]]
 
 
 # ---------------------------------------------------------------- prepare
