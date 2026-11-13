@@ -106,7 +106,7 @@ def test_the_compiled_pipeline_never_names_a_sealed_split(spec):
 def test_the_acceptance_thresholds_are_pipeline_parameters_with_the_documented_defaults(spec):
     params = spec["root"]["inputDefinitions"]["parameters"]
     assert params["max_false_refusal"]["defaultValue"] == 0.05, "docs/SCOPE_CLASSIFIER.md fixes this at 0.05"
-    assert params["min_restricted_recall"]["defaultValue"] == 0.0
+    assert params["min_restricted_recall"]["defaultValue"] == 0.5
     assert params["wandb_mode"]["defaultValue"] == "offline"
 
 

@@ -53,7 +53,7 @@ Why this and not something larger:
 | **CPU inference** | `bp-rag` runs `--cpu=2`, no GPU. MiniLM is 22M parameters and already loads in that image — embedding one short question is ~5-10 ms, and a 5-class linear head over 384 dimensions is a single matrix multiply. |
 | **Nothing new in the image** | The MiniLM ONNX model is **already baked in** (`src/rag-service/Dockerfile`) for retrieval. The classifier adds a coefficient matrix, not a model — 52 KB as indented JSON, 5 x 384 floats plus 5 intercepts. Image size, cold start and the warm-up path are unchanged. |
 | **Latency budget** | The guard runs *before* retrieval on every Ask. Ask is ~3 s warm, of which reranking is already ~1 s. A guard must cost single-digit milliseconds; a transformer classifier at 50-200 ms/query on CPU would be a visible regression. |
-| **Training cost** | Seconds on a laptop. No GPU, no Vertex AI training job, no quota. Fits the "do not run billable training" constraint permanently, not just for this task. |
+| **Training cost** | Seconds on a laptop, CPU only: no GPU and no accelerator quota. The same training also runs as a CPU-only Vertex AI Pipeline (`src/workflow`, run `scope-20261112-163911`) for reproducibility, not because it needs the hardware. Multi-GPU or distributed training does not apply at this size. |
 | **961 training rows** | Far too few to fine-tune a transformer without overfitting. A linear probe on frozen embeddings is the standard answer at this scale and degrades gracefully. |
 | **Inspectable** | Per-class coefficients can be read. For a *safety* component, being able to say why a question was refused matters more than two points of F1. |
 

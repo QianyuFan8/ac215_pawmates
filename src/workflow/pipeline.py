@@ -110,7 +110,7 @@ def build_pipeline(image: str):
              wandb_project: str = "betterpaws-scope-classifier",
              wandb_mode: str = "offline",
              max_false_refusal: float = 0.05,
-             min_restricted_recall: float = 0.0,
+             min_restricted_recall: float = 0.5,
              taus: str = "0.0,0.3,0.4,0.5,0.6,0.7,0.8,0.9",
              latency_n: int = 40):
         prep = prepare_data().set_display_name("prepare-data")
@@ -286,7 +286,10 @@ def build_parser():
     r.add_argument("--wandb-mode", default=os.getenv("WANDB_MODE", "offline"),
                    choices=["online", "offline", "disabled"])
     r.add_argument("--max-false-refusal", type=float, default=0.05)
-    r.add_argument("--min-restricted-recall", type=float, default=0.0)
+    # 0.5: the gate the recorded run (scope-20261112-163911) used, about twice the rule guard's 0.23 on val.
+    # At 0.0 the evaluate step could never fail on recall, so a regressed model would pass the pipeline.
+    r.add_argument("--min-restricted-recall", type=float,
+                   default=float(os.getenv("MIN_RESTRICTED_RECALL", "0.5")))
     r.add_argument("--latency-n", type=int, default=40)
     r.add_argument("--no-cache", action="store_true", help="recompute steps that have cached results")
     r.add_argument("--wait", action="store_true", help="block until the run finishes")

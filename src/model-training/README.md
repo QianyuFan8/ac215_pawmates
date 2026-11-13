@@ -17,10 +17,15 @@ service only produces a model and the numbers to judge it by. Wiring it in is a 
 
 ```bash
 cd src/model-training
-uv run python train.py                 # needs WANDB_API_KEY, or:
-WANDB_MODE=offline uv run python train.py
-uv run python train.py --no-wandb      # no tracking at all
+WANDB_MODE=offline uv run python train.py      # tracked offline, then uploaded:
+uv run wandb login
+uv run python wandb_sync.py --entity <entity> --project betterpaws-scope-classifier wandb/offline-run-*
+uv run python train.py --no-wandb              # no tracking at all
 ```
+
+Online mode (`WANDB_API_KEY` set, no `WANDB_MODE`) does not work against the current W&B server, and the
+stock `wandb sync` reports success without uploading: use `wandb_sync.py`. Details in
+[FINAL_EVALUATION.md](FINAL_EVALUATION.md#syncing-an-offline-run-and-why-wandb-sync-lies).
 
 First run embeds 810 questions (~50 s) and caches them in `artifacts/scope-classifier/emb_*.npz`; later runs
 reuse the cache unless the dataset changes.

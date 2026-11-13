@@ -78,6 +78,7 @@ bash src/workflow/run_pipeline.sh fetch      # download the latest run's results
 | `WANDB_MODE` | `offline` | see below |
 | `RUN_NAME` | `scope-<timestamp>` | the Vertex job id |
 | `NO_CACHE` | unset | set to recompute steps that have cached results |
+| `MIN_RESTRICTED_RECALL` | `0.5` | `evaluate` fails the run if the selected guard catches less than this share of restricted questions (the rules catch 0.23 on val); the recorded run used the same value |
 
 `pipeline.py` takes the same things as flags (`--project --region --bucket --image --pipeline-root
 --service-account`), so nothing about the project is baked into the pipeline definition. The one exception
@@ -152,10 +153,13 @@ output artifact, so it lands in the bucket and can be uploaded afterwards:
 
 ```bash
 gcloud storage cp -r "gs://$BUCKET/pipeline-root/**/wandb/offline-run-*" /tmp/wandb-runs
-wandb login && wandb sync /tmp/wandb-runs/offline-run-*
+cd src/model-training && uv run wandb login
+uv run python wandb_sync.py --entity <entity> --project betterpaws-scope-classifier /tmp/wandb-runs/offline-run-*
 ```
 
-With a key available, `WANDB_MODE=online` logs live instead. One W&B *group* per pipeline run, one run per
+Use `wandb_sync.py`, not the stock `wandb sync`, which reports success while uploading nothing; and do not use
+`WANDB_MODE=online`, because the current W&B server breaks run creation
+([FINAL_EVALUATION.md](../model-training/FINAL_EVALUATION.md#syncing-an-offline-run-and-why-wandb-sync-lies)). One W&B *group* per pipeline run, one run per
 step: resuming a single run across containers would need the run directory to travel between them.
 
 ## The run that exists

@@ -346,7 +346,8 @@ def main() -> int:
         mode = os.getenv("WANDB_MODE", "online")
         print(f"  W&B run logged ({mode})")
         if mode == "offline":
-            print("  upload it with:  wandb login && wandb sync src/model-training/wandb/offline-run-*")
+            print("  upload it with:  uv run wandb login && uv run python wandb_sync.py "
+                  "--entity <entity> --project " + a.project + " wandb/offline-run-*")
     return 0
 
 

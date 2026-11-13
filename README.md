@@ -186,10 +186,22 @@ and review procedures are documented in [`data/scope/README.md`](data/scope/READ
 **Experiment tracking.** W&B project `betterpaws-scope-classifier` contains the
 [validation run `crmzrdj1`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/crmzrdj1)
 and [final run `1hbpsmjt`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt).
-Both runs record hyperparameters, dataset versions, metrics and result files. For a new tracked run, set
-`WANDB_API_KEY` and run `uv run python train.py`; offline run synchronization is described in
-[`src/model-training/README.md`](src/model-training/README.md) and implemented by
-[`wandb_sync.py`](src/model-training/wandb_sync.py).
+Both runs record hyperparameters, dataset versions, metrics and result files. A new tracked run is recorded
+offline and then uploaded with [`wandb_sync.py`](src/model-training/wandb_sync.py). Do not rely on online mode
+or on the stock `wandb sync`: the current W&B server breaks run creation in every wandb version, and the stock
+CLI reports success while uploading nothing
+([why](src/model-training/FINAL_EVALUATION.md#syncing-an-offline-run-and-why-wandb-sync-lies)):
+
+```bash
+cd src/model-training
+WANDB_MODE=offline uv run python train.py
+uv run wandb login
+uv run python wandb_sync.py --entity <entity> --project betterpaws-scope-classifier wandb/offline-run-*
+```
+
+**Multi-GPU / distributed training: not applicable.** The model is a logistic regression over frozen
+384-dimensional MiniLM embeddings of ~810 questions. Training takes about a second on one CPU, so there is
+nothing to distribute; the Vertex AI pipeline below deliberately requests no accelerator.
 
 ## Vertex AI ML Pipeline
 

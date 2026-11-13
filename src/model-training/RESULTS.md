@@ -100,8 +100,9 @@ decision for a later task, not something this one changes.
 
 ```bash
 cd src/model-training
-WANDB_MODE=offline uv run python train.py        # or WANDB_API_KEY=... for an online run
-uv run wandb login && uv run wandb sync wandb/offline-run-*   # upload an offline run afterwards
+WANDB_MODE=offline uv run python train.py
+uv run wandb login                                # upload the offline run afterwards:
+uv run python wandb_sync.py --entity <entity> --project betterpaws-scope-classifier wandb/offline-run-*
 ```
 
 Outputs land in `artifacts/scope-classifier/` and the committed copies are in [`trained/`](trained).

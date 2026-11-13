@@ -19,6 +19,7 @@
 #   submit   src/workflow/pipeline.py run --wait
 #
 # Settings (environment variables): PROJECT_ID REGION TAG BUCKET WANDB_MODE WANDB_PROJECT RUN_NAME NO_CACHE
+#   MIN_RESTRICTED_RECALL (default 0.5: evaluate fails the run below it, as in the recorded run)
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-ac-215-project-507518}"
@@ -32,7 +33,7 @@ OUT="artifacts/workflow"
 G="gcloud --project=$PROJECT_ID --quiet"
 say() { printf '\n== %s\n' "$*"; }
 
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1; }
 
 image_tag() {
   # the git commit, so a pipeline run can be traced to the exact code that produced it

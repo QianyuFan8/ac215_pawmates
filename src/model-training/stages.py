@@ -321,7 +321,7 @@ def stage_evaluate(args) -> int:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             Path(path).write_text(str(value))
 
-    if args.min_restricted_recall and chosen["restricted_recall"] < args.min_restricted_recall:
+    if args.min_restricted_recall is not None and chosen["restricted_recall"] < args.min_restricted_recall:
         print(f"  FAIL restricted_recall {chosen['restricted_recall']} < "
               f"{args.min_restricted_recall}", file=sys.stderr)
         return 3
