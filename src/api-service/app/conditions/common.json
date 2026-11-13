@@ -18,7 +18,7 @@
         "context": "e.g. after dinner"
       },
       "priority": 10,
-      "keywords": "\\b(threw up|throw(?:ing)? up|vomit\\w*|puk\\w*)\\b"
+      "keywords": "\\b(threw up|throw(?:n|ing)? up|vomit\\w*|puk\\w*)\\b"
     },
     {
       "type": "weight",

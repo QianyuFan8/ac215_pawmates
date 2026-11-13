@@ -15,12 +15,12 @@ written for CKD, so the other cases are where LLM extraction has to earn its pla
 | case | pet | condition(s) | owner, city | days | notes | events | TTS voice | rule baseline |
 |---|---|---|---|---|---|---|---|---|
 | `case01` | Mimi, Domestic shorthair, female (spayed) | chronic kidney disease (FCKD) | Rita, Boston | 11 | 12 | 8 | af_heart | 13/13 |
-| `case02` | Oliver, Domestic longhair, male (neutered) | hyperthyroidism (FHT) | Daniel, New York | 30 | 11 | 8 | am_liam | 7/11 |
+| `case02` | Oliver, Domestic longhair, male (neutered) | hyperthyroidism (FHT) | Daniel, New York | 30 | 11 | 8 | am_liam | 9/11 |
 | `case03` | Pearl, Siamese, female (spayed) | systemic hypertension (FHTN) + chronic kidney disease (FCKD) | Grace, Chicago | 61 | 15 | 14 | am_michael | 12/17 |
 | `case04` | Saffron, Persian, female (intact) | polycystic kidney disease (FPKD) | Priya, Seattle | 15 | 7 | 7 | af_bella | 6/9 |
-| `case05` | Bruno, Maine Coon, male (neutered) | osteoarthritis (FOA) | Marisol, Austin | 61 | 14 | 13 | af_nicole | 9/15 |
+| `case05` | Bruno, Maine Coon, male (neutered) | osteoarthritis (FOA) | Marisol, Austin | 61 | 14 | 13 | af_nicole | 11/15 |
 | `case06` | Biscuit, Domestic shorthair, male (neutered) | chronic constipation (megacolon) (FCON) | Tess, Denver | 30 | 9 | 8 | af_sarah | 7/10 |
-| `case07` | Suki, Siamese, female (spayed) | dental disease (FDEN) | Maya, Los Angeles | 15 | 8 | 8 | am_eric | 7/9 |
+| `case07` | Suki, Siamese, female (spayed) | dental disease (FDEN) | Maya, Los Angeles | 15 | 8 | 8 | am_eric | 8/9 |
 | `case08` | Bento, Himalayan, male (neutered) | bladder stones (urolithiasis) (FURO) | Marcus, Atlanta | 30 | 11 | 8 | bf_emma | 8/11 |
 | `case09` | Clementine, Domestic shorthair, female (spayed) | anemia (FANE) | Nadia, Philadelphia | 31 | 10 | 14 | am_adam | 10/16 |
 | `case10` | Zephyr, Bengal, male (intact) | chronic vomiting (suspected inflammatory bowel disease) (FIBD) | Jordan, Portland | 61 | 16 | 16 | af_nova | 12/19 |
@@ -33,9 +33,9 @@ their role (owner / editor / viewer) and relation; a temporary caregiver has `va
 
 | case | pet | condition | caregivers (role) | days | notes | events | rule baseline | assignees |
 |---|---|---|---|---|---|---|---|---|
-| `case11` (dev) | Pepper, Domestic shorthair, female (spayed) | hyperthyroidism (FHT) | Rita (owner), Dan (partner, editor), Sam (pet sitter, editor until Oct 14) - Rita also owns Mimi (case01) | 12 | 14 | 12 | 10/17 | 1/2 |
-| `case12` (test) | Bramble, Ragdoll, female (spayed) | chronic kidney disease (FCKD) | Leo (owner), Ana (partner, editor), Mia (daughter, viewer) | 13 | 14 | 8 | 12/14 | 2/2 |
-| `case13` (test) | Juniper, Domestic shorthair, female (spayed) | chronic constipation (megacolon) (FCON) | Kenji (owner), Bea (pet sitter, editor until Nov 8), Omar (neighbor, viewer) | 10 | 12 | 11 | 10/14 | 0/1 |
+| `case11` (dev) | Pepper, Domestic shorthair, female (spayed) | hyperthyroidism (FHT) | Rita (owner), Dan (partner, editor), Sam (pet sitter, editor until Oct 14) - Rita also owns Mimi (case01) | 12 | 14 | 12 | 15/17 | 1/2 |
+| `case12` (test) | Bramble, Ragdoll, female (spayed) | chronic kidney disease (FCKD) | Leo (owner), Ana (partner, editor), Mia (daughter, viewer) | 13 | 14 | 8 | 14/14 | 2/2 |
+| `case13` (test) | Juniper, Domestic shorthair, female (spayed) | chronic constipation (megacolon) (FCON) | Kenji (owner), Bea (pet sitter, editor until Nov 8), Omar (neighbor, viewer) | 10 | 12 | 11 | 14/14 | 1/1 |
 
 Phenomena (in `messages.jsonl` `phenomena`): `cross_caregiver_duplicate` (a second caregiver reports the same episode:
 corroboration, one event, both names in the report), `cross_caregiver_correction` ("actually ..." about a value someone
@@ -46,16 +46,21 @@ correction cue), `own_correction` (a caregiver correcting themself: a plain corr
 value), `temporary_caregiver`, `relayed`. A value belongs to whoever stated it last: after Dan's count is accepted,
 Rita changing it again would go to Dan.
 
-The rule baseline misses mostly in extraction (it does not know "lactulose" or "the gel", reads "Did Pepper's
-evening gel ..." as a question, cannot date "from the ninth"); where it extracts the fact, conflicts go to the right
-caregiver. case12 m06 (`similar_but_separate`) is a deliberate hard case: the rules see two fluid sessions 45 minutes
-apart with different volumes and call it a conflict.
+The rule baseline misses mostly in extraction, and where it extracts the fact, conflicts go to the right caregiver
+(attribution is 100% across all 13 cases). Five of the gaps this table used to record have been fixed and the figures
+above are the current ones - the baseline reads the pet's own drug from its care plan ("lactulose", "the gel"), no
+longer mistakes "Did Pepper's evening gel ..." for a question, reads a clock time with no day word, and treats
+case12 m06 (`similar_but_separate`) as a second session rather than a conflict. It still cannot date "from the ninth",
+so a correction naming an earlier date becomes a new event. The before-and-after numbers, what each fix was worth and
+why the held-out pair should still be read at its pre-fix 22/28 are in
+[docs/AGENT_EVALUATION.md](../../docs/AGENT_EVALUATION.md).
 
 Every case has `pet_profile.json`, `messages.jsonl`, the hand-written `gold_spec.json` and the four gold files built
 from it, plus one WAV per note in `audio/` and `audio_manifest.jsonl`: 16 kHz mono, Kokoro-82M TTS
 (`tools/generate_audio.py`), a different voice per owner so speech-to-text is tested on more than one voice.
-Load into the app with `SEED_CASE=<case>` (case-ingest), or several at once: `SEED_CASE=case01+case11` (the default)
-loads Rita's household - Mimi and Pepper - with Dan and Sam as Pepper's other caregivers. In the database a note's id
+Load into the app with `SEED_CASE=<case>` (case-ingest), or several at once: `SEED_CASE=case01+case11` loads Rita's
+household - Mimi and Pepper - with Dan and Sam as Pepper's other caregivers; the default, `case01+case11+case12+case13`, adds
+Bramble's and Juniper's households. In the database a note's id
 is `<message_id>-<case>` (`m03-case11`), since every case numbers its notes from m01.
 
 ## case01 - Mimi, 13 y, feline CKD (split: dev)

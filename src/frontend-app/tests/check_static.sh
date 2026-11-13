@@ -17,4 +17,10 @@ grep -q 'const P = (path = "") => `/api/pets/${encodeURIComponent(PET.pet_id)}${
 ! grep -nE '"/api/(timeline|pending|messages|observations|reports)' public/app.js
 # the demo user switcher sends who is calling as a cookie (so <audio> and PDF links carry it too)
 grep -q 'id="usersel"' public/index.html && grep -q 'bp_user=' public/app.js
+# real sign-in: a sign-in page, Google's script, the session is a server cookie (the page never stores a token)
+grep -q 'id="login"' public/index.html && grep -q 'id="signout"' public/index.html
+grep -q 'https://accounts.google.com/gsi/client' public/app.js && grep -q '"/api/auth/google"' public/app.js
+# the OAuth consent screen links to these (DEPLOY.md "Sign in with Google")
+test -s public/privacy.html && test -s public/terms.html && grep -q 'href="privacy.html"' public/index.html
+! grep -nE 'localStorage\.setItem\([^)]*(credential|token)' public/app.js
 echo "frontend static checks passed"

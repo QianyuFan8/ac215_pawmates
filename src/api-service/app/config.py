@@ -33,9 +33,17 @@ LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")
 # (default) | counts = the count sentence only
 REPORT_SUMMARY = os.getenv("REPORT_SUMMARY", "counts+llm")
 
-# who the caller is when the request does not say (see app/access.py); demo = header/cookie user switcher
+# who the caller is (app/access.py, app/signin.py):
+#   demo   = the caller says who they are (X-User-Id header / bp_user cookie from the user switcher), else DEMO_USER_ID
+#   google = Sign in with Google -> a signed session cookie; X-User-Id and bp_user are ignored
 AUTH_MODE = os.getenv("AUTH_MODE", "demo")
 DEMO_USER_ID = os.getenv("DEMO_USER_ID", "u_rita")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")            # OAuth 2.0 web client id (not a secret)
+SESSION_SECRET = os.getenv("SESSION_SECRET", "")                # HMAC key for the session cookie (Secret Manager)
+SESSION_DAYS = int(os.getenv("SESSION_DAYS", "14"))
+SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "1") == "1"   # 0 only for plain-http local runs
+# google mode: also offer "try the demo as Rita / Dan / ..." (seeded users with is_demo only)
+DEMO_LOGIN = os.getenv("DEMO_LOGIN", "1") == "1"
 
 TZ = ZoneInfo(os.getenv("APP_TZ", "America/New_York"))
 DATA_DIR = os.getenv("DATA_DIR", "/srv/data")

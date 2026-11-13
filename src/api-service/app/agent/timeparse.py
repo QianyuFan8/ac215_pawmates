@@ -30,16 +30,41 @@ def _part(text: str):
     return None
 
 
+# Minutes as people say them: "eight thirty", "nine fifteen", "six o'clock", "seven oh five".
+MINUTE_WORD = {"o'clock": 0, "oclock": 0, "five": 5, "ten": 10, "fifteen": 15, "twenty": 20,
+               "twenty-five": 25, "thirty": 30, "thirty-five": 35, "forty": 40, "forty-five": 45,
+               "fifty": 50, "fifty-five": 55}
+_MIN_ALT = "|".join(sorted((re.escape(k) for k in MINUTE_WORD), key=len, reverse=True))
+# numerals that are a quantity, not a time: "at 3 bowls", "around 5 big clumps"
+_NOT_A_TIME = r"(?!\s*(?:bowls?|pounds?|lbs?|times|cups?|ml|mils|milli\w*|of|big|small|clumps?|days?)\b)"
+_CLOCK_RE = re.compile(
+    r"\b(?:around|about|at|like)\s+(\d{1,2}|" + "|".join(NUM) + r")"
+    r"(?::(\d\d)|\s+(" + _MIN_ALT + r"))?\s*(am|pm|a\.m\.|p\.m\.)?" + _NOT_A_TIME)
+
+
 def _clock(text: str, part: str | None):
-    m = re.search(r"\b(?:around|about|at|like)\s+(\d{1,2}|" + "|".join(NUM) + r")(?::(\d\d))?\s*(am|pm|a\.m\.|p\.m\.)?(?!\s*(?:bowls?|pounds?|lbs?|times|cups?|ml|mils|milli\w*|of|big|small|clumps?|days?)\b)", text)
+    """(hours as a float, the words matched, whether am/pm was stated) or None."""
+    m = _CLOCK_RE.search(text)
     if not m:
         return None
     h = int(m.group(1)) if m.group(1).isdigit() else NUM[m.group(1)]
-    mins = int(m.group(2) or 0)
-    ap = (m.group(3) or "").replace(".", "")
+    mins = int(m.group(2)) if m.group(2) else MINUTE_WORD.get((m.group(3) or "").lower(), 0)
+    ap = (m.group(4) or "").replace(".", "")
     if ap == "pm" or (not ap and part in ("evening", "dinner", "night", "afternoon") and h < 12):
         h = h + 12 if h < 12 else h
-    return h + mins / 60
+    return h + mins / 60, m.group(0).strip(), bool(ap)
+
+
+def _most_recent(ref: datetime, h: float, stated_ampm: bool):
+    """A clock time with no day: the most recent time it can refer to, at or before the note.
+
+    "Fluids done at eight thirty" in a note sent at 8:50 pm means 8:30 pm, not 8:30 am and not tomorrow.
+    Without am/pm both readings are candidates; the latest one that has already happened wins.
+    """
+    cands = [h] if (stated_ampm or h >= 13) else [h, h + 12]
+    times = [t for c in cands for t in (_at(ref, c % 24), _at(ref - timedelta(days=1), c % 24))]
+    past = [t for t in times if t <= ref]
+    return max(past) if past else min(times)
 
 
 def _label(parts):
@@ -85,11 +110,16 @@ def resolve(text: str, ref: datetime, default_day_only: bool = True):
 
     if day is None and part:  # "at breakfast" with no day -> most recent such meal
         day = ref if _at(ref, PARTS[part][0]) <= ref else ref - timedelta(days=1)
-    if day is None:
-        return None
     clock = _clock(t, part)
+    if day is None:
+        # An explicit clock time with no day word used to be dropped entirely, and the event silently took
+        # the time the note was sent: "Lactulose at six" became whenever the caregiver typed it.
+        if clock is None:
+            return None
+        h, words, stated = clock
+        return _most_recent(ref, h, stated), None, "approx", words
     if clock is not None:
-        return _at(day, clock), None, "approx", _label(matched + [part])
+        return _at(day, clock[0]), None, "approx", _label(matched + [part])
     if part:
         a, b = PARTS[part]
         if part in ("breakfast", "dinner"):

@@ -1,8 +1,9 @@
 # BetterPaws
 
-Single-user, voice + text prototype of BetterPaws (no images, no roles) for a cat with chronic kidney disease,
-on Google Cloud (`ac215-project-509923`). Modules: Record & Reconcile agent, evidence-linked visit report (PDF),
-RAG "Ask BetterPaws", support groups, local newsletter.
+Voice + text prototype of BetterPaws for cats with chronic conditions, with multiple pets per caregiver and
+multiple caregivers per pet, on Google Cloud (`ac215-project-509923`). Caregivers have owner, editor or viewer
+roles. People sign in with Google, or try the app as a seeded demo caregiver. Modules: Record & Reconcile agent,
+evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
 * **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery steps still pending (blocked on Cloud SQL permissions)
@@ -22,6 +23,7 @@ first request after a quiet period takes ~20 s longer.
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
+| Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
 ## Milestone 2 deliverables: where to find them
@@ -62,6 +64,12 @@ Common commands: `docker compose logs -f <service>` · `docker compose down` · 
 (also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
 the current code. Every job writes its output and log to `artifacts/`.
 
+The default seed (`SEED_CASE=case01+case11+case12+case13`) loads the demo pets and caregivers
+(4 pets, 9 people): Rita owns Mimi and Pepper (Dan editor, Sam an expired pet sitter), Leo owns Bramble (Ana
+editor, Mia viewer) and Kenji owns Juniper (Bea an expired pet sitter, Omar viewer). Use the web app's user
+switcher to try their roles. Dataset details and how to select other cases are in
+[data/observations/README.md](data/observations/README.md).
+
 ## Changes since Milestone 2
 
 **Production deployment (Cloud Run)**
@@ -79,10 +87,20 @@ the current code. Every job writes its output and log to `artifacts/`.
   "BetterPaws production". All are created by one idempotent script, so the monitoring setup lives in this repo.
 
 **Data and domain**
-* **10 observation cases** instead of 1 (`data/observations/case01`–`case10`). Each is a different fictional cat,
-  owner, city and chronic condition (CKD, hyperthyroidism, hypertension + CKD, PKD, osteoarthritis, megacolon,
-  dental disease, bladder stones, anemia, IBD), 7–16 voice notes over 15 days to 2 months, with gold annotations
-  and Kokoro TTS audio in a different voice per owner. Validated by `tools/validate_case.py --all` in CI.
+* **13 observation cases** instead of 1 (`data/observations/case01`–`case13`): ten single-caregiver voice-note
+  cases (`case01`–`case10`) and three cases with typed notes from several caregivers (`case11`–`case13`).
+  The first ten cover different fictional cats, owners, cities and chronic conditions (CKD, hyperthyroidism,
+  hypertension + CKD, PKD, osteoarthritis, megacolon, dental disease, bladder stones, anemia, IBD), with gold
+  annotations and Kokoro TTS audio in a different voice per owner. The three new cases add 40 typed notes
+  covering corroboration, corrections and contradictions across caregivers, plus temporary access. All cases
+  have gold annotations and are validated by `tools/validate_case.py --all` in CI
+  ([dataset details](data/observations/README.md)).
+* **Sign in with Google** (`AUTH_MODE=google`): Google ID token → signed HttpOnly session cookie; the first
+  sign-in creates the account. The seeded caregivers remain available through a demo sign-in.
+* **Multiple pets and caregivers**: owner, editor and viewer roles, invitations and temporary access; demo user
+  switching (`AUTH_MODE=demo`). Notes and report evidence identify their authors. The agent assigns conflicts
+  to the relevant caregivers, checks for stale proposals, and uses a per-pet database lock when deciding and
+  applying changes. The default seed loads `case01+case11+case12+case13` (4 pets, 9 caregivers).
 * **Condition packs** (`src/api-service/app/conditions/`): which event types and attributes a pet can have now
   comes from its conditions (common types + one JSON pack per condition). The Gemini extraction prompt, the
   keyword fallback and the report sections all read the same packs.
@@ -121,9 +139,20 @@ responses are JSON.
 
 **Who is calling, which pet.** One person can care for many pets, and each pet has many caregivers with a role
 (`db/init/003_multi_caregiver.sql`, `app/access.py`): **viewer** reads the record, **editor** also records notes,
-answers the agent and builds reports, **owner** also invites and manages caregivers (exactly one per pet). There is
-no real login yet (`AUTH_MODE=demo`): the caller is the `X-User-Id` header, else the `bp_user` cookie set by the web
-app's user switcher, else `DEMO_USER_ID` (`u_rita`). Pet data lives under `/api/pets/{pet_id}/...`; a pet you do
+answers the agent and builds reports, **owner** also invites and manages caregivers (exactly one per pet).
+Who the caller is depends on `AUTH_MODE` (`app/signin.py`, `db/init/004_signin.sql`):
+* `google` (production): **Sign in with Google**. The browser gets a Google ID token and the API checks it:
+  signature, audience = our OAuth client, expiry, verified email. The API then sets its own `bp_session`
+  cookie, which is HMAC-signed, HttpOnly, Secure, SameSite=Lax and lasts 14 days.
+  * A Google account (its stable `sub`) maps to one user, created at the first sign-in with no pets. The person
+    adds a pet, or joins one with the code its owner gives them.
+  * The sign-in page also offers the seeded demo caregivers. Demo sign-in accepts only `is_demo` users, never a
+    real account.
+  * `X-User-Id` and `bp_user` are ignored; no session means 401.
+* `demo` (local default): the caller is the `X-User-Id` header, else the `bp_user` cookie set by the web app's
+  user switcher, else `DEMO_USER_ID` (`u_rita`).
+
+Pet data lives under `/api/pets/{pet_id}/...`; a pet you do
 not care for is a 404, a role that is too low a 403. A temporary caregiver's access ends at `valid_until`.
 A pending item is answered by the caregiver who wrote the note (or its `assignees`) or the owner; if someone
 changed the event since the proposal was made, applying it is a 409 (discarding still works).
@@ -149,7 +178,11 @@ changed the event since the proposal was made, applying it is a 409 (discarding 
 | GET | `/health` | liveness + whether Gemini is configured. Touches nothing external, so it stays fast |
 | GET | `/health/ready` | readiness: Cloud SQL reachable **and** every migration this code needs applied. 503 with the missing filenames when not |
 | GET | `/api/me` | the caller and every pet they care for, with their role |
-| GET | `/api/demo/users` | identities for the demo user switcher (`AUTH_MODE=demo` only) |
+| GET | `/api/auth/config` | public: the sign-in mode, the Google client id, whether demo sign-in is offered |
+| POST | `/api/auth/google` | `{credential}` = Google ID token → session cookie; the first sign-in creates the account |
+| POST | `/api/auth/demo` | `{user_id}` of a seeded demo caregiver → session cookie (`AUTH_MODE=google`, `DEMO_LOGIN=1`) |
+| POST | `/api/auth/logout` | delete the session cookie |
+| GET | `/api/demo/users` | identities for the demo user switcher: everyone under `AUTH_MODE=demo`, only the seeded demo caregivers under `google`. Public |
 | GET | `/api/conditions` | conditions a pet can be given (one per condition pack) |
 | POST | `/api/pets` | add a pet; the caller becomes its owner |
 | GET | `/api/pets/{pet_id}` | the pet (conditions, care plan), baseline measurements, your role, its caregivers (viewer) |
@@ -251,8 +284,8 @@ Errors use FastAPI's `{"detail": "..."}` with a status code: 404 (unknown id), 4
 
 | Tests | What they check | Run |
 |---|---|---|
-| Endpoint tests, [`tests/test_api.py`](src/api-service/tests/test_api.py) (+ `test_messages.py`, `test_obs.py`) | the real FastAPI app and routes with the database, bp-rag and the agent stubbed: responses, status codes (404, 422, 503, 504), the chat log row, the monitoring events | in CI on every push |
-| Integration tests, [`tests/integration/test_live_api.py`](src/api-service/tests/integration/test_live_api.py) | the **deployed** API end to end: health, Cloud SQL profile and timeline, a cited Gemini answer with reranking, dose and emergency refusals, 422/404, `/docs` | against Cloud Run, below |
+| Endpoint tests, [`tests/test_api.py`](src/api-service/tests/test_api.py) (+ `test_messages.py`, `test_obs.py`, `test_access.py`, `test_signin.py`) | the real FastAPI app and routes with the database, bp-rag and the agent stubbed: responses, status codes (401, 403, 404, 422, 503, 504), roles, sign-in and session cookies, the chat log row, the monitoring events | in CI on every push |
+| Integration tests, [`tests/integration/test_live_api.py`](src/api-service/tests/integration/test_live_api.py) | the **deployed** API end to end: health, sign-in (signs in as the demo owner; 401 without a session), Cloud SQL profile and timeline, a cited Gemini answer with reranking, dose and emergency refusals, 422/404, `/docs` | against Cloud Run, below |
 | Unit tests (agent, report, conditions, storage, newsletter; rag-service: retrieval, scope guard, answers) | the logic behind the endpoints | in CI on every push |
 
 ```bash
@@ -407,7 +440,7 @@ src/                             one folder per service (Dockerfile, pyproject.t
   api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
   frontend-app/                          nginx template + public/{index.html, app.js, style.css}
   deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
-data/observations/case01..case10   10 cases: voice notes (WAV) + gold annotations;  data/VERSIONS.json
+data/observations/case01..case13   13 cases: 10 voice-note + 3 multi-caregiver text cases, gold annotations; data/VERSIONS.json
 knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
 docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)
@@ -415,7 +448,7 @@ docs/sample_run_vm/              outputs + logs of `docker compose up` on the GC
 
 ## Notes
 
-* `tools/evaluate_case.py`: the rule-based extractor was written against this case, so 13/13 is a smoke test, not a result.
+* `tools/evaluate_case.py`: the rule-based extractor was written against `case01`, so its 13/13 is a smoke test, not an independent evaluation result.
 * Knowledge base files are paraphrased summaries with source URLs; `COLLECT_MODE=full_text` (data-collector) can pull full text locally where each publisher's terms allow.
 * The system never diagnoses or gives doses; RAG answers cite sources or say the KB is insufficient.
 * LLM: Gemini on Vertex AI with the VM's service account (`LLM_API_KEY=adc`, no API key; our Google Cloud

@@ -109,13 +109,14 @@ def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict
     pet_id, ref = msg["pet_id"], msg["submitted_at"]
     author, author_name = msg.get("user_id"), msg.get("author_name")
     conds = store.conditions(pet_id) if hasattr(store, "conditions") else None
+    plan = store.care_plan(pet_id) if hasattr(store, "care_plan") else None
 
     # --- answer to an earlier clarification ---------------------------------------------
     if msg.get("reply_to"):
         pend = store.open_pending_for(msg["reply_to"])
         if pend:
             p = pend[0]
-            reply = ex.extract(msg["transcript"], ref, reply_mode=True, conditions=conds)
+            reply = ex.extract(msg["transcript"], ref, reply_mode=True, conditions=conds, care_plan=plan)
             cand = copy.deepcopy(p["candidate"])
             r = reply["candidates"][0] if reply["candidates"] else {}
             for k in ("occurred_start", "occurred_end", "time_certainty", "time_text"):
@@ -139,7 +140,7 @@ def process_message(store: Store, msg: dict, auto_confirm: bool = False) -> dict
             return {"message_id": msg["message_id"], "status": "done", "items": [res]}
 
     # --- regular note -----------------------------------------------------------------------
-    x = ex.extract(msg["transcript"], ref, conditions=conds)            # slow (LLM): outside the lock
+    x = ex.extract(msg["transcript"], ref, conditions=conds, care_plan=plan)            # slow (LLM): outside the lock
     if x.get("is_question"):
         return {"message_id": msg["message_id"], "status": "query", "answer": answer_query(store, pet_id, x["query"], ref)}
 

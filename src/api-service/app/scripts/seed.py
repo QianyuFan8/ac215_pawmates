@@ -11,8 +11,8 @@ role on that pet; each note is recorded as its `user_id`, and a gold conflict is
 Outputs ($ARTIFACTS_DIR): case/case_ingest.json (snapshot id, per-message decisions, per case), case/visit_report.pdf/.md
 (the first case), case/<case>/visit_report.pdf/.md (every case), logs/case-ingest.log
 Env:
-    SEED_CASE=case01+case11    case folder(s) under $DATA_DIR/observations, separated by + or , (text-only cases have
-                               no audio: messages are typed notes)
+    SEED_CASE=case01+case11+case12+case13    case folder(s) under $DATA_DIR/observations, separated by + or , (text-only cases have
+                                             no audio: messages are typed notes)
     SEED_USE_ASR=0|1           1 = transcribe the WAVs with Google Speech-to-Text instead of using gold transcripts
     SEED_RESOLVE=gold|open     gold = auto-confirm + apply the gold conflict resolution; open = leave pending for the UI
     SEED_RESET=0|1             1 = first delete this case's pet records (messages, events, pending, reports, audio rows)
@@ -36,7 +36,7 @@ from ..agent.pg_store import PgStore
 from ..db import J, pool, q
 from ..routers.observations import save_message, store_audio
 
-CASES = [Path(config.DATA_DIR) / "observations" / c for c in re.split(r"[+,\s]+", os.getenv("SEED_CASE", "case01+case11")) if c]
+CASES = [Path(config.DATA_DIR) / "observations" / c for c in re.split(r"[+,\s]+", os.getenv("SEED_CASE", "case01+case11+case12+case13")) if c]
 USE_ASR = os.getenv("SEED_USE_ASR", "0") == "1"
 RESOLVE = os.getenv("SEED_RESOLVE", "gold")
 RESET = os.getenv("SEED_RESET", "0") == "1"
@@ -125,7 +125,7 @@ def seed_case(case: Path) -> dict:
         log.info("%s already in the database - skipping replay (docker compose down -v to start clean)", case.name)
     else:
         for c in carers:
-            q("""INSERT INTO users(user_id, display_name, zip_code, interests) VALUES (%s,%s,%s,%s)
+            q("""INSERT INTO users(user_id, display_name, zip_code, interests, is_demo) VALUES (%s,%s,%s,%s,TRUE)
                  ON CONFLICT DO NOTHING""", (c["user_id"], c["display_name"], c.get("zip_code"),
                                              ["ckd", "senior"] if c["role"] == "owner" else []))
         q("""INSERT INTO pets(pet_id, owner_id, name, species, breed, sex, birth_date, conditions, care_plan)

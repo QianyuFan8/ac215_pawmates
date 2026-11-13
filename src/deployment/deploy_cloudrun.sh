@@ -16,10 +16,11 @@
 #   frontend   bp-frontend   public service   web app; nginx forwards /api/ to bp-api
 #   migrate    betterpaws-migrate job        apply database migrations ONLY (no demo data). Run deliberately.
 #   migrate_check  betterpaws-migrate-check job  report whether the database matches this code; fails if behind
-#   seed       betterpaws-seed job            schema + demo household (case01+case11) -> visit reports
+#   seed       betterpaws-seed job            schema + migrations + demo households (case01, case11-13) -> visit reports
 #   urls       print the service URLs
 #   ready_gate GET /health/ready and FAIL if the revision cannot serve (database or migrations behind)
-#   smoke      curl the deployed API and FAIL on any non-2xx: health, ready, me, conditions, groups, users, ask
+#   smoke      curl the deployed API and FAIL on any non-2xx: health, ready, auth config, sign-in, me,
+#              conditions, groups, users, ask
 #   status     list the deployed services and jobs with their image tags
 #   cleanup    delete the services and jobs and stop Cloud SQL (asks first)
 #   first      = build chroma rag kb api frontend seed urls ready_gate smoke
@@ -29,6 +30,8 @@
 # ready_gate reports "schema": "behind", run `migrate` yourself and then re-run `all`.
 #
 # Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR SEED_RESET (1 = replay the case from scratch)
+#   GOOGLE_CLIENT_ID  OAuth web client id for Sign in with Google (DEPLOY.md "Sign in with Google"); set = AUTH_MODE=google
+#   AUTH_MODE         google | demo (anyone picks who they are); DEMO_LOGIN=1|0 offer the demo caregivers at sign-in
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
@@ -37,9 +40,15 @@ REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/betterpaws"
 BUCKET="${PROJECT_ID}-betterpaws"
 CLOUDSQL="${PROJECT_ID}:${REGION}:betterpaws-pg"
 CHROMA_IMAGE="docker.io/chromadb/chroma:0.6.3"
-SEED_CASE="${SEED_CASE:-case01+case11}"
+SEED_CASE="${SEED_CASE:-case01+case11+case12+case13}"
 SEED_USE_ASR="${SEED_USE_ASR:-0}"
 SEED_RESET="${SEED_RESET:-0}"
+# Sign in with Google: the OAuth web client "betterpaws-web" (DEPLOY.md "Sign in with Google"); not a secret.
+# GOOGLE_CLIENT_ID= (empty) deploys the demo user switcher instead.
+GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID-950103066360-9v9on5rsei5ff6lc5ohlmplfgktrtft8.apps.googleusercontent.com}"
+AUTH_MODE="${AUTH_MODE:-$([ -n "$GOOGLE_CLIENT_ID" ] && echo google || echo demo)}"
+DEMO_LOGIN="${DEMO_LOGIN:-1}"
+SESSION_SECRET_NAME=betterpaws-session-key
 G="gcloud --project=$PROJECT_ID --quiet"
 sa() { echo "$1@${PROJECT_ID}.iam.gserviceaccount.com"; }
 url() { $G run services describe "$1" --region="$REGION" --format='value(status.url)'; }
@@ -108,7 +117,14 @@ kb() {
 }
 
 api_env() {
-  echo "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},STORAGE_BACKEND=gcs,GCS_BUCKET=${BUCKET},STT_BACKEND=google,STT_LOCATION=global,STT_MODEL=long,RAG_URL=$(url bp-rag),REPORT_SUMMARY=counts+llm,APP_TZ=America/New_York,ARTIFACTS_DIR=/tmp/artifacts,LOG_FORMAT=json,${LLM_ENV}"
+  echo "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},STORAGE_BACKEND=gcs,GCS_BUCKET=${BUCKET},STT_BACKEND=google,STT_LOCATION=global,STT_MODEL=long,RAG_URL=$(url bp-rag),REPORT_SUMMARY=counts+llm,APP_TZ=America/New_York,ARTIFACTS_DIR=/tmp/artifacts,LOG_FORMAT=json,${LLM_ENV},AUTH_MODE=${AUTH_MODE},DEMO_LOGIN=${DEMO_LOGIN},GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}"
+}
+
+api_secrets() {
+  # the session key only where sign-in is on: a demo deployment does not need the secret to exist
+  local s="DATABASE_URL=betterpaws-db-url:latest"
+  [ "$AUTH_MODE" = google ] && s="${s},SESSION_SECRET=${SESSION_SECRET_NAME}:latest"
+  echo "$s"
 }
 
 api() {
@@ -121,7 +137,7 @@ api() {
     --cpu=1 --memory=1Gi --min-instances=0 --max-instances=3 --concurrency=20 --timeout=300 \
     --add-cloudsql-instances="$CLOUDSQL" \
     --set-env-vars="$(api_env)" \
-    --set-secrets="DATABASE_URL=betterpaws-db-url:latest"
+    --set-secrets="$(api_secrets)"
 }
 
 frontend() {
@@ -210,15 +226,25 @@ smoke() {
   local A; A=$(url bp-api)
   local fails=0
   say "smoke test against $A"
+  local jar; jar=$(mktemp)
   check "GET  /health            " 200 --max-time 60 "$A/health"                || fails=$((fails+1))
   check "GET  /health/ready      " 200 --max-time 90 "$A/health/ready"          || fails=$((fails+1))
-  check "GET  /api/me            " 200 --max-time 60 "$A/api/me"                || fails=$((fails+1))
-  check "GET  /api/conditions    " 200 --max-time 60 "$A/api/conditions"        || fails=$((fails+1))
-  check "GET  /api/groups        " 200 --max-time 60 "$A/api/groups"            || fails=$((fails+1))
+  check "GET  /api/auth/config   " 200 --max-time 60 "$A/api/auth/config"       || fails=$((fails+1))
+  # With AUTH_MODE=google an unauthenticated /api/me is *supposed* to be 401, so asserting 200 on it would
+  # fail a healthy deployment. Assert the 401, then sign in as a demo caregiver and assert the 200.
+  if [ "$AUTH_MODE" = google ]; then
+    check "GET  /api/me (no auth)  " 401 --max-time 60 "$A/api/me"              || fails=$((fails+1))
+    check "POST /api/auth/demo     " 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/demo" \
+          -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'          || fails=$((fails+1))
+  fi
+  check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"      || fails=$((fails+1))
+  check "GET  /api/conditions    " 200 --max-time 60 -b "$jar" "$A/api/conditions" || fails=$((fails+1))
+  check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups"  || fails=$((fails+1))
   check "GET  /api/demo/users    " 200 --max-time 60 "$A/api/demo/users"        || fails=$((fails+1))
   check "POST /api/ask           " 200 --max-time 120 -X POST "$A/api/ask" \
         -H 'Content-Type: application/json' \
         -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
+  rm -f "$jar"
   if [ "$fails" -gt 0 ]; then
     say "SMOKE TEST FAILED: $fails check(s) did not pass"
     return 1

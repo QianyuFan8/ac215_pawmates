@@ -1,0 +1,19 @@
+# What `gcloud builds submit` uploads as the build context. Without this file gcloud falls back to
+# .gitignore, which does exclude .venv - but silently, and src/ holds ~2 GB of virtual environments, so
+# the exclusion is worth stating rather than inheriting.
+.git
+.gitignore
+.github
+.env
+.env.*
+!.env.example
+**/.DS_Store
+**/__pycache__
+**/*.pyc
+**/.venv
+**/.pytest_cache
+**/node_modules
+**/wandb
+artifacts
+docs/screenshots
+docs/sample_run_vm

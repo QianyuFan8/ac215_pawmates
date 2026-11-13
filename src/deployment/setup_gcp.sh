@@ -8,7 +8,7 @@
 # Creates what deploy_cloudrun.sh needs, the same pieces as the course tutorial (APIs, runtime identities
 # with only the roles they use, no keys) plus a database:
 #   APIs | Artifact Registry repo `betterpaws` | bucket <project>-betterpaws | Cloud SQL Postgres `betterpaws-pg`
-#   secret `betterpaws-db-url` | runtime service accounts bp-api, bp-rag, bp-chroma, bp-frontend
+#   secrets `betterpaws-db-url`, `betterpaws-session-key` | runtime service accounts bp-api, bp-rag, bp-chroma, bp-frontend
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
@@ -19,6 +19,7 @@ SQL_INSTANCE=betterpaws-pg
 DB_NAME=betterpaws
 DB_USER=betterpaws
 SECRET=betterpaws-db-url
+SESSION_SECRET=betterpaws-session-key   # signs the sign-in session cookie (app/auth.py)
 G="gcloud --project=$PROJECT_ID --quiet"
 sa() { echo "$1@${PROJECT_ID}.iam.gserviceaccount.com"; }
 role() { $G projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$(sa "$1")" --role="$2" \
@@ -50,7 +51,7 @@ fi
 $G sql databases describe "$DB_NAME" --instance="$SQL_INSTANCE" >/dev/null 2>&1 \
   || $G sql databases create "$DB_NAME" --instance="$SQL_INSTANCE"
 
-echo "== 5/6 Database password -> Secret Manager (the password is never printed)"
+echo "== 5/6 Database password and session key -> Secret Manager (neither is ever printed)"
 if $G secrets describe "$SECRET" >/dev/null 2>&1; then
   echo "   secret $SECRET exists: keeping the current password"
 else
@@ -63,6 +64,12 @@ else
     | $G secrets create "$SECRET" --data-file=- >/dev/null
   unset DB_PASS
   echo "   created secret $SECRET"
+fi
+if $G secrets describe "$SESSION_SECRET" >/dev/null 2>&1; then
+  echo "   secret $SESSION_SECRET exists: keeping it (replacing it signs everyone out)"
+else
+  openssl rand -base64 48 | tr -d '\n' | $G secrets create "$SESSION_SECRET" --data-file=- >/dev/null
+  echo "   created secret $SESSION_SECRET"
 fi
 
 echo "== 6/6 Runtime identities: one service account per Cloud Run service, only the roles it uses"
@@ -79,6 +86,8 @@ $G storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccoun
   --role=roles/storage.objectAdmin >/dev/null && echo "   bp-api: storage.objectAdmin on gs://$BUCKET"
 $G secrets add-iam-policy-binding "$SECRET" --member="serviceAccount:$(sa bp-api)" \
   --role=roles/secretmanager.secretAccessor >/dev/null && echo "   bp-api: secretAccessor on $SECRET"
+$G secrets add-iam-policy-binding "$SESSION_SECRET" --member="serviceAccount:$(sa bp-api)" \
+  --role=roles/secretmanager.secretAccessor >/dev/null && echo "   bp-api: secretAccessor on $SESSION_SECRET"
 # rag: Gemini for the cited answers (also runs the knowledge-base load job)
 role bp-rag roles/aiplatform.user
 role bp-rag roles/serviceusage.serviceUsageConsumer
