@@ -13,9 +13,11 @@ const api = async (path, { timeout = 25000, ...opts } = {}) => {
       ...opts,
       signal: ctrl.signal,
     });
-    if (r.status === 401 && /bp_user=/.test(document.cookie)) {   // the demo identity no longer exists: start over as the default user
-      document.cookie = "bp_user=; path=/; max-age=0";
-      location.reload();
+    if (r.status === 401) {
+      if (/bp_user=/.test(document.cookie)) {   // the demo identity no longer exists (or sign-in is now required): start over
+        document.cookie = "bp_user=; path=/; max-age=0";
+        location.reload();
+      } else showLogin();                       // AUTH_MODE=google and no (or an expired) session
     }
     if (!r.ok) {
       const t = await r.text();
@@ -96,7 +98,9 @@ async function loadMe() {
   ps.classList.toggle("hidden", !ME.pets.length);
   setVoiceAvailable(ME.capabilities?.voice !== false);
   if (!$("#zip").dataset.touched) $("#zip").value = ME.user.zip_code || $("#zip").value;
-  if (ME.auth_mode === "demo" && !$("#usersel").options.length) {
+  $("#signout").classList.toggle("hidden", ME.auth_mode !== "google");
+  // the switcher: anyone in demo mode; under real sign-in only while signed in as a demo caregiver
+  if ((ME.auth_mode === "demo" || (ME.demo_login && ME.user.is_demo)) && !$("#usersel").options.length) {
     try {
       const us = await api("/api/demo/users");
       $("#usersel").innerHTML = us.map((u) => `<option value="${esc(u.user_id)}" ${u.user_id === ME.user.user_id ? "selected" : ""}>${esc(u.display_name)}</option>`).join("");
@@ -112,11 +116,64 @@ $("#petsel").onchange = () => {
   $("#agentout").innerHTML = ""; $("#reportout").innerHTML = "";
   openTab(document.querySelector("nav button.on")?.dataset.tab ?? "home");
 };
-// demo only: become another caregiver. A cookie, so <audio> and PDF links carry it too; reload resets all state.
-$("#usersel").onchange = () => {
-  document.cookie = `bp_user=${encodeURIComponent($("#usersel").value)}; path=/; max-age=31536000; samesite=lax`;
+// demo only: become another caregiver. AUTH_MODE=demo: a cookie the server trusts, so <audio> and PDF links
+// carry it too. Real sign-in: a new session for that demo caregiver. Either way reload resets all state.
+$("#usersel").onchange = async () => {
+  if (ME.auth_mode === "google") {
+    try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: $("#usersel").value }) }); }
+    catch (e) { toast(e.message); return; }
+  } else {
+    document.cookie = `bp_user=${encodeURIComponent($("#usersel").value)}; path=/; max-age=31536000; samesite=lax`;
+  }
   location.reload();
 };
+$("#signout").onclick = () => busy($("#signout"), "Signing out", async () => {
+  try { await api("/api/auth/logout", { method: "POST" }); } catch (e) { toast(e.message); return; }
+  location.reload();
+});
+
+// ---------- sign in (AUTH_MODE=google) ----------
+// No session: hide the app, show Google's button and the demo caregivers. Google gives the page an ID token,
+// the server checks it and answers with an HttpOnly session cookie (this script never holds a lasting
+// credential), then the page reloads signed in.
+let loginShown = false;
+async function showLogin() {
+  if (loginShown) return;
+  loginShown = true;
+  document.body.classList.add("signedout");
+  $("#login").classList.remove("hidden");
+  let cfg;
+  try { cfg = await api("/api/auth/config"); } catch (e) { $("#loginerr").innerHTML = errBox(e); return; }
+  if (cfg.google_client_id) {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => {
+      google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: signedInWithGoogle, ux_mode: "popup" });
+      google.accounts.id.renderButton($("#gbtn"), { theme: "outline", size: "large", text: "signin_with", shape: "pill" });
+    };
+    s.onerror = () => { $("#loginerr").textContent = "Could not load Google sign-in (offline, or blocked by an extension)."; };
+    document.head.appendChild(s);
+  }
+  if (cfg.demo_login) {
+    try {
+      const us = await api("/api/demo/users");
+      $("#demousers").innerHTML = us.map((u) => `<button class="ghost" data-demo="${esc(u.user_id)}">${esc(u.display_name)}
+        <span class="small">(${u.pets} pet${u.pets === 1 ? "" : "s"})</span></button>`).join("");
+      document.querySelectorAll("[data-demo]").forEach((b) => b.onclick = () => busy(b, "Signing in", async () => {
+        try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: b.dataset.demo }) }); location.reload(); }
+        catch (e) { toast(e.message); }
+      }));
+      $("#demobox").classList.remove("hidden");
+    } catch { /* demo sign-in unavailable: Google only */ }
+  }
+}
+async function signedInWithGoogle(resp) {
+  try {
+    await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: resp.credential }) });
+    location.reload();
+  } catch (e) { $("#loginerr").innerHTML = errBox(e); }
+}
 $("#zip").oninput = () => { $("#zip").dataset.touched = "1"; };
 
 // what this caregiver may do with this pet
@@ -160,6 +217,7 @@ async function loadHome(attempt = 0) {
       <div class="small muted">evidence: ${e.evidence.map((x) => `<a class="cite" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${esc(x.message_id)}</a> ${esc(x.author)} (${esc(x.relation)})`).join(", ")}</div></div>`).join("") || "<p class='muted'>No events yet.</p>";
     bindCites();
   } catch (e) {
+    if (e.status === 401) return;              // not signed in: the sign-in page is showing
     if (attempt < 5) {   // the api container may still be starting
       $("#profile").innerHTML = `<span class="spin"></span>Starting up... (${attempt + 1}/5)`;
       setTimeout(() => loadHome(attempt + 1), 2000);

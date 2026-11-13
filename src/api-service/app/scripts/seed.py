@@ -130,7 +130,7 @@ def seed_case(case: Path) -> dict:
         log.info("%s already in the database - skipping replay (docker compose down -v to start clean)", case.name)
     else:
         for c in carers:
-            q("""INSERT INTO users(user_id, display_name, zip_code, interests) VALUES (%s,%s,%s,%s)
+            q("""INSERT INTO users(user_id, display_name, zip_code, interests, is_demo) VALUES (%s,%s,%s,%s,TRUE)
                  ON CONFLICT DO NOTHING""", (c["user_id"], c["display_name"], c.get("zip_code"),
                                              ["ckd", "senior"] if c["role"] == "owner" else []))
         q("""INSERT INTO pets(pet_id, owner_id, name, species, breed, sex, birth_date, conditions, care_plan)

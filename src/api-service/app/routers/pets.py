@@ -34,17 +34,24 @@ def me(user: dict = Me):
                  ORDER BY (c.role = 'owner') DESC, p.name""", (user["user_id"],))
     # what this deployment can actually do, so the UI offers only what works
     caps = {"voice": config.STT_BACKEND != "none", "llm": llm.available()}
-    return {"user": user, "pets": pets, "capabilities": caps, "auth_mode": config.AUTH_MODE}
+    return {"user": user, "pets": pets, "capabilities": caps, "auth_mode": config.AUTH_MODE,
+            "demo_login": config.AUTH_MODE == "google" and config.DEMO_LOGIN}
 
 
 @router.get("/demo/users", tags=["profile"])
 def demo_users():
-    """The identities the demo user switcher offers (AUTH_MODE=demo only): every real (non-persona) user."""
-    if config.AUTH_MODE != "demo":
+    """The identities the demo user switcher offers. AUTH_MODE=demo: every real (non-persona) user;
+    google with DEMO_LOGIN: only the seeded demo users (is_demo) - never a signed-up person. Public: the
+    sign-in page lists them."""
+    if config.AUTH_MODE == "demo":
+        who = "NOT u.is_persona"
+    elif config.DEMO_LOGIN:
+        who = "u.is_demo AND NOT u.is_persona"
+    else:
         raise HTTPException(404)
     return q(f"""SELECT u.user_id, u.display_name,
                         (SELECT count(*) FROM pet_caregivers c WHERE c.user_id=u.user_id AND {active('c')}) AS pets
-                 FROM users u WHERE NOT u.is_persona ORDER BY u.display_name""")
+                 FROM users u WHERE {who} ORDER BY u.display_name""")
 
 
 # ---------------- pets ----------------

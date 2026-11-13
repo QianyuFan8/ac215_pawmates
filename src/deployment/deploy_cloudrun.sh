@@ -16,13 +16,15 @@
 #   frontend   bp-frontend   public service   web app; nginx forwards /api/ to bp-api
 #   seed       betterpaws-seed job            schema + migrations + demo households (case01, case11-13) -> visit reports
 #   urls       print the service URLs
-#   smoke      curl the deployed API: /health, /api/me, /api/ask
+#   smoke      curl the deployed API: /health, sign-in (demo caregiver), /api/me, /api/ask
 #   status     list the deployed services and jobs with their image tags
 #   cleanup    delete the services and jobs and stop Cloud SQL (asks first)
 #   first      = build chroma rag kb api frontend seed urls smoke
 #   all        = build chroma rag kb api frontend urls smoke
 #
 # Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR SEED_RESET (1 = replay the case from scratch)
+#   GOOGLE_CLIENT_ID  OAuth web client id for Sign in with Google (DEPLOY.md "Sign in with Google"); set = AUTH_MODE=google
+#   AUTH_MODE         google | demo (anyone picks who they are); DEMO_LOGIN=1|0 offer the demo caregivers at sign-in
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
@@ -34,6 +36,12 @@ CHROMA_IMAGE="docker.io/chromadb/chroma:0.6.3"
 SEED_CASE="${SEED_CASE:-case01+case11+case12+case13}"
 SEED_USE_ASR="${SEED_USE_ASR:-0}"
 SEED_RESET="${SEED_RESET:-0}"
+# Sign in with Google: the OAuth web client "betterpaws-web" (DEPLOY.md "Sign in with Google"); not a secret.
+# GOOGLE_CLIENT_ID= (empty) deploys the demo user switcher instead.
+GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID-950103066360-9v9on5rsei5ff6lc5ohlmplfgktrtft8.apps.googleusercontent.com}"
+AUTH_MODE="${AUTH_MODE:-$([ -n "$GOOGLE_CLIENT_ID" ] && echo google || echo demo)}"
+DEMO_LOGIN="${DEMO_LOGIN:-1}"
+SESSION_SECRET_NAME=betterpaws-session-key
 G="gcloud --project=$PROJECT_ID --quiet"
 sa() { echo "$1@${PROJECT_ID}.iam.gserviceaccount.com"; }
 url() { $G run services describe "$1" --region="$REGION" --format='value(status.url)'; }
@@ -102,7 +110,14 @@ kb() {
 }
 
 api_env() {
-  echo "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},STORAGE_BACKEND=gcs,GCS_BUCKET=${BUCKET},STT_BACKEND=google,STT_LOCATION=global,STT_MODEL=long,RAG_URL=$(url bp-rag),REPORT_SUMMARY=counts+llm,APP_TZ=America/New_York,ARTIFACTS_DIR=/tmp/artifacts,LOG_FORMAT=json,${LLM_ENV}"
+  echo "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},STORAGE_BACKEND=gcs,GCS_BUCKET=${BUCKET},STT_BACKEND=google,STT_LOCATION=global,STT_MODEL=long,RAG_URL=$(url bp-rag),REPORT_SUMMARY=counts+llm,APP_TZ=America/New_York,ARTIFACTS_DIR=/tmp/artifacts,LOG_FORMAT=json,${LLM_ENV},AUTH_MODE=${AUTH_MODE},DEMO_LOGIN=${DEMO_LOGIN},GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}"
+}
+
+api_secrets() {
+  # the session key only where sign-in is on: a demo deployment does not need the secret to exist
+  local s="DATABASE_URL=betterpaws-db-url:latest"
+  [ "$AUTH_MODE" = google ] && s="${s},SESSION_SECRET=${SESSION_SECRET_NAME}:latest"
+  echo "$s"
 }
 
 api() {
@@ -115,7 +130,7 @@ api() {
     --cpu=1 --memory=1Gi --min-instances=0 --max-instances=3 --concurrency=20 --timeout=300 \
     --add-cloudsql-instances="$CLOUDSQL" \
     --set-env-vars="$(api_env)" \
-    --set-secrets="DATABASE_URL=betterpaws-db-url:latest"
+    --set-secrets="$(api_secrets)"
 }
 
 frontend() {
@@ -148,8 +163,17 @@ urls() {
 smoke() {
   local A; A=$(url bp-api)
   say "smoke test against $A"
+  local jar; jar=$(mktemp)
   echo "-- GET /health";  curl -sS --max-time 60 "$A/health"; echo
-  echo "-- GET /api/me";  curl -sS --max-time 60 "$A/api/me" | head -c 400; echo
+  echo "-- GET /api/auth/config";  curl -sS --max-time 60 "$A/api/auth/config"; echo
+  if [ "$AUTH_MODE" = google ]; then
+    echo "-- GET /api/me without signing in (expect 401)"
+    curl -sS --max-time 60 -o /dev/null -w '%{http_code}\n' "$A/api/me"
+    echo "-- POST /api/auth/demo as u_rita"
+    curl -sS --max-time 60 -c "$jar" -X POST "$A/api/auth/demo" -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'; echo
+  fi
+  echo "-- GET /api/me";  curl -sS --max-time 60 -b "$jar" "$A/api/me" | head -c 400; echo
+  rm -f "$jar"
   echo "-- POST /api/ask"
   curl -sS --max-time 90 -X POST "$A/api/ask" -H 'Content-Type: application/json' \
     -d '{"question":"How much water should a cat with kidney disease drink?"}' | head -c 1200; echo

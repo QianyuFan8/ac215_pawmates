@@ -4,8 +4,9 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import llm, obs, storage
+from . import llm, obs, signin, storage
 from .routers import misc, observations, pets
+from .routers import signin as signin_routes
 
 obs.setup()
 app = FastAPI(title="BetterPaws API", version="0.1.0")
@@ -32,6 +33,7 @@ async def log_errors(request: Request, call_next):
 def _route(request: Request) -> str:
     r = request.scope.get("route")
     return getattr(r, "path", request.url.path)
+app.include_router(signin_routes.router)
 app.include_router(pets.router)
 app.include_router(observations.router)
 app.include_router(misc.router)
@@ -39,6 +41,7 @@ app.include_router(misc.router)
 
 @app.on_event("startup")
 def startup():
+    signin.check_config()
     storage.ensure_buckets()
 
 
