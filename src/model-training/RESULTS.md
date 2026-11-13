@@ -101,7 +101,7 @@ decision for a later task, not something this one changes.
 ```bash
 cd src/model-training
 WANDB_MODE=offline uv run python train.py        # or WANDB_API_KEY=... for an online run
-wandb login && wandb sync wandb/offline-run-*    # upload an offline run afterwards
+uv run wandb login && uv run wandb sync wandb/offline-run-*   # upload an offline run afterwards
 ```
 
 Outputs land in `artifacts/scope-classifier/` and the committed copies are in [`trained/`](trained).

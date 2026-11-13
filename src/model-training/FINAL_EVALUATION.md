@@ -173,16 +173,26 @@ the working clone at `src/model-training/wandb/` (gitignored):
 | `offline-run-20261112_153541-crmzrdj1` | the validation run — [RESULTS.md](RESULTS.md) |
 | `offline-run-20261112_181953-1hbpsmjt` | this run, `--final`, with `challenge` and `gold` |
 
-Run this from the repo root:
+**`wandb` is not on the PATH** — it is a dependency of this service, not a system tool, so a bare
+`wandb login` fails with `command not found`. Either run it through this service's environment:
 
 ```bash
-wandb login                                     # paste the key from wandb.ai/authorize
-wandb sync src/model-training/wandb/offline-run-20261112_153541-crmzrdj1
-wandb sync src/model-training/wandb/offline-run-20261112_181953-1hbpsmjt
+cd src/model-training
+uv run wandb login                 # paste the key from wandb.ai/authorize
+uv run wandb sync wandb/offline-run-20261112_153541-crmzrdj1
+uv run wandb sync wandb/offline-run-20261112_181953-1hbpsmjt
 ```
 
-Each prints the run URL. Paste both into the table above; the second is the one to cite for the numbers on
-this page.
+or, from any directory that holds the run folders, without installing anything:
+
+```bash
+uvx --from 'wandb==0.18.7' wandb login
+uvx --from 'wandb==0.18.7' wandb sync offline-run-20261112_181953-1hbpsmjt
+```
+
+Pin the version: 0.18.7 wrote these runs, and `uvx wandb` unpinned would fetch a newer one with a different
+on-disk format. Each command prints the run URL — paste both into the table above; the second is the one to
+cite for the numbers on this page.
 
 Two further offline runs sit in GCS from the Vertex AI pipeline execution, under
 `gs://ac-215-project-507518-vertex/pipeline-root/.../scope-20261112-163911/`. Those need `gsutil cp -r` to

@@ -16,9 +16,11 @@ Deferred so Milestone 3 lands. Nothing here blocks the current result; each entr
 - [x] **Run `train.py --final` once**, after the configuration is frozen, to score `challenge` and `gold`.
       Done 2026-11-12, selection unchanged and the model byte-identical:
       [`FINAL_EVALUATION.md`](../src/model-training/FINAL_EVALUATION.md). The one look is spent.
-- [ ] **Sync the W&B runs.** Both are offline (no `WANDB_API_KEY` on the machine):
-      `wandb login && wandb sync src/model-training/wandb/offline-run-*`, or just re-run `train.py` with a
-      key for a native online run.
+- [ ] **Sync the W&B runs.** Both are offline (no `WANDB_API_KEY` on the machine). From
+      `src/model-training`: `uv run wandb login && uv run wandb sync wandb/offline-run-*` — `wandb` is a
+      dependency of this service, not a system tool, so a bare `wandb` is `command not found`. Or re-run
+      `train.py` with a key for a native online run. Exact commands:
+      [`FINAL_EVALUATION.md`](../src/model-training/FINAL_EVALUATION.md).
 
 ## Raised by the held-out evaluation
 
