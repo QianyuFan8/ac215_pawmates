@@ -146,6 +146,39 @@ def scope(question: str):
     return None
 
 
+# ---------------- dietary disclaimer ----------------
+# Diet is the general advice this app gives that a vet most often overrides on the individual animal: a CKD
+# cat's phosphorus ceiling, a diabetic's carbohydrate load, and the two conflicting prescription diets a cat
+# with both CKD and hyperthyroidism needs are all individual calls. The knowledge base answers the general
+# question well, so these stay in_scope and keep the answer they already had -- the note is appended, never
+# substituted, and it changes no scope decision.
+DIETARY = (r"\b(diet|diets|dietary|nutrition|nutritional|nutrients?|calories?|caloric|protein|phosphorus|"
+           r"food|foods|feed|feeds|feeding|fed|kibble|canned|"
+           r"treats|meals?|portions?|supplements?)\b")
+
+DIETARY_NOTE = (" Please consult your veterinarian for dietary recommendations tailored to your pet's "
+                "condition.")
+
+# "ask your vet", "consult a veterinarian", "check with your vet first" -- the answer already did this.
+VET_REFERRAL = r"\b(ask|asking|consult|contact|speak (to|with)|check with|see)\b[^.]{0,40}\bvet"
+
+
+def dietary_note(question: str, answer: str) -> str:
+    """The note to append to an answer about food, or "" when it does not belong there.
+
+    Two conditions, both required: the question is about food, and the answer does not already send the
+    owner to the vet. The second is what keeps the note from reading as boilerplate -- a scope refusal
+    opens with "please ask your veterinarian", and SYS tells the generator to defer on anything specific
+    to the pet, so without this check a dietary dosing question would carry two referrals in three
+    sentences and the owner would skim both.
+    """
+    if not re.search(DIETARY, question.lower()):
+        return ""
+    if re.search(VET_REFERRAL, answer, re.I):
+        return ""
+    return DIETARY_NOTE
+
+
 class AskIn(BaseModel):
     question: str
     species: str = "cat"
@@ -232,5 +265,7 @@ def answer(body: AskIn):
              for i, h in enumerate(good[p - 1] for p in order or range(1, len(good) + 1))]
     tm["total_ms"] = _ms(t0)
     _log_timings(tm, generator, True, s)
-    return {"answer": prefix + text, "citations": cites, "sufficient": True, "scope": s, "generator": generator,
+    body_text = prefix + text
+    return {"answer": body_text + dietary_note(body.question, body_text), "citations": cites,
+            "sufficient": True, "scope": s, "generator": generator,
             **({"llm_error": llm_error} if llm_error else {}), "latency_ms": tm["total_ms"], "timings": tm}
