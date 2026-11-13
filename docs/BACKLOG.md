@@ -63,3 +63,29 @@ with the schema step omitted by definition.
       the demo household refreshed.
 - [ ] `tests/integration/test_live_api.py` still does not run in CI — it needs a deployment to point at.
       Consider a post-deploy CI job once deployment is automated.
+
+---
+
+# Noncritical, found by the integration review
+
+From [MERGE_READINESS.md](MERGE_READINESS.md). None of these blocks the merge of #21, #22, #23 or #26.
+
+- [ ] **`.dockerignore` no longer excludes `tools/`.** #23 removed that exclusion so the training image can
+      carry `tools/scope_build.py` and `tools/scope_validate.py`. The build context is the repo root for
+      every image, so `tools/` now also lands in the api, rag, data-processor and frontend contexts. Harmless
+      but it makes four images slightly larger than they need to be; a per-image `.dockerignore`, or copying
+      the two files into the training image some other way, would undo it.
+- [ ] **`cleanup` still reports success when a delete fails.** Its `|| true` is deliberate — the resources
+      may not exist — but it means a genuine permission error during teardown looks like a clean cleanup.
+      Distinguishing "not found" from "denied" would make it honest.
+- [ ] **The W&B URLs embed a personal entity name.** `FINAL_EVALUATION.md` and `RESULTS.md` link
+      `xutx-lavinia2003-harvard-university`. That is what makes the links resolve; moving the two runs to a
+      team entity and re-linking would keep an individual's account name out of the repository.
+- [ ] **`migrate` and `migrate_check` receive `api_env()` in full**, including `AUTH_MODE` and
+      `GOOGLE_CLIENT_ID`, which those jobs do not use. Harmless today because `app.scripts.migrate` does not
+      import the sign-in config; a narrower env for the migration jobs would keep it that way on purpose
+      rather than by luck.
+- [ ] **`test_live_api.py` is 17 tests that never run in CI.** They need `API_URL` and are skipped
+      everywhere except a manual run against a deployment. Worth either wiring into a post-deploy step or
+      marking clearly as manual, so the skip count stops looking like coverage.
+
