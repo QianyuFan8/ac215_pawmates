@@ -33,8 +33,8 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
-| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt); [screenshot](docs/screenshots/21_wandb_training.png) |
-| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/); [screenshot](docs/screenshots/22_vertex_pipeline.png) |
+| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt) |
+| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
@@ -503,11 +503,6 @@ Files in [docs/screenshots/](docs/screenshots/).
 | W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261112-163911`, SUCCEEDED) |
 |---|---|
 | <img src="docs/screenshots/21_wandb_training.png" width="420"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="420"> |
-
-Screenshots `21_wandb_training.png` and `22_vertex_pipeline.png` are to be added under `docs/screenshots/`.
-The [W&B dashboard](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt)
-and [committed Vertex AI run artifacts](src/workflow/runs/scope-20261112-163911/) provide the corresponding
-experiment evidence.
 
 **Milestone 2.** The first three are from the GCP VM run (`docker compose up -d`).
 
