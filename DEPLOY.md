@@ -90,9 +90,12 @@ The web app has two identity modes (`AUTH_MODE`, see `src/api-service/app/signin
 `deploy_cloudrun.sh` uses `google` as soon as it knows the OAuth client id. Creating one needs a project
 owner or editor, in the console under **Google Auth Platform** (APIs & Services → OAuth consent screen):
 
-1. **Branding**: app name `BetterPaws`, a support email. **Audience**: External, then **Publish app**. While
-   it is in "Testing", only the test users listed there can sign in. The app asks only for `openid email
-   profile`, which needs no Google verification.
+1. **Branding**: app name `BetterPaws`, a support email (the privacy policy sends deletion requests there).
+   Under **App domain**: home page `https://bp-frontend-950103066360.us-central1.run.app/`, privacy policy
+   `…/privacy.html`, terms of service `…/terms.html` (pages served by the frontend,
+   `src/frontend-app/public/`). The two bp-frontend hosts are filled in as authorized domains from the client's
+   origins (step 2). **Audience**: External, then **Publish app**. While it is in "Testing", only the test users
+   listed there can sign in. The app asks only for `openid email profile`, which needs no Google verification.
 2. **Clients → Create client**: type *Web application*, name `betterpaws-web`. Under **Authorized JavaScript
    origins**, add both bp-frontend URLs (`https://bp-frontend-950103066360.us-central1.run.app` and
    `https://bp-frontend-6yhcjibbna-uc.a.run.app`) and `http://localhost:8080` for local runs. No redirect URIs are
