@@ -139,6 +139,11 @@ class PgStore:
         r = q("SELECT conditions FROM pets WHERE pet_id=%s", (pet_id,), one=True)
         return (r or {}).get("conditions") or []
 
+    def care_plan(self, pet_id):
+        """The vet's plan lines, seeded from pet_profile.json care_plan_from_vet: they name this pet's drug."""
+        r = q("SELECT care_plan FROM pets WHERE pet_id=%s", (pet_id,), one=True)
+        return (r or {}).get("care_plan") or []
+
     def events_of_type(self, pet_id, event_type, since):
         rows = q("""SELECT * FROM events WHERE pet_id=%s AND event_type=%s AND status='confirmed'
                     AND occurred_start >= %s ORDER BY occurred_start""", (pet_id, event_type, since))

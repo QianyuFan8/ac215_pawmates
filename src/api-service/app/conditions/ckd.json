@@ -29,7 +29,7 @@
         "prescribed": "true | false"
       },
       "priority": 20,
-      "keywords": "\\b(subcutaneous|sub-?q|fluids)\\b",
+      "keywords": "\\b(subcutaneous|sub-?q|fluids?)\\b",
       "example": "Gave her 100 mL of fluids last night, she stayed calm"
     }
   ]
