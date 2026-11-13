@@ -32,7 +32,9 @@
 # Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR SEED_RESET (1 = replay the case from scratch)
 #   GOOGLE_CLIENT_ID  OAuth web client id for Sign in with Google (DEPLOY.md "Sign in with Google"); set = AUTH_MODE=google
 #   AUTH_MODE         google | demo (anyone picks who they are); DEMO_LOGIN=1|0 offer the demo caregivers at sign-in
-set -euo pipefail
+# -E so the ERR trap below is inherited by functions. Without it a failure inside a step would abort
+# silently, and the step loop could not name which step died.
+set -Eeuo pipefail
 
 PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
 REGION="${REGION:-us-central1}"
@@ -262,7 +264,7 @@ status() {
 cleanup() {
   say "cleanup: deletes bp-frontend bp-api bp-rag bp-chromadb, jobs bp-kb-load betterpaws-seed; stops Cloud SQL"
   echo "Images, the bucket, the database contents and the service accounts are kept."
-  read -r -p "Type yes to continue: " ok
+  read -r -p "Type yes to continue: " ok || ok=""      # errexit is live here now: a closed stdin is "no"
   [ "$ok" = "yes" ] || { echo "cancelled"; return; }
   for S in bp-frontend bp-api bp-rag bp-chromadb; do $G run services delete "$S" --region="$REGION" || true; done
   for J in bp-kb-load betterpaws-seed; do $G run jobs delete "$J" --region="$REGION" || true; done
@@ -283,4 +285,18 @@ for a in "$@"; do
     *) echo "unknown step: $a" >&2; usage ;;
   esac
 done
-for s in "${STEPS[@]}"; do "$s" || { echo; echo "STEP FAILED: $s"; exit 1; }; done
+# `"$s" || { ...; exit 1; }` looks like it fails fast and does the opposite: a function called as the left
+# side of `||` runs with errexit DISABLED for its whole body, so a failed `docker build` did not stop
+# build(), the `docker push` on the next line ran anyway and pushed whatever already carried that tag, the
+# remaining three images built and pushed, and the function returned the status of its LAST command -- 0.
+# `deploy_cloudrun.sh all` then deployed a stale image and exited 0.
+#
+# A plain call keeps errexit live inside the step, so the first failing command stops everything. The ERR
+# trap is only there to name the step on the way out; `exit 1` is what the failure itself already does.
+CURRENT_STEP=""
+trap 'echo; echo "STEP FAILED: ${CURRENT_STEP:-?} (command: $BASH_COMMAND)" >&2' ERR
+for s in "${STEPS[@]}"; do
+  CURRENT_STEP=$s
+  "$s"
+done
+trap - ERR
