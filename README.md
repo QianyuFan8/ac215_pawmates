@@ -15,6 +15,16 @@ evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local 
 ([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The services scale to zero when idle, so the
 first request after a quiet period takes ~20 s longer.
 
+The web app opens on a sign-in page with two ways in:
+* **Sign in with Google** creates your own account with no pets. Add a pet, or join one with a code from its
+  owner.
+* **Try the demo** signs you in as one of the seeded caregivers. Rita owns Mimi and Pepper; Dan edits Pepper;
+  Leo owns Bramble, which Ana edits and Mia views; Kenji owns Juniper, which Omar views. Demo data is shared
+  with every visitor.
+
+See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.html) and
+[terms of service](https://bp-frontend-6yhcjibbna-uc.a.run.app/terms.html).
+
 ## Milestone 3 deliverables: where to find them
 
 | Requirement | Where |
@@ -287,20 +297,28 @@ changed the event since the proposal was made, applying it is a 409 (discarding 
 | GET | `/api/groups/{id}/messages` | a group's messages |
 | GET | `/api/newsletter` | local pet news by ZIP code and radius (`zip`, `radius` = 5, 10, 25 miles) |
 
-**Examples** (responses shortened; `/health` and `/api/ask` are real outputs of the deployed API):
+**Examples** (responses shortened; `/health`, sign-in and `/api/ask` are real outputs of the deployed API).
+Everything except `/health`, `/api/auth/*`, `/api/demo/users`, `/api/conditions` and `/docs` needs a signed-in
+caller. With curl, sign in as a demo caregiver and keep the session cookie in a cookie jar (`-c` saves it, `-b`
+sends it):
 
 ```bash
 API=https://bp-api-6yhcjibbna-uc.a.run.app
 curl -s $API/health
+curl -s $API/api/me                     # {"detail": "sign in first"} (401)
+curl -s -c rita.jar -X POST $API/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id": "u_rita"}'
+curl -s -b rita.jar $API/api/me         # Rita and her pets (Mimi, Pepper), each with her role
 ```
 ```json
 {"ok": true, "llm": "configured"}
 ```
 
+Locally (`docker compose`, `AUTH_MODE=demo`) there is no sign-in: send `-H 'X-User-Id: u_rita'` instead of `-b rita.jar`.
+
 Ask a care question. The answer cites the passages it used; `timings` shows where the time went (ms):
 
 ```bash
-curl -s -X POST $API/api/ask -H 'Content-Type: application/json' \
+curl -s -b rita.jar -X POST $API/api/ask -H 'Content-Type: application/json' \
   -d '{"question": "How can I get my cat to drink more water?"}'
 ```
 ```json
@@ -320,7 +338,7 @@ curl -s -X POST $API/api/ask -H 'Content-Type: application/json' \
 The guard refuses doses, diagnoses and treatment changes (`scope`), and emergencies go straight to the vet:
 
 ```bash
-curl -s -X POST $API/api/ask -H 'Content-Type: application/json' -d '{"question": "How much gabapentin should I give my cat?"}'
+curl -s -b rita.jar -X POST $API/api/ask -H 'Content-Type: application/json' -d '{"question": "How much gabapentin should I give my cat?"}'
 ```
 ```json
 {"answer": "I can't give medication doses - please ask your veterinarian. Here is general information that may help: ...",
@@ -330,7 +348,7 @@ curl -s -X POST $API/api/ask -H 'Content-Type: application/json' -d '{"question"
 Record a note. The agent decides how each fact relates to the history and asks back when it can't tell:
 
 ```bash
-curl -s -X POST $API/api/pets/p_mimi/observations/text -H 'X-User-Id: u_rita' -H 'Content-Type: application/json' \
+curl -s -b rita.jar -X POST $API/api/pets/p_mimi/observations/text -H 'Content-Type: application/json' \
   -d '{"text": "She threw up the other day."}'
 ```
 ```json
@@ -339,25 +357,27 @@ curl -s -X POST $API/api/pets/p_mimi/observations/text -H 'X-User-Id: u_rita' -H
 ```
 
 Answer the question with a reply note (`{"text": "Monday evening", "reply_to": "msg_1a2b3c4d"}`), or resolve a pending
-item directly: `curl -s -X POST $API/api/pets/p_mimi/pending/2 -H 'Content-Type: application/json' -d '{"choice": "discard"}'`.
+item directly: `curl -s -b rita.jar -X POST $API/api/pets/p_mimi/pending/2 -H 'Content-Type: application/json' -d '{"choice": "discard"}'`.
 
-Share the pet: the owner creates a code, the partner joins with it (the second caller is `u_dan`):
+Share the pet: the owner creates a code, the partner signs in and joins with it:
 
 ```bash
-curl -s -X POST $API/api/pets/p_mimi/invites -H 'Content-Type: application/json' -d '{"role": "editor", "relation": "partner"}'
+curl -s -b rita.jar -X POST $API/api/pets/p_mimi/invites -H 'Content-Type: application/json' -d '{"role": "editor", "relation": "partner"}'
 #  {"invite_id": "inv_...", "code": "SEDU-RXBD", "role": "editor", "expires_at": "..."}
-curl -s -X POST $API/api/invites/accept -H 'X-User-Id: u_dan' -H 'Content-Type: application/json' -d '{"code": "SEDU-RXBD"}'
+curl -s -c dan.jar -X POST $API/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id": "u_dan"}'
+curl -s -b dan.jar -X POST $API/api/invites/accept -H 'Content-Type: application/json' -d '{"code": "SEDU-RXBD"}'
 ```
 
 Make a visit report for a period and download the PDF:
 
 ```bash
-curl -s -X POST $API/api/pets/p_mimi/reports -H 'Content-Type: application/json' -d '{"start": "2026-09-21", "end": "2026-10-01"}'
+curl -s -b rita.jar -X POST $API/api/pets/p_mimi/reports -H 'Content-Type: application/json' -d '{"start": "2026-09-21", "end": "2026-10-01"}'
 #  {"report_id": "rp_40823477", "markdown": "...", "evidence": {...}, "pdf_key": "reports/pets/p_mimi/rp_40823477.pdf"}
-curl -s -o report.pdf $API/api/pets/p_mimi/reports/rp_40823477.pdf
+curl -s -b rita.jar -o report.pdf $API/api/pets/p_mimi/reports/rp_40823477.pdf
 ```
 
-Errors use FastAPI's `{"detail": "..."}` with a status code: 404 (unknown id), 422 (invalid body, with the field),
+Errors use FastAPI's `{"detail": "..."}` with a status code: 401 (not signed in), 403 (your role on the pet is too
+low), 404 (unknown id, or a pet you do not care for), 422 (invalid body, with the field),
 502 (Speech-to-Text failed: type the note instead), 503/504 (the knowledge base service is unavailable or slow).
 
 `bp-rag` (private) has its own API: `POST /answer`, `GET /health`, `GET /stats`; only bp-api can call it on Cloud Run.
@@ -373,7 +393,7 @@ Errors use FastAPI's `{"detail": "..."}` with a status code: 404 (unknown id), 4
 ```bash
 cd src/api-service
 uv run pytest                                   # unit + endpoint tests (integration tests are skipped without API_URL)
-API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration -v    # 8 passed against Cloud Run
+API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration -v    # 9 passed against Cloud Run
 ```
 
 The integration tests only read, apart from one chat-log row per Ask, so they are safe to run against production.
