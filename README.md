@@ -33,8 +33,8 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
-| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt) |
-| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/) |
+| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt), W&B runs of the Vertex AI training: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8), [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) |
+| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/), [W&B train step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8), [W&B evaluate step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
@@ -186,7 +186,11 @@ and review procedures are documented in [`data/scope/README.md`](data/scope/READ
 **Experiment tracking.** W&B project `betterpaws-scope-classifier` contains the
 [validation run `crmzrdj1`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/crmzrdj1)
 and [final run `1hbpsmjt`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt).
-Both runs record hyperparameters, dataset versions, metrics and result files. A new tracked run is recorded
+Both runs record hyperparameters, dataset versions, metrics and result files. The serverless training on
+Vertex AI is tracked in the same project, one run per pipeline step, grouped as `scope-20261112-163911`:
+[train step `xs2jwsj8`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) (hyperparameters, selection metrics, the trained `scope_model.json`) and
+[evaluate step `su7wjs76`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) (rules vs model vs hybrid on val, latency on the Vertex machine,
+`results.json`, `metrics.json`, `scope_model.json`). A new tracked run is recorded
 offline and then uploaded with [`wandb_sync.py`](src/model-training/wandb_sync.py). Do not rely on online mode
 or on the stock `wandb sync`: the current W&B server breaks run creation in every wandb version, and the stock
 CLI reports success while uploading nothing
@@ -209,7 +213,8 @@ The workflow consists of `prepare-data` (validate the dataset and produce embedd
 (run the same classifier sweep) and `evaluate` (compare all three guards and save metrics).
 It uses Vertex AI Pipelines with containerized components and a CPU-only configuration. The
 [successful run `scope-20261112-163911`](src/workflow/RESULTS.md) ran in `us-central1` on
-`ac-215-project-507518`, separate from the Cloud Run production project.
+`ac-215-project-507518`, separate from the Cloud Run production project. Its two training steps are
+logged in W&B: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
 
 **Reproduce a cloud run** from the repository root with `gcloud`, `uv`, access to a GCP project and the
 appropriate Vertex AI, Artifact Registry, Cloud Build and Storage permissions:
@@ -512,9 +517,9 @@ Files in [docs/screenshots/](docs/screenshots/).
 
 **Milestone 3: model training and ML workflow**
 
-| W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261112-163911`, SUCCEEDED) |
-|---|---|
-| <img src="docs/screenshots/21_wandb_training.png" width="420"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="420"> |
+| W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261112-163911`, SUCCEEDED) | W&B run of that Vertex AI training (evaluate step, `su7wjs76`) |
+|---|---|---|
+| <img src="docs/screenshots/21_wandb_training.png" width="300"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="300"> | <img src="docs/screenshots/23_wandb_vertex_runs.jpg" width="300"> |
 
 **Milestone 2.** The first three are from the GCP VM run (`docker compose up -d`).
 

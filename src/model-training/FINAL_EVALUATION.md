@@ -206,9 +206,9 @@ uv run python -c "import wandb; print([p.name for p in wandb.Api().projects('<en
 An empty list means nothing uploaded, no matter what `wandb sync` printed. Delete the stale
 `run-*.wandb.synced` markers before retrying.
 
-Two further offline runs sit in GCS from the Vertex AI pipeline execution, under
-`gs://ac-215-project-507518-vertex/pipeline-root/.../scope-20261112-163911/`. Those need `gsutil cp -r` to
-a local directory before `wandb sync` can read them.
+The two offline runs from the Vertex AI pipeline execution (`scope-20261112-163911`) were copied out of
+`gs://ac-215-project-507518-vertex/pipeline-root/` with `gcloud storage cp -r` and uploaded the same way:
+[train `xs2jwsj8`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate `su7wjs76`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
 
 ## Reproduce
 

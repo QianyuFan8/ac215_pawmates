@@ -69,8 +69,10 @@ Both steps logged offline, into their own output artifacts in the bucket:
 .../evaluate_.../results/wandb/offline-run-20261112_215312-su7wjs76/run-su7wjs76.wandb      6,170 B
 ```
 
-The `.wandb` logs are intact, so `wandb sync` will upload the full metric history for both steps and group
-them under `scope-20261112-163911`. The `files/results.json` and `files/scope_model.json` *inside* each run
+Both have since been uploaded with `wandb_sync.py` and are grouped under `scope-20261112-163911`:
+[**train `xs2jwsj8`**](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [**evaluate `su7wjs76`**](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76). The evaluate run carries the same
+numbers as the table above (restricted recall 0.9344, embed p50 120.03 ms), plus `results.json`,
+`metrics.json` and `scope_model.json` uploaded from the step's output directory. The `files/results.json` and `files/scope_model.json` *inside* each run
 directory are **zero bytes**: `wandb.Run.save` records a file by symlinking it, and gcsfuse has no
 symlinks. Nothing is lost — the real files are their siblings in the step's output directory — but it is
 why `run_pipeline.sh fetch` filters `/wandb/` out before picking the latest `results.json`.

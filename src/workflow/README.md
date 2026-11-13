@@ -168,7 +168,8 @@ step: resuming a single run across containers would need the run directory to tr
 metrics as the laptop run to four decimal places on all three guards. Two things it showed that a local run
 could not — the model is **not** bit-identical across architectures (7.7 × 10⁻⁶ on the coefficients, no
 change to any metric), and embedding costs **120 ms** on the 2 vCPU a step gets rather than the 52 ms a
-laptop measures, which is the number production would actually pay.
+laptop measures, which is the number production would actually pay. Its two steps are in W&B:
+[train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
 
 ## Cost
 
