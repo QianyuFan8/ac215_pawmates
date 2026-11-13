@@ -5,6 +5,7 @@
     API_URL=http://localhost:8000 uv run pytest tests/integration -v
 
 Read-only except POST /api/ask (adds a row to the chat log): nothing is added to the pet's record.
+Under real sign-in (AUTH_MODE=google) the tests sign in as the demo owner Rita (POST /api/auth/demo).
 """
 import os
 
@@ -16,12 +17,31 @@ pytestmark = pytest.mark.skipif(not API, reason="set API_URL to the deployed API
 TIMEOUT = 90          # the first call may wake bp-api and bp-rag from zero instances
 
 
+_client: httpx.Client | None = None
+
+
+def mode() -> str:
+    r = httpx.get(API + "/api/auth/config", timeout=TIMEOUT)
+    return r.json()["mode"] if r.status_code == 200 else "demo"       # deployments before sign-in had no such route
+
+
+def client() -> httpx.Client:
+    """One session for the whole run: signed in as the demo owner when the deployment requires sign-in."""
+    global _client
+    if _client is None:
+        _client = httpx.Client(base_url=API, timeout=TIMEOUT)
+        if mode() == "google":
+            r = _client.post("/api/auth/demo", json={"user_id": "u_rita"})
+            assert r.status_code == 200, f"demo sign-in failed (DEMO_LOGIN=0, or no seed?): {r.text}"
+    return _client
+
+
 def get(path):
-    return httpx.get(API + path, timeout=TIMEOUT)
+    return client().get(path)
 
 
 def ask(question):
-    return httpx.post(API + "/api/ask", json={"question": question}, timeout=TIMEOUT)
+    return client().post("/api/ask", json={"question": question})
 
 
 def test_health():
@@ -72,11 +92,20 @@ def test_ask_sends_emergencies_to_the_vet():
 
 
 def test_invalid_input_is_422_and_unknown_ids_are_404():
-    r = httpx.post(API + "/api/ask", json={}, timeout=TIMEOUT)
+    r = client().post("/api/ask", json={})
     assert r.status_code == 422 and r.json()["detail"][0]["loc"] == ["body", "question"]
     _, pet = _first_pet()
     assert get(f"/api/pets/{pet['pet_id']}/reports/rp_does_not_exist.pdf").status_code == 404
     assert get("/api/pets/p_does_not_exist/timeline").status_code == 404
+
+
+def test_without_signing_in_nothing_but_public_routes_answer():
+    if mode() != "google":
+        pytest.skip("this deployment uses the demo user switcher (AUTH_MODE=demo)")
+    anon = httpx.Client(base_url=API, timeout=TIMEOUT)
+    assert anon.get("/api/me").status_code == 401
+    assert anon.get("/api/me", headers={"X-User-Id": "u_rita"}).status_code == 401      # the demo header is ignored
+    assert anon.get("/api/auth/config").json()["google_client_id"]
 
 
 def test_interactive_docs_are_served():

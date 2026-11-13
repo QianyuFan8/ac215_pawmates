@@ -39,7 +39,7 @@ account with only the roles it uses:
 
 | Account | Roles |
 |---|---|
-| `bp-api` | Cloud SQL Client, Speech Client, Agent Platform (Vertex AI) User, Service Usage Consumer, Storage Object Admin on our bucket, Secret Accessor on `betterpaws-db-url`, Run Invoker on `bp-rag` |
+| `bp-api` | Cloud SQL Client, Speech Client, Agent Platform (Vertex AI) User, Service Usage Consumer, Storage Object Admin on our bucket, Secret Accessor on `betterpaws-db-url` and `betterpaws-session-key`, Run Invoker on `bp-rag` |
 | `bp-rag` | Agent Platform (Vertex AI) User, Service Usage Consumer, Run Invoker on `bp-chromadb` |
 | `bp-chroma`, `bp-frontend` | none |
 
@@ -76,7 +76,35 @@ VM's service account through the metadata server.
 
 It takes ~10 minutes the first time (Cloud SQL). Running it again is safe: what exists is kept, and the
 database password is not reset. Check in the console: **SQL** shows `betterpaws-pg`, **Secret Manager** shows
-`betterpaws-db-url`, **IAM → Service accounts** shows `bp-api`, `bp-rag`, `bp-chroma`, `bp-frontend`.
+`betterpaws-db-url` and `betterpaws-session-key`, **IAM → Service accounts** shows `bp-api`, `bp-rag`, `bp-chroma`,
+`bp-frontend`.
+
+### Sign in with Google (one-time, in the console)
+
+The web app has two identity modes (`AUTH_MODE`, see `src/api-service/app/signin.py`):
+
+* `demo`: anyone picks who they are with the user switcher. No setup.
+* `google`: people sign in with their Google account. The sign-in page also offers "try the demo as Rita /
+  Dan / ...", the seeded caregivers, unless `DEMO_LOGIN=0`.
+
+`deploy_cloudrun.sh` uses `google` as soon as it knows the OAuth client id. Creating one needs a project
+owner or editor, in the console under **Google Auth Platform** (APIs & Services → OAuth consent screen):
+
+1. **Branding**: app name `BetterPaws`, a support email. **Audience**: External, then **Publish app**. While
+   it is in "Testing", only the test users listed there can sign in. The app asks only for `openid email
+   profile`, which needs no Google verification.
+2. **Clients → Create client**: type *Web application*, name `betterpaws-web`. Under **Authorized JavaScript
+   origins**, add both bp-frontend URLs (`https://bp-frontend-950103066360.us-central1.run.app` and
+   `https://bp-frontend-6yhcjibbna-uc.a.run.app`) and `http://localhost:8080` for local runs. No redirect URIs are
+   needed: sign-in opens a Google popup.
+3. Copy the **client id** (`….apps.googleusercontent.com`). It is not a secret. Ours,
+   `950103066360-9v9on5rsei5ff6lc5ohlmplfgktrtft8.apps.googleusercontent.com`, is already the `GOOGLE_CLIENT_ID`
+   default in `src/deployment/deploy_cloudrun.sh`, so every deploy keeps sign-in on. Another project needs its
+   own client: replace it there. `GOOGLE_CLIENT_ID=` (empty) deploys demo mode.
+4. Run `setup_gcp.sh` again if it ran before sign-in existed: it creates the `betterpaws-session-key` secret
+   (the key that signs session cookies) and lets `bp-api` read it.
+5. Deploy: `bash src/deployment/deploy_cloudrun.sh build seed api frontend smoke`. `seed` must run before `api`,
+   because it applies `db/init/004_signin.sql`.
 
 ## Step 3: deploy
 
@@ -97,7 +125,7 @@ without `seed`):
 | `frontend` | deploy `bp-frontend` with `API_URL` = the bp-api URL | 1 min |
 | `seed` | create/update the job `betterpaws-seed` and run it (below) | 2–5 min |
 | `urls` | print the URLs | |
-| `smoke` | `curl` `/health`, `/api/me`, `/api/ask` on the deployed API | |
+| `smoke` | `curl` `/health`, `/api/auth/config`, `/api/me` (with sign-in: 401 first, then as the demo owner), `/api/ask` | |
 
 `seed` creates the tables (and applies `db/init/003+` migrations to an existing database), then runs the demo
 households through the agent into Cloud SQL: case01 (Mimi, 12 voice notes, audio in Cloud Storage), case11
@@ -114,9 +142,11 @@ pending questions and reports and replays the case (the user, groups and Ask his
 bash src/deployment/deploy_cloudrun.sh urls
 API=$(gcloud run services describe bp-api --region us-central1 --format='value(status.url)')
 curl -s $API/health
-curl -s -X POST $API/api/ask -H 'Content-Type: application/json' \
+# with sign-in on (AUTH_MODE=google), sign in as the demo owner first; in demo mode this is a harmless 404
+curl -s -c /tmp/bp.jar -X POST $API/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'
+curl -s -b /tmp/bp.jar -X POST $API/api/ask -H 'Content-Type: application/json' \
   -d '{"question":"How much water should a cat with kidney disease drink?"}'
-curl -s -X POST $API/api/pets/p_mimi/observations/text -H 'Content-Type: application/json' \
+curl -s -b /tmp/bp.jar -X POST $API/api/pets/p_mimi/observations/text -H 'Content-Type: application/json' \
   -d '{"text":"Mimi vomited once this morning around 8am"}'
 ```
 
@@ -198,14 +228,14 @@ the deployment changes (no setting is edited by hand in the console).
 | CPU, memory | 1, 256 MiB | 1, 1 GiB | 2 + startup CPU boost, 2 GiB | 1, 1 GiB |
 | Instances | 0–2 | 0–3 | 0–2 | exactly 1 (its data lives in that instance) |
 | Concurrency, timeout | default, 300 s | 20, 300 s | 10, 120 s | default |
-| Cloud SQL, secrets | – | `--add-cloudsql-instances` `betterpaws-pg`; `DATABASE_URL` from secret `betterpaws-db-url` | – | – |
+| Cloud SQL, secrets | – | `--add-cloudsql-instances` `betterpaws-pg`; `DATABASE_URL` from secret `betterpaws-db-url`; with sign-in, `SESSION_SECRET` from `betterpaws-session-key` | – | – |
 
 **Environment variables**
 
 | Service | Variables |
 |---|---|
 | bp-frontend | `API_URL` = the bp-api URL (nginx forwards `/api/` to it), `DNS_RESOLVER=169.254.169.254` |
-| bp-api | `RAG_URL` = the bp-rag URL, `RAG_TIMEOUT_S=40` (default), `STORAGE_BACKEND=gcs`, `GCS_BUCKET=ac215-project-509923-betterpaws`, `STT_BACKEND=google`, `STT_LOCATION=global`, `STT_MODEL=long`, `REPORT_SUMMARY=counts+llm`, `APP_TZ=America/New_York`, `GOOGLE_CLOUD_PROJECT`, `ARTIFACTS_DIR=/tmp/artifacts`, `LOG_FORMAT=json`, Gemini |
+| bp-api | `RAG_URL` = the bp-rag URL, `RAG_TIMEOUT_S=40` (default), `STORAGE_BACKEND=gcs`, `GCS_BUCKET=ac215-project-509923-betterpaws`, `STT_BACKEND=google`, `STT_LOCATION=global`, `STT_MODEL=long`, `REPORT_SUMMARY=counts+llm`, `APP_TZ=America/New_York`, `GOOGLE_CLOUD_PROJECT`, `ARTIFACTS_DIR=/tmp/artifacts`, `LOG_FORMAT=json`, Gemini, `AUTH_MODE` (`google` when `GOOGLE_CLIENT_ID` is set, else `demo`), `GOOGLE_CLIENT_ID`, `DEMO_LOGIN=1` |
 | bp-rag | `CHROMA_URL` = the bp-chromadb URL, `RAG_COLLECTION=care_kb`, `RAG_MODE=rerank`, `RAG_MIN_SCORE=0.35`, `EMBED_BACKEND=default`, `LLM_REASONING_EFFORT=minimal` (Gemini skips its thinking phase), `RAG_WARMUP=sync` (load models during startup, when the CPU is not throttled), `LOG_FORMAT=json`, Gemini |
 | bp-chromadb | `ANONYMIZED_TELEMETRY=FALSE` |
 | job `bp-kb-load` (runs as `bp-rag`) | `CHROMA_URL`, `RAG_COLLECTION=care_kb`, `EMBED_BACKEND=default`, `ARTIFACTS_DIR=/tmp/artifacts` |
@@ -303,6 +333,12 @@ keyword search, `rerank_ms` cross-encoder, `llm_ms` Gemini, `total_ms`).
 | Newsletter shows no items | logs `jsonPayload.event="news_feed_failed"` give the HTTP status and final URL of each Google News feed; empty results are not cached |
 | `/api/ask` answers but says nothing was found | the vectors are missing: `bash src/deployment/deploy_cloudrun.sh kb` (chromadb keeps data only while its one instance lives) |
 | `/api/ask`, `/api/me` or the timeline return 500 (database) | run `seed` (it creates the tables); the secret exists; `--add-cloudsql-instances` matches `PROJECT:REGION:betterpaws-pg` |
+| bp-api does not start: `AUTH_MODE=google needs ...` | `GOOGLE_CLIENT_ID` is set in `deploy_cloudrun.sh`, and the `betterpaws-session-key` secret exists (`setup_gcp.sh`) |
+| The Google button says "origin is not allowed" (`origin_mismatch`) | add the exact frontend URL (scheme, host, no path) to the client's **Authorized JavaScript origins**; changes take a few minutes |
+| "Access blocked" for a harvard.edu account | the university may block apps it has not approved; use a personal Google account, or the demo sign-in |
+| Signed in, but `/api/me` is 401 straight away | the session cookie was not stored: the page must be served over https (`SESSION_COOKIE_SECURE=1`); locally use `http://localhost:8080` with `SESSION_COOKIE_SECURE=0` (the compose default) |
+| Everyone was signed out | the `betterpaws-session-key` secret got a new version; sessions signed with the old key are no longer valid |
+| `/api/me` returns 500 `column "is_demo" does not exist` | the api was deployed before `seed` applied `004_signin.sql`: run `seed` |
 | Web page loads but every action fails | `bp-frontend` env `API_URL` is the bp-api URL; redeploy `frontend` after the api URL changes |
 
 ## Cost and cleanup

@@ -1,10 +1,11 @@
 """Who is calling, and what may they do with this pet.
 
 Identity (AUTH_MODE):
-  demo  (default) the caller picks who they are: header X-User-Id, else cookie bp_user, else DEMO_USER_ID.
-        The demo user switcher sets the cookie, so <audio src> and PDF links carry it too. Anyone can be
-        anyone: for the class demo and tests only.
-  Swap `current_user` for a real login (Google / Firebase ID token) without touching the routes.
+  demo    (default) the caller picks who they are: header X-User-Id, else cookie bp_user, else DEMO_USER_ID.
+          The demo user switcher sets the cookie, so <audio src> and PDF links carry it too. Anyone can be
+          anyone: for local runs and tests only.
+  google  the signed session cookie set by Sign in with Google or the demo sign-in (app/signin.py), nothing
+          else: X-User-Id and bp_user are ignored. No valid session = 401.
 
 Access: a pet's caregivers are rows in pet_caregivers with role owner > editor > viewer. A membership counts
 while status='active' and valid_until has not passed (temporary caregivers). A caller who is not a caregiver
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, Request
 
-from . import config
+from . import config, signin
 from .db import q
 
 RANK = {"viewer": 1, "editor": 2, "owner": 3}
@@ -26,11 +27,16 @@ def active(alias: str = "") -> str:
 
 
 def current_user(request: Request) -> dict:
-    uid = (request.headers.get("x-user-id") or request.cookies.get("bp_user") or config.DEMO_USER_ID).strip()
-    u = q("SELECT user_id, display_name, zip_code, interests FROM users WHERE user_id=%s AND NOT is_persona",
+    if config.AUTH_MODE == "demo":
+        uid = (request.headers.get("x-user-id") or request.cookies.get("bp_user") or config.DEMO_USER_ID).strip()
+    else:
+        uid = signin.session_user(request.cookies.get(signin.COOKIE))
+        if not uid:
+            raise HTTPException(401, "sign in first")
+    u = q("SELECT user_id, display_name, zip_code, interests, is_demo FROM users WHERE user_id=%s AND NOT is_persona",
           (uid,), one=True)
     if not u:
-        raise HTTPException(401, f"unknown user {uid!r}")
+        raise HTTPException(401, f"unknown user {uid!r}" if config.AUTH_MODE == "demo" else "sign in first")
     return u
 
 

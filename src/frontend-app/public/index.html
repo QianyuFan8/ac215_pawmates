@@ -11,8 +11,24 @@
   <span class="who">
     <select id="petsel" aria-label="Pet" class="hidden"></select>
     <select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select>
+    <button id="signout" class="ghost hidden">Sign out</button>
   </span>
 </header>
+
+<!-- sign in (AUTH_MODE=google): shown instead of the app when there is no session -->
+<section id="login" class="hidden">
+  <div class="card center">
+    <h2>Sign in to BetterPaws</h2>
+    <p class="muted small">One health record for your cat, shared with everyone who cares for them.</p>
+    <div id="gbtn" class="gbtn"></div>
+    <div id="loginerr" class="small"></div>
+  </div>
+  <div class="card hidden" id="demobox">
+    <b>Or try the demo</b>
+    <div class="small muted">Sign in as one of the sample caregivers. Demo data is shared: anyone can see and change it.</div>
+    <div id="demousers" class="row"></div>
+  </div>
+</section>
 
 <main>
   <!-- 01 Home -->

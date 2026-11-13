@@ -65,6 +65,13 @@ x-api-env: &api-env
   REPORT_SUMMARY: ${REPORT_SUMMARY:-counts+llm}
   APP_TZ: America/New_York
   ARTIFACTS_DIR: /artifacts
+  # sign-in (app/auth.py): demo = the user switcher, no login. google needs GOOGLE_CLIENT_ID (with
+  # http://localhost:8080 as an authorized origin) and SESSION_SECRET (openssl rand -base64 48)
+  AUTH_MODE: ${AUTH_MODE:-demo}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  SESSION_SECRET: ${SESSION_SECRET:-}
+  SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-0}     # the local stack is plain http
+  DEMO_LOGIN: ${DEMO_LOGIN:-1}
 
 services:
   # ---------------- data stores ----------------
