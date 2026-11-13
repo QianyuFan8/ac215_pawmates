@@ -254,8 +254,19 @@ database is behind (`ready_gate`). Applying a migration is something a person de
 
 ### Back up first (project owner only)
 
-`roles/viewer` is not enough - these need `roles/cloudsql.admin` or owner. As of this writing the instance has
-**no automated backups and no backup runs at all**, so there is nothing to roll back to.
+`roles/viewer` is not enough - these need `roles/cloudsql.admin` or owner.
+
+> **Done, 2026-11-13.** On-demand backup **`1794536373797`** (SUCCESSFUL, `ON_DEMAND`, description
+> `pre-migration-003-004 milestone3 b79f1c2`), taken before applying 003 and 004. **Automated backups are now
+> enabled**: daily at 08:00 UTC, 7 retained, applied with no instance restart. PITR is still off - it needs a
+> restart, so it was left for a maintenance window.
+>
+> The migration moved no data. Row counts were identical before and after: users 15, pets 4, pet_caregivers 10,
+> messages 52, events 39, event_versions 48, event_evidence 55, pending_actions 8, reports 12,
+> baseline_measurements 4, audio_files 12, groups 8, group_members 8, group_messages 4, chat_turns 30.
+> `db_inspect`'s pre-flight answered **0 rows at risk** - `group_members.user_id` already existed, so 003's
+> `DELETE` block is guarded out entirely. Both files were already applied in substance by the old seed path;
+> `migrate` recorded them in `schema_migrations`, which did not exist before.
 
 ```bash
 PROJECT=ac215-project-509923
@@ -352,6 +363,28 @@ curl -s "$(gcloud run services describe bp-api --region=us-central1 --format='va
 ```
 
 `migrate` is not part of `all` or `first`. The deployment's `ready_gate` stage fails and tells you to run it.
+
+## Production state (last verified 2026-11-13)
+
+| | |
+|---|---|
+| commit deployed | `b79f1c2` (milestone3, all of #21, #22, #23, #26, #28) |
+| bp-api | revision `bp-api-00005-bsq`, image `api:b79f1c2` |
+| bp-rag | revision `bp-rag-00002-4sb`, image `rag:b79f1c2` |
+| bp-frontend | revision `bp-frontend-00004-lv5`, image `frontend:4f4001b` — unchanged source, not rebuilt |
+| smoke test | passes, including `/api/me` 401 unauthenticated then 200 signed in |
+| schema | `001`, `002`, `003`, `004` applied and recorded; `/health/ready` returns 200 `schema: current` |
+| live API tests | 17/17 pass (`API_URL=... uv run pytest tests/integration/test_live_api.py`) |
+| Cloud SQL backup | `1794536373797`, plus automated daily backups |
+
+`data-processor` and `frontend-app` have no source changes between the previously deployed `4f4001b` and
+`b79f1c2`, so their images were not rebuilt for this deployment.
+
+**Monitoring is not updated yet.** `setup_monitoring.py` needs `roles/serviceusage.serviceUsageConsumer`,
+which the deploying account does not have; it fails on its first API call, so nothing partial is created.
+The project owner has to grant that role (see [docs/BACKLOG.md](docs/BACKLOG.md)) and re-run the script to
+get the `/health/ready` uptime check and the "database or schema unavailable" alert. Run it with Python 3.9
+or newer - it uses `str.removeprefix`, and macOS `/usr/bin/python3` is 3.8.
 
 ## Monitoring
 
