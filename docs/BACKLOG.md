@@ -1,8 +1,12 @@
 # Backlog: production recovery
 
-Everything here is **blocked on Cloud SQL permissions**, not on code. The code side shipped in
-`feat/migration-safety` (PR #21); these are the cloud steps nobody on the team can currently run except the
-project owner.
+> **Recovery completed 2026-11-13.** Steps 1-7 below are done: backup `1794536373797`, automated backups on,
+> 003 and 004 applied and recorded, `milestone3` (`b79f1c2`) deployed, `/health/ready` 200 `schema: current`,
+> 17/17 live API tests passing. Details in [DEPLOY.md → Production state](../DEPLOY.md#production-state-last-verified-2026-11-13).
+> **Step 8 (monitoring) is still blocked** — see below.
+
+The code side shipped in `feat/migration-safety` (PR #21); the cloud steps needed the project owner's
+permissions.
 
 ## Why it is blocked
 
@@ -16,15 +20,18 @@ Unblock either way:
 * the owner grants `roles/cloudsql.admin` (and `roles/serviceusage.serviceUsageConsumer`, which is also
   missing — without it `gcloud monitoring uptime list-configs` fails) to whoever will.
 
+**`roles/cloudsql.admin` has since been granted**, which unblocked steps 1-7.
+**`roles/serviceusage.serviceUsageConsumer` has not**, which is the only thing still blocking step 8.
+
 ## Current production state
 
 | | |
 |---|---|
-| Deployed image | `api/rag/frontend : 35e46c1` — **4 commits behind** `milestone3` |
-| Database | `001` + `002` applied, **`003_multi_caregiver.sql` missing** |
-| Symptom | `/health` 200, `/docs` 200, `/api/conditions` 200; **every database route 500** with `column "is_persona" does not exist` |
-| Cloud SQL backups | **none**, and automated backups are off |
-| Cloud Run jobs | `bp-kb-load` only — `betterpaws-seed` was never created, which is the root cause |
+| Deployed image | `api : b79f1c2` (milestone3 HEAD) — *was* `35e46c1`, 4 commits behind |
+| Database | `001`-`004` applied **and recorded** in `schema_migrations`, which did not exist before |
+| Symptom | resolved — `/health/ready` 200 `schema: current`, every database route 200 |
+| Cloud SQL backups | `1794536373797` on demand, plus daily automated at 08:00 UTC, 7 retained |
+| Cloud Run jobs | `bp-kb-load`, `betterpaws-seed`, `betterpaws-migrate`, `betterpaws-migrate-check` |
 
 The deploy used `deploy_cloudrun.sh all`, which is `build chroma rag kb api frontend urls smoke` — `seed`
 (the only thing that applied schema at the time) is in `first`, not `all`. A schema-changing release shipped
@@ -32,29 +39,31 @@ with the schema step omitted by definition.
 
 ## Pending work, in order
 
-- [ ] **1. Back up Cloud SQL** *(owner)* — on-demand backup, record the ID, confirm `SUCCESSFUL`.
+- [x] **1. Back up Cloud SQL** **DONE** — `1794536373797`, SUCCESSFUL. *(owner)* — on-demand backup, record the ID, confirm `SUCCESSFUL`.
       There is no recovery point today, so nothing below should happen first.
       Commands: [DEPLOY.md → Back up first](../DEPLOY.md#back-up-first-project-owner-only)
-- [ ] **2. Enable automated backups** *(owner)* — daily, 7 retained. PITR is optional and **restarts the
+- [x] **2. Enable automated backups** **DONE** — daily 08:00 UTC, 7 retained, no restart. PITR still pending. *(owner)* — daily, 7 retained. PITR is optional and **restarts the
       instance**, so schedule it separately.
-- [ ] **3. Inspect the database (read-only)** — run `app.scripts.db_inspect` as a Cloud Run job and read
+- [x] **3. Inspect the database (read-only)** **DONE** — 0 rows at risk; `group_members.user_id` already existed, so the DELETE is guarded out. — run `app.scripts.db_inspect` as a Cloud Run job and read
       `Rows it would delete: N`. Migration 003 is additive except one
       `DELETE FROM group_members WHERE user_id IS NULL`. On the seeded baseline N = 0 (verified on a
       replica: `group_members` 8 → 8), but production may hold rows added by real users joining groups.
       Those are the only rows at risk.
       Procedure: [DEPLOY.md → Inspect before migrating](../DEPLOY.md#inspect-before-migrating-read-only)
-- [ ] **4. Apply migration 003** — `deploy_cloudrun.sh migrate_check` then `migrate`. Schema only; no demo
+- [x] **4. Apply migration 003** **DONE** — 003 and 004 both applied and recorded; row counts unchanged. — `deploy_cloudrun.sh migrate_check` then `migrate`. Schema only; no demo
       data, no visit reports, no Cloud Storage writes. Do **not** use the seed job for this.
-- [ ] **5. Verify** — `/health/ready` → 200 `{"schema":"current"}` and `/api/me` → 200 (currently 500).
-- [ ] **6. Deploy `milestone3` HEAD** — `deploy_cloudrun.sh build` then `all`. `all` now ends in
+- [x] **5. Verify** **DONE** — `/health/ready` 200 `schema: current`. — `/health/ready` → 200 `{"schema":"current"}` and `/api/me` → 200 (currently 500).
+- [x] **6. Deploy `milestone3` HEAD** **DONE** for `bp-api` (`b79f1c2`). — `deploy_cloudrun.sh build` then `all`. `all` now ends in
       `ready_gate` and a smoke test that fails on any non-2xx, so a repeat of this outage stops the deploy.
-- [ ] **7. Live API verification** — the 16 integration tests against the deployment:
+- [x] **7. Live API verification** **DONE** — 17/17 pass. — the 16 integration tests against the deployment:
       `API_URL=$(gcloud run services describe bp-api --region us-central1 --format='value(status.url)')
       uv run pytest tests/integration/test_live_api.py -v` from `src/api-service`.
       Eight of them are new and cover the database-backed routes that had no live coverage.
-- [ ] **8. Re-run `setup_monitoring.py`** — adds the third uptime check on `/health/ready` and the
-      "database or schema unavailable" alert. It will fail immediately against today's production, which is
-      correct, and go green after step 4.
+- [ ] **8. Re-run `setup_monitoring.py`** *(blocked — needs the owner)* — adds the third uptime check on
+      `/health/ready` and the "database or schema unavailable" alert. **Attempted 2026-11-13 and refused**
+      with `PERMISSION_DENIED: Grant the caller the roles/serviceusage.serviceUsageConsumer role`. It fails
+      on its first API call, so nothing partial was created. Run it with Python 3.9+ — it uses
+      `str.removeprefix`, and macOS `/usr/bin/python3` is 3.8.
 
 ## Decide separately
 

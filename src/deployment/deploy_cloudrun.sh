@@ -243,7 +243,8 @@ smoke() {
   check "GET  /api/conditions    " 200 --max-time 60 -b "$jar" "$A/api/conditions" || fails=$((fails+1))
   check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups"  || fails=$((fails+1))
   check "GET  /api/demo/users    " 200 --max-time 60 "$A/api/demo/users"        || fails=$((fails+1))
-  check "POST /api/ask           " 200 --max-time 120 -X POST "$A/api/ask" \
+  # /api/ask needs the session too: it was open before sign-in landed, and is not any more
+  check "POST /api/ask           " 200 --max-time 120 -b "$jar" -X POST "$A/api/ask" \
         -H 'Content-Type: application/json' \
         -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
   rm -f "$jar"
