@@ -131,6 +131,36 @@ def build_pipeline(image: str):
 
 
 # ---------------------------------------------------------------- credentials
+# ---------------------------------------------------------------- pipeline state
+# `PipelineState` is an IntEnum, and Python 3.11 changed IntEnum.__str__ to int.__str__, so
+# str(job.state) is "4", not "PipelineState.PIPELINE_STATE_SUCCEEDED". The original check was
+# `"SUCCEEDED" in str(job.state)`, which is therefore False for a run that succeeded: `run --wait` exited 1
+# on every successful pipeline, and `status` printed bare numbers. `.name` is stable across both the
+# pre-3.11 and post-3.11 behaviour and across aiplatform_v1 / v1beta1.
+SUCCEEDED = "PIPELINE_STATE_SUCCEEDED"
+TERMINAL = {SUCCEEDED, "PIPELINE_STATE_FAILED", "PIPELINE_STATE_CANCELLED"}
+
+
+def state_name(state) -> str:
+    """"PIPELINE_STATE_SUCCEEDED" for whatever the SDK hands back: enum member, bare int, or string."""
+    name = getattr(state, "name", None)
+    if isinstance(name, str) and name.startswith("PIPELINE_STATE_"):
+        return name
+    text = str(state)
+    if "PIPELINE_STATE_" in text:                       # "PipelineState.PIPELINE_STATE_SUCCEEDED"
+        return "PIPELINE_STATE_" + text.split("PIPELINE_STATE_", 1)[1]
+    try:                                                 # a plain 4, or "4"
+        from google.cloud.aiplatform_v1.types import PipelineState
+        return PipelineState(int(text)).name
+    except Exception:
+        return text
+
+
+def state_label(state) -> str:
+    """What to print: SUCCEEDED, FAILED, RUNNING ..."""
+    return state_name(state).replace("PIPELINE_STATE_", "") or "UNSPECIFIED"
+
+
 def credentials():
     """Application Default Credentials if they exist, otherwise the token gcloud already holds.
 
@@ -199,8 +229,15 @@ def do_run(a) -> int:
           f"{run_name}?project={a.project}")
     if a.wait:
         job.wait()
-        print(f"  final state: {job.state}")
-        return 0 if "SUCCEEDED" in str(job.state) else 1
+        name = state_name(job.state)
+        print(f"  final state: {state_label(job.state)}")
+        if name == SUCCEEDED:
+            return 0
+        if name not in TERMINAL:
+            # job.wait() returned without the run reaching a terminal state (a timeout, or a state the SDK
+            # does not model). Not a success, and not the same thing as a failure either.
+            print(f"  the run has not finished: {state_label(job.state)}")
+        return 1
     return 0
 
 
@@ -216,8 +253,7 @@ def do_status(a) -> int:
         print(f"  no pipeline runs in {a.project}/{a.region}")
         return 0
     for j in jobs:
-        print(f"  {j.name:28} {str(j.state).replace('PipelineState.PIPELINE_STATE_', ''):10} "
-              f"{j.create_time:%Y-%m-%d %H:%M}")
+        print(f"  {j.name:28} {state_label(j.state):10} {j.create_time:%Y-%m-%d %H:%M}")
     return 0
 
 
