@@ -105,7 +105,13 @@ uv run wandb login && uv run wandb sync wandb/offline-run-*   # upload an offlin
 ```
 
 Outputs land in `artifacts/scope-classifier/` and the committed copies are in [`trained/`](trained).
-The W&B run records hyper-parameters, the dataset version hashes, every metric above per strategy, the
-latency breakdown, the 192-row sweep and the model as an artifact. **This run was offline** — no
-`WANDB_API_KEY` was available on the machine — so the metrics exist locally and need one `wandb sync` to
-appear in the project dashboard.
+
+This run was recorded offline and has since been uploaded:
+[**`crmzrdj1`**](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/crmzrdj1).
+It carries the hyper-parameters, the dataset version hashes, every metric above per strategy, the latency
+breakdown, and `results.json` and `scope_model.json` as files. The 192-row sweep table and the model
+*artifact* are **not** there: `wandb.Table` and `log_artifact` both contact the server even in offline mode
+in 0.18, so `train.py` skips them offline. The sweep rows are in `trained/results.json` instead.
+
+Syncing an offline run needs [`wandb_sync.py`](wandb_sync.py) — the stock CLI reports success while
+uploading nothing. [FINAL_EVALUATION.md](FINAL_EVALUATION.md) explains why.

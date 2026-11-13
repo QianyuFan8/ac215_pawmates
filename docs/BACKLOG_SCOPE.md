@@ -16,12 +16,18 @@ Deferred so Milestone 3 lands. Nothing here blocks the current result; each entr
 - [x] **Run `train.py --final` once**, after the configuration is frozen, to score `challenge` and `gold`.
       Done 2026-11-12, selection unchanged and the model byte-identical:
       [`FINAL_EVALUATION.md`](../src/model-training/FINAL_EVALUATION.md). The one look is spent.
-- [ ] **Sync the W&B runs.** Both are offline (no `WANDB_API_KEY` on the machine). From the directory
-      holding them: `uvx wandb login && uvx wandb sync offline-run-*` — `wandb` is a dependency of
-      model-training, not a system tool, so a bare `wandb` is `command not found`, and the pinned 0.18.7
-      rejects current API keys with a stale 40-character assertion. Or re-run `train.py` with a key for a
-      native online run. Exact commands:
-      [`FINAL_EVALUATION.md`](../src/model-training/FINAL_EVALUATION.md).
+- [x] **Sync the W&B runs.** Done — both are in `betterpaws-scope-classifier` and verified against the
+      server ([`FINAL_EVALUATION.md`](../src/model-training/FINAL_EVALUATION.md) has the URLs). Needed
+      `wandb_sync.py` to get past a wandb bug that fails the upload and prints `done.` regardless.
+- [ ] **Drop `wandb_sync.py` when wandb fixes the null.** It patches one method so `upsert_run` survives
+      `api.wandb.ai` returning `null` for the `ServerSettings` type. Check whether
+      `res.get("ServerSettingsType", {})` in `wandb/sdk/internal/internal_api.py` has grown an `or {}`;
+      if so, delete the file and sync with the stock CLI.
+- [ ] **Log online instead of offline.** `train.py` defaults to `WANDB_MODE=offline` because no key was
+      available. With a key in the environment the run goes straight to the dashboard and the sweep table
+      and model artifact get logged too — both are skipped offline, since `wandb.Table` and `log_artifact`
+      contact the server even in offline mode. Note the same `upsert_run` bug will hit a live
+      `wandb.init()`, so this needs the patch applied in `train.py` or a fixed wandb.
 
 ## Raised by the held-out evaluation
 

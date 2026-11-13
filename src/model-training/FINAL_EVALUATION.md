@@ -158,39 +158,53 @@ measured in the container on Vertex AI, where the same embedding takes 120.03 ms
 step actually gets (`src/workflow/RESULTS.md`, on the pipeline branch). That is the shape production runs
 in: `bp-rag` is 2 vCPU on Cloud Run.
 
-## Weights & Biases: offline, not yet uploaded
+## Weights & Biases
 
-**There is no experiment URL yet.** This machine has no W&B credentials — `WANDB_API_KEY` is unset, there
-is no `~/.netrc` entry for `api.wandb.ai`, and `wandb status` reports `"api_key": null` — so `wandb sync`
-cannot run and no URL can be recorded without inventing one.
+Project **`betterpaws-scope-classifier`**, entity `xutx-lavinia2003-harvard-university`.
 
-The runs exist. Both are complete offline runs with every metric, the config, the dataset-version hashes
-and the sweep; they need one authenticated `wandb sync` to appear in the dashboard. They are preserved in
-the working clone at `src/model-training/wandb/` (gitignored):
+| run | what it holds | |
+|---|---|---|
+| `crmzrdj1` | the validation run — [RESULTS.md](RESULTS.md) | [dashboard](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/crmzrdj1) |
+| `1hbpsmjt` | **this run**, `--final`, with `challenge` and `gold` | [dashboard](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt) |
 
-| run | what it holds |
-|---|---|
-| `offline-run-20261112_153541-crmzrdj1` | the validation run — [RESULTS.md](RESULTS.md) |
-| `offline-run-20261112_181953-1hbpsmjt` | this run, `--final`, with `challenge` and `gold` |
+Each carries the config, the dataset-version hashes, per-strategy metrics, the latency breakdown, and
+`results.json` and `scope_model.json` as files. Verified against the server rather than taken from the
+CLI's output, for the reason below.
 
-**`wandb` is not on the PATH** — it is a dependency of this service, not a system tool, so a bare
-`wandb login` fails with `command not found`. From the directory holding the run folders, with nothing to
-install:
+### Syncing an offline run, and why `wandb sync` lies
+
+**`wandb sync` reports `... done.` whether or not the upload worked.** On these runs it failed silently
+three times before anything reached the dashboard. The upload dies inside `upsert_run`, because
+`api.wandb.ai` now answers `__type(name: "ServerSettings")` with `null` and every wandb version calls
+`.get("fields")` on that null (the `if res else []` fallback does not fire — `res` is
+`{"ServerSettingsType": None}`, which is truthy). Identical code in **0.18.7 and 0.24.2**, so changing
+version does not help. The CLI then writes a `.synced` marker on the failed run, so a retry skips it.
+
+[`wandb_sync.py`](wandb_sync.py) patches that one method and runs the real CLI:
 
 ```bash
-uvx wandb login            # needs a terminal that can prompt; or: uvx wandb login <key>
-uvx wandb sync offline-run-20261112_153541-crmzrdj1 offline-run-20261112_181953-1hbpsmjt
+cd src/model-training
+uv run wandb login                 # or: uv run wandb login <key>; needs a tty to prompt
+uv run python wandb_sync.py --entity <entity> --project betterpaws-scope-classifier \
+    wandb/offline-run-20261112_153541-crmzrdj1
 ```
 
-**Use a current wandb, not the 0.18.7 that wrote the runs.** 0.18.7 asserts client-side that an API key is
-exactly 40 characters (`wandb/sdk/lib/apikey.py`, "API key must be 40 characters long"), and W&B now issues
-longer keys, so logging in with the pinned version fails on a perfectly valid key. Current wandb dropped
-that assertion and reads these run directories without trouble — the format is forward-compatible for sync.
-`uv run wandb ...` from `src/model-training` also works for the sync itself, since it reads the credential
-from `~/.netrc`, but it cannot perform the login.
+Two traps around it:
 
-Each command prints the run URL — paste both into the table above; the second is the one to cite for the
-numbers on this page.
+* **`wandb` is not on the PATH.** It is a dependency of this service, not a system tool, so a bare
+  `wandb login` is `command not found`. `uv run` from `src/model-training` is the way in.
+* **Do not pin 0.18.7 for `login`.** It asserts an API key is exactly 40 characters
+  (`wandb/sdk/lib/apikey.py`); W&B now issues longer ones, so the pinned version rejects a valid key.
+  Current wandb dropped the assertion. Log in with current wandb, sync with either.
+
+**Always verify against the server** instead of believing the CLI:
+
+```bash
+uv run python -c "import wandb; print([p.name for p in wandb.Api().projects('<entity>')])"
+```
+
+An empty list means nothing uploaded, no matter what `wandb sync` printed. Delete the stale
+`run-*.wandb.synced` markers before retrying.
 
 Two further offline runs sit in GCS from the Vertex AI pipeline execution, under
 `gs://ac-215-project-507518-vertex/pipeline-root/.../scope-20261112-163911/`. Those need `gsutil cp -r` to
