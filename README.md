@@ -35,6 +35,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
 | Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt), W&B runs of the Vertex AI training: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8), [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) |
 | Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/), [W&B train step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8), [W&B evaluate step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) |
+| RAG pipeline on Vertex AI (preprocessing, indexing, retrieval evaluation) | [RAG pipeline below](#vertex-ai-rag-data-pipeline), [`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py), [`run_rag_pipeline.sh`](src/workflow/run_rag_pipeline.sh) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
@@ -225,8 +226,9 @@ gcloud auth login
 bash src/workflow/run_pipeline.sh all       # PROJECT_ID defaults to ac215-project-509923
 ```
 
-`setup` needs a project owner once; after that `build compile submit` needs `roles/aiplatform.user` and
-`roles/cloudbuild.builds.editor` ([details](src/workflow/README.md#reproducing-a-cloud-run)).
+`setup` needs a project owner once; after that `build` needs `roles/cloudbuild.builds.editor` and
+`roles/serviceusage.serviceUsageConsumer`, and `submit` needs `roles/aiplatform.user`. Without Cloud Build, the
+image can be built locally and pushed instead ([details](src/workflow/README.md#reproducing-a-cloud-run)).
 
 `all` prepares cloud resources, builds the training image, compiles the pipeline and submits a run, waiting
 for completion. Individual steps can be run independently:
@@ -242,6 +244,36 @@ For local testing of the containerized components, run
 `bash src/workflow/run_pipeline.sh local`. The [workflow guide](src/workflow/README.md) describes project
 configuration, service account permissions, and reproducibility. The completed run's
 [compiled template, metrics and model](src/workflow/runs/scope-20261112-163911/) are committed as evidence.
+
+## Vertex AI RAG data pipeline
+
+The existing RAG pipeline — the same jobs `docker compose up` runs — as a four-step Vertex AI Pipeline. It
+does not train anything: it rebuilds the retrieval index from the care library and checks that retrieval
+still works.
+
+```
+collect     data-collector  collect.py               validate sources.csv + 23 curated pages, fix the snapshot id
+preprocess  data-processor  pipeline.chunk           section-aware chunks, checked against that snapshot id
+index       data-processor  pipeline.embed_load      MiniLM embeddings into a Chroma index, shipped as an artifact
+evaluate    rag             pipeline.retrieve_demo   example queries, end to end
+                            pipeline.eval_retrieval  vector | bm25 | hybrid | rerank on 32 labelled questions
+                            pipeline.eval_scope      the rule guard on 24 labelled questions
+                            retrieval gate           fails the run if rerank Hit@4 < 0.9 or MRR@20 < 0.75
+```
+
+Each step runs a service image unchanged, with its existing entrypoint; the pipeline definition
+([`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py)) only moves artifacts between steps. The index
+is an embedded Chroma database passed from `index` to `evaluate` as a file, so evaluation scores exactly the
+index the run built. The pipeline publishes nothing: production ChromaDB and the data bucket are untouched.
+
+```bash
+bash src/workflow/run_rag_pipeline.sh local   # build the three images, run the four steps with docker
+bash src/workflow/run_rag_pipeline.sh all     # build, push, compile, submit to Vertex AI and wait
+bash src/workflow/run_rag_pipeline.sh fetch   # download the latest run's evaluation
+```
+
+Project setup (`bash src/workflow/run_pipeline.sh setup`) is shared with the training pipeline. Details:
+[`src/workflow/README.md`](src/workflow/README.md#the-rag-data-pipeline).
 
 ## API
 
@@ -569,6 +601,8 @@ src/                             one folder per service (Dockerfile, pyproject.t
   api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
   frontend-app/                          nginx template + public/{index.html, app.js, style.css}
   deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
+  model-training/                        scope classifier: train.py, stages.py (the Vertex steps), scope_model.py
+  workflow/                              Vertex AI Pipelines: pipeline.py (training), rag_pipeline.py (RAG data), run scripts
 data/observations/case01..case13   13 cases: 10 voice-note + 3 multi-caregiver text cases, gold annotations; data/VERSIONS.json
 knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py

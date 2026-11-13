@@ -62,7 +62,7 @@ def client(retries: int = 30):
     """HTTP client to the chromadb container (waits for it to come up)."""
     global _client, _client_born
     if _client is None or time.time() - _client_born > 45 * 60:   # rebuild before an ID token expires
-        if os.getenv("CHROMA_PATH"):   # embedded mode, tests only
+        if os.getenv("CHROMA_PATH"):   # embedded mode: tests and the Vertex RAG pipeline (src/workflow/rag_pipeline.py)
             _client = chromadb.PersistentClient(path=os.getenv("CHROMA_PATH"))
         else:
             u = urlparse(CHROMA_URL)

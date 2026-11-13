@@ -1,4 +1,13 @@
-# workflow — the scope-classifier training pipeline on Vertex AI
+# workflow — Vertex AI Pipelines
+
+Two pipelines, sharing one project setup:
+
+| | | |
+|---|---|---|
+| [`pipeline.py`](pipeline.py) · [`run_pipeline.sh`](run_pipeline.sh) | **scope-classifier training** | prepare-data → train-model → evaluate |
+| [`rag_pipeline.py`](rag_pipeline.py) · [`run_rag_pipeline.sh`](run_rag_pipeline.sh) | **RAG data pipeline** | collect → preprocess → index → evaluate ([below](#the-rag-data-pipeline)) |
+
+## The scope-classifier training pipeline
 
 Three steps, one container image, CPU only. It takes the training code in
 [`src/model-training`](../model-training) and runs it as a Vertex AI Pipeline (KFP v2), so the result is
@@ -51,11 +60,29 @@ gcloud auth login
 bash src/workflow/run_pipeline.sh all
 ```
 
-**Who can run which step.** `setup` creates a bucket and adds IAM bindings, so it needs an owner (or
-`resourcemanager.projectIamAdmin` plus `storage.admin`); it is idempotent and only has to run once per
-project. After that, a team member can run `build compile submit` with `roles/aiplatform.user` and
-`roles/cloudbuild.builds.editor`. Without Cloud Build access, `roles/artifactregistry.writer` is enough to
-`docker build --platform linux/amd64` and push the image by hand, then run `compile submit` with `TAG` set.
+**Who can run which step.**
+
+| step | roles it needs |
+|---|---|
+| `setup` (once per project, idempotent) | owner, or `resourcemanager.projectIamAdmin` + `storage.admin`. It enables only the APIs that are not already on, so `serviceusage.serviceUsageAdmin` is needed only on a fresh project. It grants the Vertex service agent `artifactregistry.reader` on the repository when it may, and on the project otherwise. |
+| `build` | `cloudbuild.builds.editor` **and** `serviceusage.serviceUsageConsumer` — without the second, `gcloud builds submit` fails with *forbidden from accessing the bucket `PROJECT_cloudbuild`* |
+| `compile` | none |
+| `submit`, `status` | `aiplatform.user` (plus `iam.serviceAccountUser` on the account, if one is passed with `--service-account`) |
+| `fetch` | `storage.objectViewer` on the bucket |
+
+**Building without Cloud Build.** On an amd64 machine (Linux, WSL, an Intel Mac) the image can be built
+locally and pushed with `artifactregistry.writer` alone — the same build Cloud Build would run:
+
+```bash
+gcloud auth configure-docker us-central1-docker.pkg.dev
+TAG=$(git rev-parse --short HEAD)
+IMG=us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/model-training:$TAG
+docker build --platform linux/amd64 -f src/model-training/Dockerfile --build-arg GIT_SHA=$TAG -t $IMG .
+docker push $IMG
+TAG=$TAG bash src/workflow/run_pipeline.sh compile submit
+```
+
+On an arm64 laptop the same commands work under QEMU, only slower.
 
 **On credentials.** `gcloud auth login` does *not* create Application Default Credentials — that is a
 second, separate browser flow. Rather than make that a prerequisite, `pipeline.py` uses ADC when they exist
@@ -199,3 +226,77 @@ They assert against the compiled YAML rather than the Python: the three steps an
 step runs the same image and the same stage CLI, the resource limits, that nothing requests an accelerator,
 that no sealed split is named, that the acceptance thresholds are parameters with the documented defaults,
 and that `--dry-run` submits nothing. `src/model-training/tests/test_stages.py` covers the stages themselves.
+
+## The RAG data pipeline
+
+The retrieval half of the product, rebuilt and checked on Vertex AI: the jobs `docker compose up` runs
+(`data-collector`, `kb-preprocess`, `kb-embed-load`, `retrieval-demo`, `retrieval-eval`, `scope-eval`) as four
+pipeline steps. No training.
+
+```
+                 ┌─ collect ─────────── data-collector image ─┐
+ sources.csv ──► │ python collect.py                          │ ──► raw/  kb/*.md, manifest.json (snapshot id)
+ docs/*.md       │ front matter, ## sections, length, URLs    │
+ (in the image)  └────────────────────────────────────────────┘
+                 ┌─ preprocess ──────── data-processor image ─┐
+                 │ python -m pipeline.chunk                   │ ──► chunks/  chunks.jsonl, manifest.json
+                 │ refuses input whose snapshot id differs    │
+                 └────────────────────────────────────────────┘
+                 ┌─ index ───────────── data-processor image ─┐
+                 │ python -m pipeline.embed_load              │ ──► vector_index/  chroma.tar.gz, vectordb.json
+                 │ CHROMA_PATH: embedded Chroma, not a server │
+                 └────────────────────────────────────────────┘
+                 ┌─ evaluate ───────────────────── rag image ─┐
+                 │ pipeline.retrieve_demo                     │ ──► results/  retrieval/{eval,scope_eval,
+                 │ pipeline.eval_retrieval   4 modes x 32 qs  │              retrieval_examples}.{json,md},
+                 │ pipeline.eval_scope       rule guard, 24 qs│              gate.json
+                 │ gate: rerank Hit@4 >= 0.9, MRR@20 >= 0.75  │     + output parameters hit1, hit4, mrr
+                 └────────────────────────────────────────────┘
+```
+
+```bash
+bash src/workflow/run_rag_pipeline.sh local     # build the three images, run all four steps with docker
+bash src/workflow/run_rag_pipeline.sh all       # build + push + compile + submit, waits for the run
+bash src/workflow/run_rag_pipeline.sh status    # recent runs (both pipelines)
+bash src/workflow/run_rag_pipeline.sh fetch     # latest run's retrieval/ and gate.json -> artifacts/workflow/rag-run/
+```
+
+Same settings as the training pipeline (`PROJECT_ID`, `REGION`, `BUCKET`, `TAG`, `RUN_NAME`, `NO_CACHE`), plus
+`RAG_GATE_MODE`, `MIN_HIT4` and `MIN_MRR` for the gate. The project setup is the same too: run
+`bash src/workflow/run_pipeline.sh setup` once.
+
+**Images are built with docker and pushed, not with Cloud Build.** The `rag` and `data-processor` images
+share most of their layers with the ones `src/deployment/deploy_cloudrun.sh` already pushed, so a push
+uploads only the layers that changed. Pushing needs `artifactregistry.writer`.
+
+**Design notes.**
+
+* **The steps are the compose jobs, not a rewrite.** Each step runs its service image unchanged, with the
+  same entrypoint compose uses; `rag_pipeline.py` holds only the shell that moves artifacts in and out.
+  `tests/test_rag_pipeline.py` asserts each step's image and entrypoint, so the logic cannot drift into the
+  pipeline definition.
+* **The index travels as a file.** Compose loads a ChromaDB *server*; here `index` writes an embedded
+  (`CHROMA_PATH`) Chroma database, tars it into its output artifact, and `evaluate` reads that tarball. The
+  evaluation therefore scores exactly the index this run built, and nothing else can write to it in between.
+  Both images pin `chromadb==0.6.3`, so the embedding model for documents and queries is the same.
+* **Every step works on local disk** and copies its results out at the end. Vertex mounts artifacts through
+  gcsfuse, and Chroma's SQLite files are not safe on it.
+* **The gate is on the mode production serves** (`rerank`). Its defaults sit under the committed evaluation
+  (Hit@4 0.969, MRR@20 0.885), so a regression in chunking, embedding or ranking fails the run while one
+  question's worth of noise (1/32 = 0.031) does not. If the reranker fails to load, `eval_retrieval` drops the
+  `rerank` mode and the gate fails rather than falling back to another mode.
+* **It publishes nothing.** `collect` runs with `STORAGE_BACKEND=local`, and no step talks to the production
+  ChromaDB service. Promoting an index to production stays a deliberate deploy (`deploy_cloudrun.sh`).
+* **CPU only.** 157 chunks and 32 questions; the cross-encoder in `evaluate` is the only heavy part.
+
+Local run of the four containers (`run_rag_pipeline.sh local`, 13 Nov 2026), identical to the committed
+[`docs/sample_run_vm/retrieval/eval.md`](../../docs/sample_run_vm/retrieval/eval.md) on every mode:
+
+| mode | Hit@1 | Hit@4 | Recall@4 | MRR@20 |
+|---|---|---|---|---|
+| vector | 0.781 | 0.969 | 0.891 | 0.868 |
+| bm25 | 0.594 | 0.812 | 0.75 | 0.718 |
+| hybrid | 0.719 | 0.906 | 0.865 | 0.808 |
+| **rerank** (gated) | **0.812** | **0.969** | **0.891** | **0.885** |
+
+KB snapshot `kb-db1ee2a637b0`, 23 documents, 157 chunks; scope guard 24/24 on its gold set.
