@@ -23,6 +23,8 @@ first request after a quiet period takes ~20 s longer.
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
+| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt); [screenshot](docs/screenshots/21_wandb_training.png) |
+| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/); [screenshot](docs/screenshots/22_vertex_pipeline.png) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
@@ -111,6 +113,23 @@ switcher to try their roles. Dataset details and how to select other cases are i
   and per voice, with numbers normalized ("nine point eight" = 9.8). Run it on the VM with Google Speech-to-Text
   ([SETUP.md](SETUP.md)).
 
+**Model training and evaluation**
+* Added a five-class RAG scope classifier for `dosing`, `diagnosis`, `treatment_change`, `emergency` and
+  `in_scope`. Logistic regression is trained on existing `all-MiniLM-L6-v2` sentence embeddings, with
+  reproducible data splits, model artifacts and experiment tracking in W&B.
+* Compared the existing keyword rules, the trained model and a hybrid guard. On the held-out 149-question
+  challenge set, restricted-question recall was **0.209** for rules, **0.896** for the selected model and
+  **0.904** for hybrid. The model was selected using validation data before the challenge results were read.
+  The challenge set uses deliberately difficult phrasing and the synthetic labels remain provisional.
+  Training and evaluation do **not** replace the deployed rule-based guard.
+
+**Automated ML workflow (Vertex AI)**
+* Added a three-component Vertex AI Pipeline for dataset preparation, model training and evaluation, using
+  the same training implementation as the local run. The CPU-only pipeline succeeded in `us-central1` on
+  project `ac-215-project-507518` (`scope-20261112-163911`, 14 min 13 s).
+  The compiled pipeline, metrics and model artifact are saved under
+  [`src/workflow/runs/scope-20261112-163911/`](src/workflow/runs/scope-20261112-163911/).
+
 **API tests**: endpoint tests for every main route run in CI, and integration tests run against the deployed
 API ([API tests](#api-tests)).
 
@@ -129,6 +148,69 @@ API ([API tests](#api-tests)).
   redirects, a failed feed is logged with its HTTP status and URL, and empty results are not cached.
 * Noisy ChromaDB telemetry ERROR lines that would have tripped the error alert are silenced. Pending cards show
   one tag instead of "conflict conflict".
+
+## Scope classifier training
+
+The RAG scope classifier is trained separately from the production service. It uses MiniLM sentence embeddings
+and a five-class logistic regression model. The validation set is used for model and threshold selection; the
+`challenge` and `gold` sets were evaluated once after selection. The original keyword guard remains active
+in production. Implementation and full metrics are in
+[`src/model-training/`](src/model-training/) and
+[`FINAL_EVALUATION.md`](src/model-training/FINAL_EVALUATION.md).
+
+**Reproduce the training run** from the repository root with Python 3.11 and `uv`:
+
+```bash
+cd src/model-training
+WANDB_MODE=offline uv run python train.py
+```
+
+The command rebuilds the embeddings when needed, trains the classifier, evaluates rules, model and hybrid on
+validation data, and writes `results.json` and `scope_model.json` to `artifacts/scope-classifier/`.
+The saved reference artifacts are in [`trained/`](src/model-training/trained/). To reproduce the final
+held-out evaluation, use `WANDB_MODE=offline uv run python train.py --final`; `--final` also scores
+`challenge` and `gold` and should not be used for additional model selection. Dataset creation, validation
+and review procedures are documented in [`data/scope/README.md`](data/scope/README.md) and
+[`data/scope/GOVERNANCE.md`](data/scope/GOVERNANCE.md).
+
+**Experiment tracking.** W&B project `betterpaws-scope-classifier` contains the
+[validation run `crmzrdj1`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/crmzrdj1)
+and [final run `1hbpsmjt`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt).
+Both runs record hyperparameters, dataset versions, metrics and result files. For a new tracked run, set
+`WANDB_API_KEY` and run `uv run python train.py`; offline run synchronization is described in
+[`src/model-training/README.md`](src/model-training/README.md) and implemented by
+[`wandb_sync.py`](src/model-training/wandb_sync.py).
+
+## Vertex AI ML Pipeline
+
+The workflow consists of `prepare-data` (validate the dataset and produce embeddings), `train-model`
+(run the same classifier sweep) and `evaluate` (compare all three guards and save metrics).
+It uses Vertex AI Pipelines with containerized components and a CPU-only configuration. The
+[successful run `scope-20261112-163911`](src/workflow/RESULTS.md) ran in `us-central1` on
+`ac-215-project-507518`, separate from the Cloud Run production project.
+
+**Reproduce a cloud run** from the repository root with `gcloud`, `uv`, access to a GCP project and the
+appropriate Vertex AI, Artifact Registry, Cloud Build and Storage permissions:
+
+```bash
+gcloud auth login
+PROJECT_ID=your-project bash src/workflow/run_pipeline.sh all
+```
+
+`all` prepares cloud resources, builds the training image, compiles the pipeline and submits a run, waiting
+for completion. Individual steps can be run independently:
+
+```bash
+bash src/workflow/run_pipeline.sh compile    # local pipeline YAML compilation
+bash src/workflow/run_pipeline.sh submit     # submit and wait for a Vertex AI run
+bash src/workflow/run_pipeline.sh status     # inspect recent runs
+bash src/workflow/run_pipeline.sh fetch      # retrieve the latest output artifacts
+```
+
+For local testing of the containerized components, run
+`bash src/workflow/run_pipeline.sh local`. The [workflow guide](src/workflow/README.md) describes project
+configuration, service account permissions, and reproducibility. The completed run's
+[compiled template, metrics and model](src/workflow/runs/scope-20261112-163911/) are committed as evidence.
 
 ## API
 
@@ -396,6 +478,17 @@ Files in [docs/screenshots/](docs/screenshots/).
 |---|---|---|---|
 | <img src="docs/screenshots/17_monitoring_dashboard.png" width="220"> | <img src="docs/screenshots/18_monitoring_alerts.png" width="220"> | <img src="docs/screenshots/19_monitoring_uptime.png" width="220"> | <img src="docs/screenshots/20_logs_structured.png" width="220"> |
 
+**Milestone 3: model training and ML workflow**
+
+| W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261112-163911`, SUCCEEDED) |
+|---|---|
+| <img src="docs/screenshots/21_wandb_training.png" width="420"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="420"> |
+
+Screenshots `21_wandb_training.png` and `22_vertex_pipeline.png` are to be added under `docs/screenshots/`.
+The [W&B dashboard](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt)
+and [committed Vertex AI run artifacts](src/workflow/runs/scope-20261112-163911/) provide the corresponding
+experiment evidence.
+
 **Milestone 2.** The first three are from the GCP VM run (`docker compose up -d`).
 
 **VM, containers, images**
@@ -419,7 +512,7 @@ Files in [docs/screenshots/](docs/screenshots/).
 
 | What | Where |
 |---|---|
-| Source data (care pages, demo case, labelled questions) | git: `knowledge_base/`, `data/observations/` |
+| Source data (care pages, demo case, labelled questions) | git: `knowledge_base/`, `data/observations/`, `data/scope/` |
 | Outputs of each run (raw snapshot, chunks, retrieval results, report, logs) | `artifacts/` on the machine (not in git); our VM run is copied to `docs/sample_run_vm/` |
 | Database rows, vectors | Docker volumes `pg-data` (PostgreSQL), `chroma-data` (ChromaDB); `docker compose down -v` deletes them |
 | Voice notes, report PDFs, KB copies | `STORAGE_BACKEND=gcs` (used in our VM run): private, versioned bucket `gs://ac215-project-509923-betterpaws` (`audio/`, `reports/`, `kb/docs/`, `snapshots/<id>/`). `local` (offline fallback): Docker volume `local-storage` |
