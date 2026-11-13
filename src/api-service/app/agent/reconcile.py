@@ -3,6 +3,10 @@
 Pure function (no DB) so it can be unit-tested against data/observations/*/events_gold.jsonl.
 decision ∈ new | duplicate | supplement | correction | conflict | clarify
 
+`cues["additional"]` ("another 40 ml", "the rest of her fluids") marks a further amount *given*. For the
+event types in ADMINISTERED that makes the candidate a second administration outright, before any
+same-episode matching runs.
+
 Several caregivers per pet. A history event may carry `_authors` (PgStore adds it, the offline MemStore does not):
     {"created_by": user_id, "fields": {path: user_id who stated the current value}, "names": {user_id: name}}
 With it, and the note's `author`:
@@ -18,6 +22,11 @@ WINDOW = timedelta(hours=72)        # history pulled from SQL around the candida
 SAME_EPISODE = timedelta(hours=2)   # times closer than this (with window slack) = same episode
 CORRECTION_SPAN = timedelta(hours=14)
 ADDITIVE_TEXT = {"content", "context", "basis"}   # free-text attrs merged, not overwritten
+# Care actions a caregiver performs, where the amount is something administered rather than a property of
+# one episode: two of them close together are two administrations, and the amounts add up instead of
+# disagreeing. A measurement ("three clumps", "9.1 lb") is the opposite - two values for one episode
+# contradict each other.
+ADMINISTERED = {"fluid_therapy", "medication"}
 
 
 def _dt(x):
@@ -141,6 +150,13 @@ def _decide(cand: dict, history: list[dict], cues: dict) -> dict:
 
     # two whole-day reports ("today", "yesterday") are the same episode only on the same calendar day: with the
     # 2 h slack, yesterday 00:00-23:59 used to touch today 00:00-23:59 and "2 bowls yesterday" merged into today
+    # "Ana couldn't finish the fluids, so I gave Bramble another forty milliliters at nine fifteen" is a second
+    # session 45 minutes after the first, not an argument about how much the first one was. Without this the
+    # 2 h same-episode window pulled the two together and every attribute that differed -- the volume, and
+    # "she fought me" vs "she was calm for me" -- was reported to the caregivers as a contradiction.
+    if cues.get("additional") and cand["event_type"] in ADMINISTERED:
+        return {"decision": "new", "target_event_id": None}
+
     matches = [e for e in same if _overlap(cand, e, slack=timedelta(0) if _whole_days(cand, e) else SAME_EPISODE)]
     if cues.get("different") and not cues.get("maybe_logged"):
         matches = [e for e in matches if _distance(cand, e) < SAME_EPISODE] if cand.get("time_certainty") in ("exact", "approx") else []

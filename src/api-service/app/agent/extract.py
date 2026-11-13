@@ -8,7 +8,7 @@ Output:
 {
   "is_question": bool,
   "query": {"event_type", "intent", "since"} | None,
-  "cues": {"correction", "hearsay", "different", "maybe_logged", "reporter"},
+  "cues": {"correction", "hearsay", "different", "maybe_logged", "additional", "reporter"},
   "candidates": [{"event_type", "occurred_start", "occurred_end", "time_certainty",
                   "time_text", "attributes", "quote"}]
 }
@@ -26,13 +26,87 @@ from . import timeparse
 # For a CKD pet they are exactly the original patterns, in the original order.
 
 
-def _patterns(conditions=None) -> list[tuple[str, str]]:
-    return [(t["type"], t["keywords"]) for t in packs.event_types(conditions) if t.get("keywords")]
+def _patterns(conditions=None, care_plan=None) -> list[tuple[str, str]]:
+    pats = [(t["type"], t["keywords"]) for t in packs.event_types(conditions) if t.get("keywords")]
+    terms = care_plan_terms(care_plan)
+    # A derived term that another event type already claims belongs to that type, not to `medication`:
+    # "bloodwork (creatinine, SDMA)" in a care plan would otherwise make every creatinine note a medication
+    # as well as a lab_result, because both patterns would match and each match opens its own span.
+    others = [kw for t, kw in pats if t != "medication"]
+    terms = [x for x in terms if not any(re.search(o, x) for o in others)]
+    if not terms:
+        return pats
+    extra = "|".join(sorted(terms))
+    return [(t, (kw if t != "medication" else f"(?:{kw}|{extra})")) for t, kw in pats]
+
+
+# A caregiver writes "the gel", "lactulose at six", "his Solensia shot" - never "medication" or "dose", which
+# is all the shared `medication` keywords know. Every one of those words is already in the pet's
+# care_plan_from_vet (pets.care_plan in the database), so the vocabulary is read from there per pet rather
+# than drug names being hardcoded into condition packs shared by every cat with that condition.
+DOSE_FORMS = ("gel", "drops?", "liquid", "injections?", "shots?", "supplements?", "tablets?", "capsules?",
+              "pills?", "syrup", "paste", "ointment", "patch(?:es)?", "chews?")
+# Generic drug names end in a small set of stems; brand names (Solensia) are caught by their dose form.
+DRUG_SUFFIX = re.compile(r"\w{4,}(ole|ine|ide|ose|mab|pril|statin|azole|idone|nib|tin)$", re.I)
+
+
+def care_plan_terms(care_plan) -> list[str]:
+    """This pet's medication words as regex fragments; empty when the care plan names none."""
+    if not care_plan:
+        return []
+    terms: set[str] = set()
+    for line in care_plan if isinstance(care_plan, list) else [str(care_plan)]:
+        for tok in re.findall(r"[A-Za-z][A-Za-z\-]{2,}", str(line)):
+            low = tok.lower()
+            if DRUG_SUFFIX.fullmatch(low) and low not in CARE_PLAN_STOP:
+                terms.add(low)
+        for form in DOSE_FORMS:
+            if re.search(rf"\b{form}\b", str(line), re.I):
+                terms.add(form)
+                # the plan's wording and the caregiver's differ: "pain injection once a month" in the plan,
+                # "his Solensia shot today" in the note
+                terms.update(DOSE_SYNONYMS.get(form, ()))
+    return sorted(terms)
+
+
+DOSE_SYNONYMS = {"injections?": ("shots?",), "shots?": ("injections?",),
+                 "tablets?": ("pills?",), "pills?": ("tablets?",), "capsules?": ("pills?",)}
+
+
+# words that look like a generic drug name but are plain English in a care plan
+CARE_PLAN_STOP = {"medicine", "routine", "baseline", "decline", "online", "wet", "dose", "glucose", "close",
+                  "advise", "increase", "decrease", "anytime", "mealtime", "bedtime", "daytime"}
 
 
 WORDNUM = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
-           "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "fifty": 50,
+           "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+           "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+           "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
+           "ninety": 90, "hundred": 100,
            "a": 1, "once": 1, "twice": 2}
+
+# "sixty milliliters", "a hundred and fifty mils", "twenty-five ml" - a caregiver dictating a volume says the
+# number, and the previous list held only fifty / one hundred / two hundred, so every other amount was lost.
+_INT_WORD = "|".join(sorted((w for w, v in WORDNUM.items() if w not in ("a", "once", "twice")),
+                            key=len, reverse=True))
+SPOKEN_INT = re.compile(rf"\b((?:\d+|{_INT_WORD})(?:[-\s]+(?:and\s+)?(?:\d+|{_INT_WORD}))*)\b", re.I)
+
+
+def _spoken_int(phrase: str):
+    """'a hundred and fifty' -> 150, 'twenty-five' -> 25, '60' -> 60. None if it is not a number."""
+    parts = [p for p in re.split(r"[-\s]+|\band\b", phrase.lower()) if p and p != "and"]
+    total = run = 0
+    for tok in parts:
+        v = float(tok) if re.fullmatch(r"\d+(\.\d+)?", tok) else WORDNUM.get(tok)
+        if v is None:
+            return None
+        if v == 100:
+            run = (run or 1) * 100
+            total += run
+            run = 0
+        else:
+            run += v
+    return int(total + run)
 
 
 def _num(tok: str):
@@ -79,8 +153,27 @@ def cues(text: str) -> dict:
         "hearsay": bool(rep),
         "reporter": (rep.group(1) if rep else "self"),
         "different": bool(re.search(r"\bdifferent (one|episode|time)\b|\bseparate\b|\banother (one|time)\b|\bagain\b", t)),
-        "maybe_logged": bool(re.search(r"not sure if i logged|already logged|logged this|i told you|that (foamy|same)", t)),
+        "maybe_logged": bool(re.search(r"not sure if i logged|already logged|logged this|i told you|that (foamy|same)"
+                                       r"|" + SELF_CHECK, t)),
+        "additional": bool(re.search(ADDITIONAL, t)),
     }
+
+
+# "another forty milliliters", "the rest of her fluids": a further amount *given*, which is a second
+# administration and never a contradiction of the first. Deliberately requires an amount with a unit --
+# a bare "another one" is how people describe one more vomit inside the same episode, where the two
+# reports really do contradict each other on the count.
+_NUMW = "|".join(sorted((w for w in WORDNUM if w not in ("a", "once", "twice")), key=len, reverse=True))
+ADDITIONAL = (rf"\b(?:another|a second|an extra|a further)\s+(?:about\s+|roughly\s+)?"
+              rf"(?:\d+|{_NUMW})(?:[-\s]+(?:and\s+)?(?:\d+|{_NUMW}))*\s*"
+              r"(?:ml\b|milliliters?|mils\b|cc\b|mg\b|milligrams?|pills?|tablets?|drops?|units?)"
+              r"|\btopped (?:it|her|him) up\b|\bthe rest of (?:the|her|his)\b|\bfinish(?:ed|ing)? the rest\b")
+
+
+# "Did I already tell you about ...?" is a caregiver checking whether something is recorded, not a question
+# about the history. It is phrased as a question and must still be reconciled as a report.
+SELF_CHECK = (r"did i (?:already )?(?:tell|mention|log|say)|already (?:told|mentioned|logged)"
+              r"|is that (?:in there|logged|recorded)|making sure (?:that'?s|it'?s) in")
 
 
 def _attrs(event_type: str, text: str) -> dict:
@@ -142,10 +235,11 @@ def _attrs(event_type: str, text: str) -> dict:
             a["basis"] = re.search(r"refill\w*[^.,]*", t).group(0)
     elif event_type == "fluid_therapy":
         a["route"] = "subcutaneous" if re.search(r"subcutaneous|sub-?q", t) else "unspecified"
-        m = re.search(r"\b(\d+|one hundred|a hundred|fifty|two hundred)\s*(ml|milliliters?|mils|cc)\b", t)
+        m = re.search(SPOKEN_INT.pattern + r"\s*(?:ml|milliliters?|mils|cc)\b", t, re.I)
         if m:
-            v = m.group(1)
-            a["volume_ml"] = {"one hundred": 100, "a hundred": 100, "fifty": 50, "two hundred": 200}.get(v, None) or int(v)
+            v = _spoken_int(m.group(1))
+            if v is not None:
+                a["volume_ml"] = v
         if "calm" in t:
             a["tolerance"] = "calm"
         elif re.search(r"fought|struggl|hiss", t):
@@ -164,11 +258,18 @@ def _attrs(event_type: str, text: str) -> dict:
     return a
 
 
-def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None) -> dict:
+def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None,
+                  care_plan=None) -> dict:
     text = transcript.strip()
-    pats = _patterns(conditions)
+    pats = _patterns(conditions, care_plan)
     c = cues(text)
-    is_q = text.endswith("?") or bool(re.match(r"^(how|when|what|did|has|is|was|why)\b", text.lower()))
+    # A note is a question only when it is actually punctuated as one. Matching on the opening word alone
+    # threw away any note that began with a question word -- "Did Pepper's evening gel at eight thirty. She
+    # squirmed a bit but I got it on." is a care action, and the whole note (both sentences) was discarded.
+    # The mark may be on any sentence: "How many since Monday? Filling in the vet form." is still a question.
+    is_q = any(sn.endswith("?") for sn in _sentences(text))
+    if is_q and re.search(SELF_CHECK, text.lower()):
+        is_q = False                      # a duplicate check, not a question about the history
     if is_q:
         types = _types(text, pats)
         return {"is_question": True, "cues": c, "candidates": [],
@@ -219,7 +320,8 @@ def extract_rules(transcript: str, submitted_at: datetime, reply_mode: bool = Fa
 
 SYSTEM = """You extract structured pet-health observations from a caregiver's voice note about a pet with a chronic condition.
 Return JSON: {"is_question": bool, "query": null | {"event_type": str|null, "intent": "count_and_last"|"lookup", "since": ISO8601},
-"cues": {"correction": bool, "hearsay": bool, "reporter": "self"|"partner"|..., "different": bool, "maybe_logged": bool},
+"cues": {"correction": bool, "hearsay": bool, "reporter": "self"|"partner"|..., "different": bool, "maybe_logged": bool,
+         "additional": bool},   # additional: a further amount was GIVEN ("another 40 ml"), a second administration
 "candidates": [{"event_type": one of the TYPES below,
   "occurred_start": ISO8601 with offset, "occurred_end": ISO8601|null,
   "time_certainty": one of [exact, approx, part_of_day, window, day, ambiguous],
@@ -232,9 +334,10 @@ TYPES (event_type: attribute keys):
 {types}"""
 
 
-def extract_llm(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None) -> dict:
+def extract_llm(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None,
+                care_plan=None) -> dict:
     user = json.dumps({"SUBMITTED_AT": submitted_at.isoformat(), "REPLY_TO_CLARIFICATION": reply_mode,
-                       "TRANSCRIPT": transcript})
+                       "CARE_PLAN": care_plan or [], "TRANSCRIPT": transcript})
     data, meta = llm.chat_json(SYSTEM.replace("{types}", packs.prompt_types(conditions)), user)
     data.setdefault("candidates", [])
     data.setdefault("cues", cues(transcript))
@@ -242,14 +345,16 @@ def extract_llm(transcript: str, submitted_at: datetime, reply_mode: bool = Fals
     return data
 
 
-def extract(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None) -> dict:
-    """conditions: the pet's conditions (pets.conditions); they choose the event types (app/conditions)."""
+def extract(transcript: str, submitted_at: datetime, reply_mode: bool = False, conditions=None,
+            care_plan=None) -> dict:
+    """conditions: the pet's conditions (pets.conditions); they choose the event types (app/conditions).
+    care_plan: the pet's care_plan_from_vet lines (pets.care_plan); they name this pet's medication."""
     if llm.available():
         try:
-            return extract_llm(transcript, submitted_at, reply_mode, conditions)
+            return extract_llm(transcript, submitted_at, reply_mode, conditions, care_plan)
         except Exception as e:  # network / parse failure -> deterministic fallback
             obs.event("llm_fallback", logging.WARNING, component="extract", error=f"{type(e).__name__}: {str(e)[:200]}")
-            res = extract_rules(transcript, submitted_at, reply_mode, conditions)
+            res = extract_rules(transcript, submitted_at, reply_mode, conditions, care_plan)
             res["_fallback_reason"] = str(e)
             return res
-    return extract_rules(transcript, submitted_at, reply_mode, conditions)
+    return extract_rules(transcript, submitted_at, reply_mode, conditions, care_plan)
