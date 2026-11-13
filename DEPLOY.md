@@ -247,6 +247,112 @@ the deployment changes (no setting is edited by hand in the console).
 The service URLs (`CHROMA_URL`, `RAG_URL`, `API_URL`) are looked up with `gcloud run services describe` at deploy
 time, which is why the steps run in order: chroma → rag → api → frontend.
 
+## Database: back up, inspect, migrate
+
+Three things, deliberately separate. A deployment never changes the schema: it *checks* it and fails if the
+database is behind (`ready_gate`). Applying a migration is something a person decides to do.
+
+### Back up first (project owner only)
+
+`roles/viewer` is not enough - these need `roles/cloudsql.admin` or owner. As of this writing the instance has
+**no automated backups and no backup runs at all**, so there is nothing to roll back to.
+
+```bash
+PROJECT=ac215-project-509923
+
+# 1. on-demand backup, before any schema change. Takes a minute; note the ID it prints.
+gcloud sql backups create --instance=betterpaws-pg --project=$PROJECT \
+  --description="pre-003 migration"
+
+# 2. confirm it finished, and record the ID
+gcloud sql backups list --instance=betterpaws-pg --project=$PROJECT \
+  --format="table(id,windowStartTime,type,status)"
+#    status must be SUCCESSFUL before you migrate
+
+# 3. automated daily backups from now on (no restart, 7 days retained by default)
+gcloud sql instances patch betterpaws-pg --project=$PROJECT \
+  --backup-start-time=07:00 --retained-backups-count=7
+
+# 4. point-in-time recovery - OPTIONAL and it RESTARTS the instance, so schedule it,
+#    do not run it in the middle of a recovery
+gcloud sql instances patch betterpaws-pg --project=$PROJECT --enable-point-in-time-recovery
+
+# verify
+gcloud sql instances describe betterpaws-pg --project=$PROJECT \
+  --format="value(settings.backupConfiguration.enabled,settings.backupConfiguration.pointInTimeRecoveryEnabled)"
+```
+
+Cost: backup storage is billed per GB above the free allowance (about the size of the 10 GB disk), so a few
+cents a month here. PITR adds write-ahead-log storage on top.
+
+Restore (destructive - it replaces the database):
+
+```bash
+gcloud sql backups restore BACKUP_ID --restore-instance=betterpaws-pg --project=$PROJECT
+```
+
+### Inspect before migrating (read-only)
+
+`003_multi_caregiver.sql` is additive except for one statement, inside a block guarded by
+`IF NOT EXISTS (group_members.user_id)`:
+
+```sql
+DELETE FROM group_members WHERE user_id IS NULL;
+```
+
+A row gets a NULL `user_id` when it is marked `is_self` but no user shares its `member_name`. Rows that are
+*not* `is_self` become personas (`u_persona_*`) and are never deleted. `app/scripts/db_inspect.py` counts exactly the
+rows at risk and lists them. It runs SELECTs only.
+
+Against Cloud SQL, as a job that borrows bp-api's identity and secret - no password ever leaves Secret Manager:
+
+```bash
+PROJECT=ac215-project-509923; REGION=us-central1
+TAG=$(gcloud run services describe bp-api --region=$REGION --project=$PROJECT \
+        --format='value(spec.template.spec.containers[0].image)' | sed 's/.*://')
+CLOUDSQL=$(gcloud sql instances describe betterpaws-pg --project=$PROJECT --format='value(connectionName)')
+
+gcloud run jobs deploy bp-db-inspect --region=$REGION --project=$PROJECT \
+  --image="$REGION-docker.pkg.dev/$PROJECT/betterpaws/api:$TAG" \
+  --service-account="bp-api@$PROJECT.iam.gserviceaccount.com" \
+  --set-cloudsql-instances="$CLOUDSQL" \
+  --set-secrets="DATABASE_URL=betterpaws-db-url:latest" \
+  --command=python --args="-m,app.scripts.db_inspect" \
+  --cpu=1 --memory=512Mi --task-timeout=300 --max-retries=0
+
+gcloud run jobs execute bp-db-inspect --region=$REGION --project=$PROJECT --wait
+gcloud run jobs executions logs read \
+  "$(gcloud run jobs executions list --job=bp-db-inspect --region=$REGION --project=$PROJECT \
+       --limit=1 --format='value(metadata.name)')" --region=$REGION --project=$PROJECT
+
+# tidy up
+gcloud run jobs delete bp-db-inspect --region=$REGION --project=$PROJECT --quiet
+```
+
+Read the line `-> the DELETE block WILL run. Rows it would delete: N`.
+
+* **N = 0** - migrate; no group membership is lost. (On the seeded baseline this is 0: all eight rows are
+  personas.)
+* **N > 0** - the listed rows belong to users whose `display_name` no longer matches. Decide before migrating:
+  either fix the names, or accept the loss knowing you have the backup from above.
+
+Locally, against docker compose, the same script needs no job:
+
+```bash
+cd src/api-service && DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5432/betterpaws \
+  uv run python -m app.scripts.db_inspect
+```
+
+### Apply the migration
+
+```bash
+bash src/deployment/deploy_cloudrun.sh migrate_check   # what is missing; exits 1 if behind
+bash src/deployment/deploy_cloudrun.sh migrate         # apply it - schema only, no demo data
+curl -s "$(gcloud run services describe bp-api --region=us-central1 --format='value(status.url)')/health/ready"
+```
+
+`migrate` is not part of `all` or `first`. The deployment's `ready_gate` stage fails and tells you to run it.
+
 ## Monitoring
 
 Production monitoring is set up by one script, from definitions kept in the repository
@@ -287,13 +393,17 @@ keys as `jsonPayload` fields, so every event can be searched and counted:
 Cloud Run's built-in metrics (request count by response class, request latency, instance count) and Cloud SQL CPU
 are used as they are.
 
-**3. Uptime checks.** `bp-api /health` and the `bp-frontend` page, over HTTPS every 5 minutes from several regions.
+**3. Uptime checks.** Three: `bp-api /health` (liveness), `bp-api /health/ready` (database + schema) and
+`bp-frontend /`. Only 2xx passes, so the 503 that `/health/ready` returns when the database is unreachable or
+the schema is behind opens an incident - the case that previously went unnoticed because `/health` stayed 200.
+ `bp-api /health` and the `bp-frontend` page, over HTTPS every 5 minutes from several regions.
 
 **4. Alert policies.** Each has a runbook in its description, shown on the incident page:
 
 | Alert | Fires when | Severity |
 |---|---|---|
-| service down (uptime check) | `/health` or the web page fails from more than one region | critical |
+| service down (uptime check) | `/health` or the web page fails from more than one region: the process is not answering | critical |
+| database or schema unavailable (readiness) | `/health/ready` fails: Cloud SQL unreachable, or the deployed code needs a migration the database has not had | critical |
 | bp-api 5xx errors | more than 3 server errors in 5 minutes | error |
 | Ask answers slow | p95 Ask latency above 15 s over 10 minutes | warning |
 | Gemini fallbacks | any Gemini call failed and a fallback answered | warning |

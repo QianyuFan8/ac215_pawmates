@@ -12,8 +12,13 @@ def test_scripts_parse():
 
 
 def test_scripts_fail_fast():
+    """errexit, nounset and pipefail on every script. deploy_cloudrun.sh also sets -E, so that its ERR
+    trap is inherited by the step functions; match on the flags rather than one exact spelling."""
     for s in SCRIPTS:
-        assert "set -euo pipefail" in s.read_text(), s.name
+        line = next((l for l in s.read_text().splitlines() if l.startswith("set -")), "")
+        flags = line.removeprefix("set -").split()[0] if line else ""
+        assert {"e", "u"} <= set(flags), f"{s.name}: {line!r}"
+        assert "pipefail" in line, f"{s.name}: {line!r}"
 
 
 def test_vm_startup_installs_docker():
