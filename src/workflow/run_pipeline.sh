@@ -22,7 +22,7 @@
 #   MIN_RESTRICTED_RECALL (default 0.5: evaluate fails the run below it, as in the recorded run)
 set -euo pipefail
 
-PROJECT_ID="${PROJECT_ID:-ac-215-project-507518}"
+PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
 REGION="${REGION:-us-central1}"
 REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/betterpaws"
 BUCKET="${BUCKET:-${PROJECT_ID}-vertex}"
@@ -47,8 +47,15 @@ wf() { ( cd src/workflow && uv run --python 3.11 python pipeline.py "$@" ); }
 
 setup() {
   say "enable APIs on $PROJECT_ID"
-  $G services enable aiplatform.googleapis.com artifactregistry.googleapis.com \
-     cloudbuild.googleapis.com storage.googleapis.com compute.googleapis.com
+  # Enable only what is missing: listing needs viewer, enabling needs serviceusage.services.enable, so a
+  # project whose APIs are already on can be set up without that permission.
+  local api enabled missing=()
+  enabled="$($G services list --enabled --format='value(config.name)')"
+  for api in aiplatform.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com \
+             storage.googleapis.com compute.googleapis.com; do
+    grep -qx "$api" <<<"$enabled" || missing+=("$api")
+  done
+  if [ ${#missing[@]} -gt 0 ]; then $G services enable "${missing[@]}"; else echo "  all enabled"; fi
   say "artifact registry repo $REGISTRY"
   $G artifacts repositories describe betterpaws --location="$REGION" >/dev/null 2>&1 ||
     $G artifacts repositories create betterpaws --repository-format=docker --location="$REGION" \
@@ -70,8 +77,12 @@ setup() {
   # pipeline and is not.
   local agent="service-${num}@gcp-sa-aiplatform-cc.iam.gserviceaccount.com"
   say "service agent $agent"
+  # On the repository when we may (needs artifactregistry.admin); otherwise on the project, which
+  # projectIamAdmin can grant and which covers the repository too.
   $G artifacts repositories add-iam-policy-binding betterpaws --location="$REGION" \
-     --member="serviceAccount:$agent" --role=roles/artifactregistry.reader >/dev/null
+     --member="serviceAccount:$agent" --role=roles/artifactregistry.reader >/dev/null 2>&1 ||
+    $G projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$agent" \
+       --role=roles/artifactregistry.reader --condition=None >/dev/null
   echo "  ok"
 }
 

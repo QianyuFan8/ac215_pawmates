@@ -40,12 +40,22 @@ deploys nothing, and the model it produces is an artifact in a bucket.
 
 ## Reproducing a cloud run
 
+The pipeline runs in `ac215-project-509923` — the same project as the Cloud Run services, and the default
+for `PROJECT_ID`. It shares that project's `us-central1/betterpaws` Artifact
+Registry repository with the Cloud Run images and keeps its own bucket, `ac215-project-509923-vertex`.
+
 One command, from the repository root, signed in as an owner of the project:
 
 ```bash
 gcloud auth login
-PROJECT_ID=your-project bash src/workflow/run_pipeline.sh all
+bash src/workflow/run_pipeline.sh all
 ```
+
+**Who can run which step.** `setup` creates a bucket and adds IAM bindings, so it needs an owner (or
+`resourcemanager.projectIamAdmin` plus `storage.admin`); it is idempotent and only has to run once per
+project. After that, a team member can run `build compile submit` with `roles/aiplatform.user` and
+`roles/cloudbuild.builds.editor`. Without Cloud Build access, `roles/artifactregistry.writer` is enough to
+`docker build --platform linux/amd64` and push the image by hand, then run `compile submit` with `TAG` set.
 
 **On credentials.** `gcloud auth login` does *not* create Application Default Credentials — that is a
 second, separate browser flow. Rather than make that a prerequisite, `pipeline.py` uses ADC when they exist
@@ -71,7 +81,7 @@ bash src/workflow/run_pipeline.sh fetch      # download the latest run's results
 
 | | default | |
 |---|---|---|
-| `PROJECT_ID` | `ac-215-project-507518` | the project that pays for the run |
+| `PROJECT_ID` | `ac215-project-509923` | the project that pays for the run |
 | `REGION` | `us-central1` | Vertex region; the registry and bucket live here too |
 | `BUCKET` | `$PROJECT_ID-vertex` | holds the pipeline root and every artifact |
 | `TAG` | `git rev-parse --short HEAD` | image tag, `-dirty` if tracked files changed |
@@ -164,7 +174,7 @@ step: resuming a single run across containers would need the run directory to tr
 
 ## The run that exists
 
-[`RESULTS.md`](RESULTS.md) records run `scope-20261112-163911`: SUCCEEDED, 14 min 13 s, and the same
+[`RESULTS.md`](RESULTS.md) records run `scope-20261112-163911`, SUCCEEDED, 14 min 13 s, and the same
 metrics as the laptop run to four decimal places on all three guards. Two things it showed that a local run
 could not — the model is **not** bit-identical across architectures (7.7 × 10⁻⁶ on the coefficients, no
 change to any metric), and embedding costs **120 ms** on the 2 vCPU a step gets rather than the 52 ms a

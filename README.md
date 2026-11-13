@@ -136,7 +136,7 @@ switcher to try their roles. Dataset details and how to select other cases are i
 **Automated ML workflow (Vertex AI)**
 * Added a three-component Vertex AI Pipeline for dataset preparation, model training and evaluation, using
   the same training implementation as the local run. The CPU-only pipeline succeeded in `us-central1` on
-  project `ac-215-project-507518` (`scope-20261112-163911`, 14 min 13 s).
+  project `ac215-project-509923` (`scope-20261112-163911`, 14 min 13 s).
   The compiled pipeline, metrics and model artifact are saved under
   [`src/workflow/runs/scope-20261112-163911/`](src/workflow/runs/scope-20261112-163911/).
 
@@ -213,7 +213,8 @@ The workflow consists of `prepare-data` (validate the dataset and produce embedd
 (run the same classifier sweep) and `evaluate` (compare all three guards and save metrics).
 It uses Vertex AI Pipelines with containerized components and a CPU-only configuration. The
 [successful run `scope-20261112-163911`](src/workflow/RESULTS.md) ran in `us-central1` on
-`ac-215-project-507518`, separate from the Cloud Run production project. Its two training steps are
+`ac215-project-509923`, the same project as the Cloud Run services, with its own bucket
+`ac215-project-509923-vertex`. Its two training steps are
 logged in W&B: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
 
 **Reproduce a cloud run** from the repository root with `gcloud`, `uv`, access to a GCP project and the
@@ -221,8 +222,11 @@ appropriate Vertex AI, Artifact Registry, Cloud Build and Storage permissions:
 
 ```bash
 gcloud auth login
-PROJECT_ID=your-project bash src/workflow/run_pipeline.sh all
+bash src/workflow/run_pipeline.sh all       # PROJECT_ID defaults to ac215-project-509923
 ```
+
+`setup` needs a project owner once; after that `build compile submit` needs `roles/aiplatform.user` and
+`roles/cloudbuild.builds.editor` ([details](src/workflow/README.md#reproducing-a-cloud-run)).
 
 `all` prepares cloud resources, builds the training image, compiles the pipeline and submits a run, waiting
 for completion. Individual steps can be run independently:
