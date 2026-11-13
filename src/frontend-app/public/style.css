@@ -54,6 +54,9 @@ button:disabled { opacity:.55; cursor:default; }
 /* --- sign in --- */
 #login { max-width:440px; margin:24px auto; padding:0 16px; }
 #login h2 { margin:4px 0 6px; font-size:20px; }
+a.logo { text-decoration:none; }
+.doc h1 { font-size:22px; } .doc h2 { font-size:16px; margin-top:22px; } .doc li { margin:4px 0; }
+.legal { text-align:center; margin-top:14px; }
 .gbtn { display:flex; justify-content:center; min-height:44px; margin-top:12px; }
 body.signedout main, body.signedout nav, body.signedout .who > * { display:none; }
 .cg { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--line); }
