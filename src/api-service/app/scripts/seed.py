@@ -30,7 +30,7 @@ import re
 import sys
 from datetime import date
 
-from .. import config, report, storage, stt
+from .. import config, report, schema, storage, stt
 from ..agent import pipeline
 from ..agent.pg_store import PgStore
 from ..db import J, pool, q
@@ -66,18 +66,13 @@ def snapshot_id(directory: Path, prefix: str) -> dict:
     return {"snapshot_id": f"{prefix}-{h.hexdigest()[:12]}", "files": len(files)}
 
 
-# 001/002 create the tables and seed groups on an empty database; 003+ are idempotent migrations that also
-# bring an existing database (e.g. Cloud SQL created before them) up to date, so they run every time
-FIRST_MIGRATION = "003"
-
-
 def apply_schema():
-    fresh = not q("SELECT to_regclass('public.users') AS t", one=True)["t"]
+    """Bring the schema up to date before loading a case. Which files run, and the record of what has
+    already been applied, live in app/schema.py - the same code `python -m app.scripts.migrate` uses, so a
+    local `docker compose up` and a production migration cannot drift apart."""
     with pool().connection() as conn:
-        for f in sorted(Path(config.SCHEMA_DIR).glob("*.sql")):
-            if fresh or f.name >= FIRST_MIGRATION:
-                conn.execute(f.read_text())
-                log.info("applied schema %s", f.name)
+        for name in schema.apply_pending(conn):
+            log.info("applied schema %s", name)
 
 
 def reset_pet(pet_id: str):

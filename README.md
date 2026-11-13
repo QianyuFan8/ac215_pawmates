@@ -6,6 +6,7 @@ roles. People sign in with Google, or try the app as a seeded demo caregiver. Mo
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
+* **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery steps still pending (blocked on Cloud SQL permissions)
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
@@ -82,7 +83,7 @@ switcher to try their roles. Dataset details and how to select other cases are i
 **Production monitoring**
 * Structured JSON logs (`app/obs.py`) with one event per Ask, note, agent decision, speech-to-text call, report,
   Gemini fallback and server error.
-* 6 log-based metrics, 2 uptime checks, 5 alert policies (each with a runbook), and the dashboard
+* 6 log-based metrics, 3 uptime checks, 6 alert policies (each with a runbook), and the dashboard
   "BetterPaws production". All are created by one idempotent script, so the monitoring setup lives in this repo.
 
 **Data and domain**
@@ -174,7 +175,8 @@ changed the event since the proposal was made, applying it is a 409 (discarding 
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/health` | liveness + whether Gemini is configured (used by the uptime check) |
+| GET | `/health` | liveness + whether Gemini is configured. Touches nothing external, so it stays fast |
+| GET | `/health/ready` | readiness: Cloud SQL reachable **and** every migration this code needs applied. 503 with the missing filenames when not |
 | GET | `/api/me` | the caller and every pet they care for, with their role |
 | GET | `/api/auth/config` | public: the sign-in mode, the Google client id, whether demo sign-in is offered |
 | POST | `/api/auth/google` | `{credential}` = Google ID token → session cookie; the first sign-in creates the account |
@@ -340,7 +342,8 @@ Full details: [DEPLOY.md → Monitoring](DEPLOY.md#monitoring). Everything is cr
 | Ask latency (p50/p95), Gemini and rerank time, agent decisions by type, Gemini fallbacks, error lines | 6 log-based metrics | dashboard "BetterPaws production" |
 | Request rate by response class, request latency, instances per service, Cloud SQL CPU | Cloud Run and Cloud SQL built-in metrics | same dashboard |
 | The API and the web app are up | uptime checks every 5 min from several regions | Monitoring → Uptime checks |
-| Service down, 5xx errors, slow answers (p95 > 15 s), Gemini failing, error bursts | 5 alert policies, each with a runbook | Monitoring → Alerting |
+| The API can actually serve: Cloud SQL reachable and the schema matching the deployed code | a third uptime check on `/health/ready`, which returns 503 when it cannot | Monitoring → Uptime checks; alert "database or schema unavailable" |
+| Service down, database or schema unavailable, 5xx errors, slow answers (p95 > 15 s), Gemini failing, error bursts | 6 alert policies, each with a runbook | Monitoring → Alerting |
 
 ```bash
 gcloud logging read 'jsonPayload.event="ask"' --limit 10 --format='value(jsonPayload.message)'                 # recent Ask timings

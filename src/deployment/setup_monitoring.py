@@ -75,15 +75,29 @@ LOG_METRICS = [
 
 
 # ------------------------------------------------------------------ uptime checks
+# (service, path, timeout). /health is liveness: the process answers. /health/ready also opens a database
+# connection and compares the schema with the code, so it needs longer than a plain cold start - and it is the
+# only check that can see the failure that took production down: /health returned 200 while every database
+# route returned 500 because a migration had not been applied.
+UPTIME_TARGETS = (("bp-api", "/health", "30s"), ("bp-api", "/health/ready", "60s"), ("bp-frontend", "/", "30s"))
+READINESS_LABEL = "bp-api /health/ready"
+
+
+def check_label(display_name: str) -> str:
+    """The key a check is known by: service AND path, because bp-api has two of them."""
+    return display_name.removeprefix(PREFIX)
+
+
 def uptime_checks(urls):
     out = []
-    for svc, path in (("bp-api", "/health"), ("bp-frontend", "/")):
+    for svc, path, timeout in UPTIME_TARGETS:
         host = urllib.parse.urlparse(urls[svc]).netloc
         out.append({"displayName": f"{PREFIX}{svc} {path}",
                     "monitoredResource": {"type": "uptime_url", "labels": {"project_id": PROJECT, "host": host}},
+                    # only 2xx passes, so /health/ready returning 503 (database down, or schema behind) fails
                     "httpCheck": {"path": path, "port": 443, "useSsl": True, "validateSsl": True,
                                   "requestMethod": "GET", "acceptedResponseStatusCodes": [{"statusClass": "STATUS_CLASS_2XX"}]},
-                    "period": "300s", "timeout": "30s",   # every 5 min: cold starts of a min-0 service fit in 30 s
+                    "period": "300s", "timeout": timeout,
                     "checkerType": "STATIC_IP_CHECKERS"})
     return out
 
@@ -104,16 +118,37 @@ def alert_policies(check_ids, channels):
                 "notificationChannels": channels, "alertStrategy": {"autoClose": "1800s"},
                 "documentation": {"mimeType": "text/markdown", "content": runbook}}
 
-    uptime = [_threshold(f"{svc} uptime check failing",
-                         f'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
-                         f'AND metric.label.check_id="{cid}"',
-                         "ALIGN_NEXT_OLDER", "REDUCE_COUNT_FALSE", 1, period="600s", group=["resource.label.*"])
-              for svc, cid in check_ids.items()]
+    def failing(label, cid):
+        return _threshold(f"{label} uptime check failing",
+                          f'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
+                          f'AND metric.label.check_id="{cid}"',
+                          "ALIGN_NEXT_OLDER", "REDUCE_COUNT_FALSE", 1, period="600s", group=["resource.label.*"])
+
+    # Liveness and readiness are different incidents with different runbooks: "the process is gone" versus
+    # "the process is fine but cannot serve". Keeping them apart is the point of the readiness check.
+    uptime = [failing(label, cid) for label, cid in check_ids.items() if label != READINESS_LABEL]
+    readiness = [failing(READINESS_LABEL, cid) for label, cid in check_ids.items() if label == READINESS_LABEL]
     return [
         policy("service down (uptime check)", "CRITICAL", uptime,
-               "bp-api `/health` or the web page failed from more than one region.\n\n"
+               "bp-api `/health` or the web page failed from more than one region: the process itself is not "
+               "answering. (A database or schema problem opens the separate 'database or schema unavailable' "
+               "incident instead.)\n\n"
                "Check: `gcloud run services describe bp-api --region us-central1` (latest revision ready?), "
                "Cloud Run → bp-api → Logs for crashes on startup. Roll back: Revisions → Manage traffic."),
+        *([policy("database or schema unavailable (readiness)", "CRITICAL", readiness,
+                  "`/health/ready` is failing while `/health` may still pass: the process is up but cannot serve.\n\n"
+                  "Look at the response body first - it says which:\n\n"
+                  "* `\"db\": \"unreachable\"` - Cloud SQL is down, stopped, or the connection is misconfigured. "
+                  "Check `gcloud sql instances describe betterpaws-pg` (state RUNNABLE?) and that bp-api still has "
+                  "`--set-cloudsql-instances` and the `DATABASE_URL` secret.\n"
+                  "* `\"schema\": \"behind\"` with a list of missing files - the deployed code needs a migration the "
+                  "database never received. This is what took production down once already: every database route "
+                  "returned 500 with `column \"is_persona\" does not exist` while `/health` stayed 200. "
+                  "Apply it deliberately:\n\n"
+                  "        bash src/deployment/deploy_cloudrun.sh migrate_check   # what is missing\n"
+                  "        bash src/deployment/deploy_cloudrun.sh migrate         # apply it\n\n"
+                  "Migrations are never applied by a deployment. Back up Cloud SQL first if the database holds "
+                  "anything you cannot recreate.")] if readiness else []),
         policy("bp-api 5xx errors", "ERROR", [_threshold(
             "more than 3 server errors in 5 minutes",
             f'{RUN} AND resource.label.service_name="bp-api" AND metric.type="run.googleapis.com/request_count" '
@@ -307,8 +342,8 @@ def main():
         r = api.upsert(f"{MONITORING}/uptimeCheckConfigs", "uptimeCheckConfigs", c,
                        version_url="https://monitoring.googleapis.com/v3",
                        mask="displayName,httpCheck,period,timeout")   # the monitored host itself cannot change
-        svc = c["displayName"].removeprefix(PREFIX).split()[0]
-        check_ids[svc] = r.get("name", "dry-run/uptimeCheckConfigs/" + svc).rsplit("/", 1)[-1]
+        label = check_label(c["displayName"])                      # "bp-api /health" vs "bp-api /health/ready"
+        check_ids[label] = r.get("name", "dry-run/uptimeCheckConfigs/" + label.replace(" ", "")).rsplit("/", 1)[-1]
 
     print("== 4/5 alert policies")
     for p in alert_policies(check_ids, channels):

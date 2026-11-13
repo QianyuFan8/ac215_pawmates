@@ -111,3 +111,79 @@ def test_without_signing_in_nothing_but_public_routes_answer():
 def test_interactive_docs_are_served():
     assert get("/docs").status_code == 200
     assert "/api/ask" in get("/openapi.json").json()["paths"]
+
+
+# --------------------------------------------------------------------------------------------------
+# Database-backed routes. The outage that prompted these returned 200 from /health and 500 from every
+# route that opened a connection, so a deployment check has to touch the database, not just the process.
+# All read-only: nothing below writes to a pet's record.
+def test_ready_reports_the_database_and_the_schema():
+    r = get("/health/ready")
+    assert r.status_code == 200, (
+        f"the deployment is not ready: {r.text[:300]}  "
+        "(schema 'behind' means migrations are missing: deploy_cloudrun.sh migrate)")
+    body = r.json()
+    assert body["db"] == "ok" and body["schema"] == "current"
+
+
+def test_groups_and_recommendations_come_from_the_database():
+    r = get("/api/groups")
+    assert r.status_code == 200, r.text
+    groups = r.json()
+    assert groups, "no support groups: 002_seed_groups.sql has not been applied"
+    assert {"group_id", "name", "tags"} <= set(groups[0])
+
+    rec = get("/api/groups/recommended")
+    assert rec.status_code == 200, rec.text
+    assert len(rec.json()) <= 3
+
+
+def test_demo_user_switcher_lists_real_users_only():
+    r = get("/api/demo/users")
+    assert r.status_code == 200, r.text
+    users = r.json()
+    assert users, "no users to switch between"
+    assert all("user_id" in u for u in users)
+
+
+def test_pending_queue_is_reachable():
+    _, pet = _first_pet()
+    r = get(f"/api/pets/{pet['pet_id']}/pending")
+    assert r.status_code == 200, r.text
+    assert isinstance(r.json(), list)
+
+
+def test_caregivers_are_listed_with_roles():
+    _, pet = _first_pet()
+    r = get(f"/api/pets/{pet['pet_id']}/caregivers")
+    assert r.status_code == 200, r.text
+    carers = r.json()
+    assert carers, "a pet with no caregivers cannot be reached by anyone"
+    assert any(c["role"] == "owner" for c in carers), "every pet needs exactly one owner"
+    assert {"user_id", "role"} <= set(carers[0])
+
+
+def test_messages_and_event_versions_resolve():
+    _, pet = _first_pet()
+    msgs = get(f"/api/pets/{pet['pet_id']}/messages")
+    assert msgs.status_code == 200, msgs.text
+    assert msgs.json(), "the pet has no notes: run the seed job"
+
+    events = get(f"/api/pets/{pet['pet_id']}/timeline").json()
+    if events:
+        v = get(f"/api/pets/{pet['pet_id']}/events/{events[0]['event_id']}/versions")
+        assert v.status_code == 200, v.text
+        assert v.json()[0]["version"] == 1
+
+
+def test_a_pet_nobody_cares_for_is_404_not_403():
+    """Access is hidden, not refused: a pet id must not be probeable."""
+    r = get("/api/pets/p_does_not_exist/timeline")
+    assert r.status_code == 404, r.text
+
+
+def test_newsletter_answers_even_when_the_feeds_are_down():
+    r = get("/api/newsletter?zip=02115&radius=10")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "items" in body, body
