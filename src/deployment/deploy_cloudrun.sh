@@ -8,10 +8,12 @@
 #     bash src/deployment/deploy_cloudrun.sh api frontend redeploy only what changed (after `build`)
 #
 # Steps (run in the order given):
-#   build      docker build the 4 images (linux/amd64) and push them to Artifact Registry, tagged with the git commit
-#   chroma     bp-chromadb   private service  ChromaDB 0.6.3 (the knowledge base vectors)
+#   build      docker build the 5 images (linux/amd64) and push them to Artifact Registry, tagged with the git commit
+#   chroma     bp-chromadb   private service  ChromaDB 0.6.3 with the knowledge base built into the image
 #   rag        bp-rag        private service  hybrid retrieval + rerank + Gemini cited answers
-#   kb         bp-kb-load    job              chunk the knowledge base, embed it, load it into bp-chromadb
+#   kb         bp-kb-load    job              reload the KB into the RUNNING bp-chromadb instance (manual; not needed
+#                                              normally: the chroma image already carries it, and a reload is lost
+#                                              when Cloud Run replaces the instance)
 #   api        bp-api        public service   FastAPI backend: agent, reports, Ask, groups (Cloud SQL, GCS, STT, Gemini)
 #   frontend   bp-frontend   public service   web app; nginx forwards /api/ to bp-api
 #   migrate    betterpaws-migrate job        apply database migrations ONLY (no demo data). Run deliberately.
@@ -23,8 +25,8 @@
 #              conditions, groups, users, ask
 #   status     list the deployed services and jobs with their image tags
 #   cleanup    delete the services and jobs and stop Cloud SQL (asks first)
-#   first      = build chroma rag kb api frontend seed urls ready_gate smoke
-#   all        = build chroma rag kb api frontend urls ready_gate smoke
+#   first      = build chroma rag api frontend seed urls ready_gate smoke
+#   all        = build chroma rag api frontend urls ready_gate smoke
 #
 # `migrate` is NOT part of `all` or `first`: a deployment checks the schema, it never changes it. If
 # ready_gate reports "schema": "behind", run `migrate` yourself and then re-run `all`.
@@ -41,7 +43,6 @@ REGION="${REGION:-us-central1}"
 REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/betterpaws"
 BUCKET="${PROJECT_ID}-betterpaws"
 CLOUDSQL="${PROJECT_ID}:${REGION}:betterpaws-pg"
-CHROMA_IMAGE="docker.io/chromadb/chroma:0.6.3"
 SEED_CASE="${SEED_CASE:-case01+case11+case12+case13}"
 SEED_USE_ASR="${SEED_USE_ASR:-0}"
 SEED_RESET="${SEED_RESET:-0}"
@@ -60,7 +61,7 @@ say() { printf '\n== %s\n' "$*"; }
 LLM_ENV="LLM_API_KEY=adc,LLM_MODEL=google/gemini-3.5-flash,LLM_BASE_URL=https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/endpoints/openapi"
 
 usage() {
-  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//' >&2
   echo "usage: bash src/deployment/deploy_cloudrun.sh <step> [step ...]" >&2
   exit 1
 }
@@ -74,20 +75,24 @@ image_tag() {
 }
 
 build() {
-  say "build + push 4 images to $REGISTRY (tag $TAG)"
+  say "build + push 5 images to $REGISTRY (tag $TAG)"
   gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet >/dev/null
-  for S in api:api-service rag:rag-service data-processor:data-processor frontend:frontend-app; do
+  # chroma after data-processor: its Dockerfile builds the collection inside that image
+  for S in api:api-service rag:rag-service data-processor:data-processor chroma:chromadb frontend:frontend-app; do
     local img=${S%%:*} dir=${S#*:}
     echo "-- $img  (src/$dir)"
     # context = repo root, like docker-compose.yml; Cloud Run runs linux/amd64
-    docker build --platform linux/amd64 -f "src/$dir/Dockerfile" --build-arg GIT_SHA="$TAG" -t "$REGISTRY/$img:$TAG" .
+    docker build --platform linux/amd64 -f "src/$dir/Dockerfile" --build-arg GIT_SHA="$TAG" \
+      --build-arg PROCESSOR_IMAGE="$REGISTRY/data-processor:$TAG" -t "$REGISTRY/$img:$TAG" .
     docker push "$REGISTRY/$img:$TAG"
   done
 }
 
 chroma() {
-  say "bp-chromadb (private; exactly one instance, since its data lives in that instance)"
-  $G run deploy bp-chromadb --region="$REGION" --image="$CHROMA_IMAGE" --port=8000 \
+  # The vectors are part of the image (src/chromadb/Dockerfile), so a replaced or restarted instance starts
+  # with the full collection. One warm instance keeps queries fast; max 1 keeps it to one copy.
+  say "bp-chromadb (private; the knowledge base is built into the image)"
+  $G run deploy bp-chromadb --region="$REGION" --image="$REGISTRY/chroma:$TAG" --port=8000 \
     --service-account="$(sa bp-chroma)" --no-allow-unauthenticated \
     --cpu=1 --memory=1Gi --min-instances=1 --max-instances=1 \
     --set-env-vars="ANONYMIZED_TELEMETRY=FALSE"
@@ -109,7 +114,9 @@ rag() {
 }
 
 kb() {
-  say "bp-kb-load job: knowledge base -> chunks -> MiniLM embeddings -> bp-chromadb"
+  # Not part of first/all any more: the chroma image carries the KB. Kept for an emergency reload of the
+  # running instance; that reload is lost the next time Cloud Run replaces the instance.
+  say "bp-kb-load job: knowledge base -> chunks -> MiniLM embeddings -> the running bp-chromadb instance"
   # the data-processor image carries knowledge_base/docs (KB_DIR=/srv/kb/docs); outputs go to the job's own disk
   $G run jobs deploy bp-kb-load --region="$REGION" --image="$REGISTRY/data-processor:$TAG" \
     --service-account="$(sa bp-rag)" --command=sh --args="-c,python -m pipeline.chunk && python -m pipeline.embed_load" \
@@ -280,8 +287,8 @@ case "$TAG" in *-dirty) echo "note: uncommitted changes under src/ db/ data/ kno
 STEPS=()
 for a in "$@"; do
   case "$a" in
-    first) STEPS+=(build chroma rag kb api frontend seed urls ready_gate smoke) ;;
-    all) STEPS+=(build chroma rag kb api frontend urls ready_gate smoke) ;;
+    first) STEPS+=(build chroma rag api frontend seed urls ready_gate smoke) ;;
+    all) STEPS+=(build chroma rag api frontend urls ready_gate smoke) ;;
     build|chroma|rag|kb|api|frontend|migrate|migrate_check|ready_gate|seed|urls|smoke|status|cleanup) STEPS+=("$a") ;;
     *) echo "unknown step: $a" >&2; usage ;;
   esac

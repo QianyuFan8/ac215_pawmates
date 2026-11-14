@@ -93,8 +93,29 @@ def test_a_clean_run_still_builds_and_pushes_everything(deploy):
     """The fix must not turn a working deployment into a failure."""
     r, cmds = deploy(["build"])
     assert r.returncode == 0, r.stderr
-    assert len([c for c in cmds if c.startswith("docker build")]) == 4
-    assert len([c for c in cmds if c.startswith("docker push")]) == 4
+    assert len([c for c in cmds if c.startswith("docker build")]) == 5
+    assert len([c for c in cmds if c.startswith("docker push")]) == 5
+
+
+def test_the_chroma_image_carries_the_kb_and_is_what_gets_deployed(deploy):
+    """bp-chromadb lost its vectors whenever Cloud Run replaced the instance; the KB now lives in the image.
+    It is built FROM the data-processor image of the same tag, so that image must be built first, and the
+    chroma step must deploy it rather than the stock chromadb/chroma image."""
+    r, cmds = deploy(["build", "chroma"])
+    assert r.returncode == 0, r.stderr
+    builds = [c for c in cmds if c.startswith("docker build")]
+    order = [next(i for i, c in enumerate(builds) if f"src/{d}/Dockerfile" in c) for d in ("data-processor", "chromadb")]
+    assert order[0] < order[1]
+    chroma_build = builds[order[1]]
+    assert "PROCESSOR_IMAGE=us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/data-processor:testtag" in chroma_build
+    deploy_cmd = next(c for c in cmds if c.startswith("gcloud") and "run deploy bp-chromadb" in c)
+    assert "--image=us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/chroma:testtag" in deploy_cmd
+
+
+def test_all_no_longer_reloads_the_kb_into_a_running_instance(deploy):
+    """The kb job only fills the instance that happens to be running; the image already has the KB."""
+    r, cmds = deploy(["all"])
+    assert not any("bp-kb-load" in c for c in cmds), [c for c in cmds if "bp-kb-load" in c]
 
 
 def test_the_step_names_are_unchanged(deploy):

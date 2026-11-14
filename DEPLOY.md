@@ -18,7 +18,7 @@ browser ──► bp-frontend (public) ──/api/──► bp-api (public) ─�
                                               │                    └─► Gemini (Vertex AI)
                                               ├─► Cloud SQL Postgres   ├─► Cloud Storage (audio, reports)
                                               ├─► Speech-to-Text       └─► Gemini (Vertex AI)
-jobs: bp-kb-load (knowledge base → chromadb)   betterpaws-seed (schema + demo case → Cloud SQL)
+jobs: betterpaws-seed (schema + demo case → Cloud SQL)
 ```
 
 | Cloud Run resource | Image | Kind | Access | Runs as | Size |
@@ -26,12 +26,12 @@ jobs: bp-kb-load (knowledge base → chromadb)   betterpaws-seed (schema + demo 
 | `bp-frontend` | `frontend` (nginx) | service | public | `bp-frontend` | 1 CPU, 256 MiB, 0–2 instances |
 | `bp-api` | `api` (FastAPI) | service | public | `bp-api` | 1 CPU, 1 GiB, 0–3 instances, 20 requests each |
 | `bp-rag` | `rag` (FastAPI) | service | private: only `bp-api` | `bp-rag` | 2 CPU, 2 GiB, 0–2 instances |
-| `bp-chromadb` | `chromadb/chroma:0.6.3` | service | private: only `bp-rag` | `bp-chroma` | 1 CPU, 1 GiB, exactly 1 instance |
-| `bp-kb-load` | `data-processor` | job | — | `bp-rag` | chunk + embed + load the knowledge base |
+| `bp-chromadb` | `chroma` (ChromaDB 0.6.3 + the KB collection, `src/chromadb/Dockerfile`) | service | private: only `bp-rag` | `bp-chroma` | 1 CPU, 1 GiB, exactly 1 instance |
+| `bp-kb-load` | `data-processor` | job (manual only) | — | `bp-rag` | reload the KB into the running chromadb instance |
 | `betterpaws-seed` | `api` | job | — | `bp-api` | schema + demo households (case01, case11–13) → visit reports |
 
 Compared with `docker compose up` on the VM: Postgres becomes **Cloud SQL**, the chromadb container becomes
-a Cloud Run service, `kb-preprocess` + `kb-embed-load` become the `bp-kb-load` job and `case-ingest` becomes
+a Cloud Run service whose image already holds the collection (`kb-preprocess` + `kb-embed-load` run at image build time) and `case-ingest` becomes
 the `betterpaws-seed` job. The images are the same ones compose builds.
 
 **Identity, as in tutorial part 3.** No JSON key exists anywhere. Each service runs as its own service
@@ -121,9 +121,9 @@ without `seed`):
 | Step | What happens | Takes |
 |---|---|---|
 | `build` | `docker build --platform linux/amd64` for api, rag, data-processor, frontend; push to `us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/<image>:<commit>` | 5–15 min (cached after) |
-| `chroma` | deploy `bp-chromadb` | 1 min |
+| `chroma` | deploy `bp-chromadb` from the `chroma` image, which carries the 215-chunk `care_kb` collection | 1 min |
 | `rag` | allow `bp-rag` → `bp-chromadb`; deploy `bp-rag` with `CHROMA_URL` and the Gemini settings | 1–2 min |
-| `kb` | create/update the job `bp-kb-load` and run it: 215 chunks → MiniLM → `care_kb` collection | 2–4 min |
+| `kb` | manual, not in `first`/`all`: reload the KB into the running bp-chromadb instance with the job `bp-kb-load` (lost when Cloud Run replaces the instance) | 2–4 min |
 | `api` | allow `bp-api` → `bp-rag`; deploy `bp-api` with Cloud SQL, bucket, Speech-to-Text, Gemini, `DATABASE_URL` secret | 1–2 min |
 | `frontend` | deploy `bp-frontend` with `API_URL` = the bp-api URL | 1 min |
 | `seed` | create/update the job `betterpaws-seed` and run it (below) | 2–5 min |
@@ -178,13 +178,13 @@ bash src/deployment/deploy_cloudrun.sh smoke                    # /health, /api/
 |---|---|---|
 | `src/api-service/`, `src/frontend-app/` | `deploy_cloudrun.sh build api frontend` | new images, new revisions of bp-api and bp-frontend |
 | `src/rag-service/` | `deploy_cloudrun.sh build rag` | new image, new bp-rag revision (it loads its models during startup, ~20 s) |
-| `knowledge_base/`, `src/data-processor/` | `deploy_cloudrun.sh build kb` | re-chunk, re-embed and reload the vectors into bp-chromadb |
+| `knowledge_base/`, `src/data-processor/` | `deploy_cloudrun.sh build chroma rag` | rebuild the chroma image with the new collection, deploy it, and restart bp-rag so it picks up the new collection |
 | `db/init/` (schema) or the agent's decisions | `SEED_RESET=1 deploy_cloudrun.sh seed` | replay the demo case into Cloud SQL from scratch |
 | an env var or size only | `deploy_cloudrun.sh rag` (or `api`, `frontend`, ...) | redeploy the same image with the settings in the script |
 | everything | `deploy_cloudrun.sh all` | build all images, deploy every service and job, smoke test |
 | `src/deployment/setup_monitoring.py` | `python3 src/deployment/setup_monitoring.py` | update metrics, alerts and the dashboard in place |
 
-`build` always rebuilds all four images (unchanged layers come from the cache, so it is quick), but only the
+`build` always rebuilds all five images (unchanged layers come from the cache, so it is quick), but only the
 steps named after it are deployed. Images are tagged with the git commit (`-dirty` if `src/`, `db/`, `data/` or
 `knowledge_base/` has uncommitted changes), so **Revisions** shows which code each revision runs.
 
@@ -224,7 +224,7 @@ the deployment changes (no setting is edited by hand in the console).
 
 | | bp-frontend | bp-api | bp-rag | bp-chromadb |
 |---|---|---|---|---|
-| Image | `frontend` | `api` | `rag` | `chromadb/chroma:0.6.3` |
+| Image | `frontend` | `api` | `rag` | `chroma` |
 | Port | 8080 | 8000 | 8002 | 8000 |
 | Access | public (`--no-invoker-iam-check`) | public | private: `bp-api` has Run Invoker | private: `bp-rag` has Run Invoker |
 | Service account | `bp-frontend` | `bp-api` | `bp-rag` | `bp-chroma` |
@@ -240,7 +240,7 @@ the deployment changes (no setting is edited by hand in the console).
 | bp-frontend | `API_URL` = the bp-api URL (nginx forwards `/api/` to it), `DNS_RESOLVER=169.254.169.254` |
 | bp-api | `RAG_URL` = the bp-rag URL, `RAG_TIMEOUT_S=40` (default), `STORAGE_BACKEND=gcs`, `GCS_BUCKET=ac215-project-509923-betterpaws`, `STT_BACKEND=google`, `STT_LOCATION=global`, `STT_MODEL=long`, `REPORT_SUMMARY=counts+llm`, `APP_TZ=America/New_York`, `GOOGLE_CLOUD_PROJECT`, `ARTIFACTS_DIR=/tmp/artifacts`, `LOG_FORMAT=json`, Gemini, `AUTH_MODE` (`google` when `GOOGLE_CLIENT_ID` is set, else `demo`), `GOOGLE_CLIENT_ID`, `DEMO_LOGIN=1` |
 | bp-rag | `CHROMA_URL` = the bp-chromadb URL, `RAG_COLLECTION=care_kb`, `RAG_MODE=rerank`, `RAG_MIN_SCORE=0.35`, `EMBED_BACKEND=default`, `LLM_REASONING_EFFORT=minimal` (Gemini skips its thinking phase), `RAG_WARMUP=sync` (load models during startup, when the CPU is not throttled), `LOG_FORMAT=json`, Gemini |
-| bp-chromadb | `ANONYMIZED_TELEMETRY=FALSE` |
+| bp-chromadb | `ANONYMIZED_TELEMETRY=FALSE` (`IS_PERSISTENT=TRUE`, `PERSIST_DIRECTORY=/chroma/chroma` are set in the image) |
 | job `bp-kb-load` (runs as `bp-rag`) | `CHROMA_URL`, `RAG_COLLECTION=care_kb`, `EMBED_BACKEND=default`, `ARTIFACTS_DIR=/tmp/artifacts` |
 | job `betterpaws-seed` (runs as `bp-api`) | everything bp-api has, plus `SEED_CASE=case01+case11+case12+case13`, `SEED_USE_ASR=0`, `SEED_RESET=0` |
 
@@ -477,7 +477,7 @@ keyword search, `rerank_ms` cross-encoder, `llm_ms` Gemini, `total_ms`).
 | `/api/ask` returns 503 "The care library is unavailable" or 504 | `bp-rag` logs; `bp-api` has Run Invoker on `bp-rag` (step `api` grants it) |
 | `/api/ask` returns 504 only on the first question after a quiet period | a cold bp-rag needs ~20 s to start; `RAG_TIMEOUT_S` (40 s) covers it. For demos: `--min-instances=1` (see Redeploy) |
 | Newsletter shows no items | logs `jsonPayload.event="news_feed_failed"` give the HTTP status and final URL of each Google News feed; empty results are not cached |
-| `/api/ask` answers but says nothing was found | the vectors are missing: `bash src/deployment/deploy_cloudrun.sh kb` (chromadb keeps data only while its one instance lives) |
+| `/api/ask` answers but says nothing was found | check the collection: `python3 tools/check_live_kb.py`. If it is empty or stale, bp-chromadb is not running the current `chroma` image: `bash src/deployment/deploy_cloudrun.sh build chroma rag` |
 | `/api/ask`, `/api/me` or the timeline return 500 (database) | run `seed` (it creates the tables); the secret exists; `--add-cloudsql-instances` matches `PROJECT:REGION:betterpaws-pg` |
 | bp-api does not start: `AUTH_MODE=google needs ...` | `GOOGLE_CLIENT_ID` is set in `deploy_cloudrun.sh`, and the `betterpaws-session-key` secret exists (`setup_gcp.sh`) |
 | The Google button says "origin is not allowed" (`origin_mismatch`) | add the exact frontend URL (scheme, host, no path) to the client's **Authorized JavaScript origins**; changes take a few minutes |

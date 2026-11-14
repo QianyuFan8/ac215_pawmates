@@ -466,8 +466,8 @@ The full guide is [DEPLOY.md](DEPLOY.md).
 | `bp-frontend` | nginx + static app; forwards `/api/` to bp-api | public | 1 CPU, 256 MiB, 0–2 instances |
 | `bp-api` | FastAPI; Cloud SQL (unix socket), Cloud Storage, Speech-to-Text, Gemini | public | 1 CPU, 1 GiB, 0–3 instances |
 | `bp-rag` | hybrid retrieval + ONNX reranker + Gemini | private (only bp-api) | 2 CPU + startup boost, 2 GiB, 0–2 instances |
-| `bp-chromadb` | ChromaDB 0.6.3, collection `care_kb` | private (only bp-rag) | 1 CPU, 1 GiB, 1 instance |
-| `bp-kb-load`, `betterpaws-seed` | jobs: load the knowledge base; schema + demo case | – | – |
+| `bp-chromadb` | ChromaDB 0.6.3 with collection `care_kb` built into the image (`src/chromadb/Dockerfile`) | private (only bp-rag) | 1 CPU, 1 GiB, 1 instance |
+| `betterpaws-seed` (`bp-kb-load`: manual KB reload only) | jobs: schema + demo case | – | – |
 
 All settings (CPU, memory, instances, timeouts, service accounts, environment variables, the database secret) are
 flags in [`deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh). They are listed in
