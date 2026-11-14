@@ -85,7 +85,11 @@ output directory — but it is why `run_pipeline.sh fetch` filters `/wandb/` out
 
 ```bash
 mkdir -p /tmp/wandb-runs
-gcloud storage cp -r "gs://ac215-project-509923-vertex/pipeline-root/950103066360/scope-20261113-190508/**/wandb/offline-run-*" /tmp/wandb-runs
+B=gs://ac215-project-509923-vertex/pipeline-root/950103066360/scope-20261113-190508
+gcloud storage cp -r \
+  "$B/train-model_-500096972514918400/model/wandb/offline-run-20261114_001229-tub9nvhl" \
+  "$B/evaluate_-5111782990942306304/results/wandb/offline-run-20261114_001613-8fpikt43" \
+  /tmp/wandb-runs/
 cd src/model-training
 uv run python wandb_sync.py --entity xutx-lavinia2003-harvard-university \
   --project betterpaws-scope-classifier /tmp/wandb-runs/offline-run-*
