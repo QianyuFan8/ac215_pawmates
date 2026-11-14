@@ -6,11 +6,7 @@ roles. People sign in with Google, or try the app as a seeded demo caregiver. Mo
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
-<<<<<<< HEAD
-* **[docs/BACKLOG.md](docs/BACKLOG.md)**: current production status and remaining improvements
-=======
 * **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery record, completed deployment verification, and remaining improvements
->>>>>>> bef02ca7c8694f25a7f8f7e14d819dce0648e880
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
