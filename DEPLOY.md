@@ -120,7 +120,7 @@ without `seed`):
 
 | Step | What happens | Takes |
 |---|---|---|
-| `build` | `docker build --platform linux/amd64` for api, rag, data-processor, frontend; push to `us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/<image>:<commit>` | 5–15 min (cached after) |
+| `build` | `docker build --platform linux/amd64` for api, rag, data-processor, chroma, frontend (chroma uses the data-processor image); push to `us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/<image>:<commit>` | 5–15 min (cached after) |
 | `chroma` | deploy `bp-chromadb` from the `chroma` image, which carries the 223-chunk `care_kb` collection | 1 min |
 | `rag` | allow `bp-rag` → `bp-chromadb`; deploy `bp-rag` with `CHROMA_URL` and the Gemini settings | 1–2 min |
 | `kb` | manual, not in `first`/`all`: reload the KB into the running bp-chromadb instance with the job `bp-kb-load` (lost when Cloud Run replaces the instance) | 2–4 min |
@@ -229,7 +229,7 @@ the deployment changes (no setting is edited by hand in the console).
 | Access | public (`--no-invoker-iam-check`) | public | private: `bp-api` has Run Invoker | private: `bp-rag` has Run Invoker |
 | Service account | `bp-frontend` | `bp-api` | `bp-rag` | `bp-chroma` |
 | CPU, memory | 1, 256 MiB | 1, 1 GiB | 2 + startup CPU boost, 2 GiB | 1, 1 GiB |
-| Instances | 0–2 | 0–3 | 0–2 | exactly 1 (its data lives in that instance) |
+| Instances | 0–2 | 0–3 | 0–2 | exactly 1; every replacement starts with the collection built into its image |
 | Concurrency, timeout | default, 300 s | 20, 300 s | 10, 120 s | default |
 | Cloud SQL, secrets | – | `--add-cloudsql-instances` `betterpaws-pg`; `DATABASE_URL` from secret `betterpaws-db-url`; with sign-in, `SESSION_SECRET` from `betterpaws-session-key` | – | – |
 
@@ -368,29 +368,38 @@ curl -s "$(gcloud run services describe bp-api --region=us-central1 --format='va
 
 | | |
 |---|---|
-| commit deployed | `b79f1c2` (milestone3, all of #21, #22, #23, #26, #28) |
+| deployed source versions | API `b79f1c2`; RAG and ChromaDB `6a1bbcb`; frontend `4f4001b` |
 | bp-api | revision `bp-api-00005-bsq`, image `api:b79f1c2` |
-| bp-rag | revision `bp-rag-00002-4sb`, image `rag:b79f1c2` |
-| bp-frontend | revision `bp-frontend-00004-lv5`, image `frontend:4f4001b` — unchanged source, not rebuilt |
+| bp-rag | revision `bp-rag-00004-xdp`, image `rag:6a1bbcb` |
+| bp-chromadb | revision `bp-chromadb-00003-kh9`, image `chroma:6a1bbcb`; collection built into the image |
+| bp-frontend | revision `bp-frontend-00004-lv5`, image `frontend:4f4001b` |
 | smoke test | passes, including `/api/me` 401 unauthenticated then 200 signed in |
 | schema | `001`, `002`, `003`, `004` applied and recorded; `/health/ready` returns 200 `schema: current` |
 | live API tests | 17/17 pass (`API_URL=... uv run pytest tests/integration/test_live_api.py`) |
 | Cloud SQL backup | `1794536373797`, plus automated daily backups |
+| live knowledge base | 32 documents, 223 chunks, snapshot `kb-3f6ea74b4d7f`; ids, texts and metadata match the repository (`python tools/check_live_kb.py`) |
+| fresh-instance verification | two isolated local containers from `chroma:6a1bbcb`, without network or data mounts, each started with 223 chunks, the same collection id and a successful vector query |
+| monitoring | 6 log-based metrics, 3 uptime checks, 6 enabled alert policies and the "BetterPaws production" dashboard, verified through the Cloud APIs |
 
-`data-processor` and `frontend-app` have no source changes between the previously deployed `4f4001b` and
-`b79f1c2`, so their images were not rebuilt for this deployment.
+Services retain their own image tags; a knowledge-base update does not require redeploying the API or frontend.
+ChromaDB's `6a1bbcb` image contains the index built by the matching data-processor image. The standalone
+`bp-kb-load` job is for manual reloads, not recovery after an instance replacement.
 
-**Monitoring is not updated yet.** `setup_monitoring.py` needs `roles/serviceusage.serviceUsageConsumer`,
-which the deploying account does not have; it fails on its first API call, so nothing partial is created.
-The project owner has to grant that role (see [docs/BACKLOG.md](docs/BACKLOG.md)) and re-run the script to
-get the `/health/ready` uptime check and the "database or schema unavailable" alert. Run it with Python 3.9
-or newer - it uses `str.removeprefix`, and macOS `/usr/bin/python3` is 3.8.
+**Monitoring rollout is complete.** The Cloud APIs list the `/health/ready` uptime check and the enabled
+"database or schema unavailable (readiness)" alert.
+Use Python 3.9 or newer when re-running `setup_monitoring.py` (`str.removeprefix` is required).
 
 ## Monitoring
 
 Production monitoring is set up by one script, from definitions kept in the repository
 ([`src/deployment/setup_monitoring.py`](src/deployment/setup_monitoring.py)). Run it after the first deploy,
 from a laptop or the VM, signed in as a project owner. Running it again updates everything in place.
+
+**Verified deployed on 2026-11-13:** all 6 log-based metrics, 3 uptime checks, 6 enabled alert policies and
+the "BetterPaws production" dashboard. `/health/ready` checks Cloud SQL and schema migrations only; it does
+not verify RAG or the knowledge-base contents. Run `python tools/check_live_kb.py` from the repository root
+for knowledge-base consistency, and `API_URL=... uv run pytest tests/integration/test_live_api.py -v` from
+`src/api-service` for end-to-end answers.
 
 ```bash
 python3 src/deployment/setup_monitoring.py                          # metrics, uptime checks, alerts, dashboard
@@ -428,8 +437,8 @@ are used as they are.
 
 **3. Uptime checks.** Three: `bp-api /health` (liveness), `bp-api /health/ready` (database + schema) and
 `bp-frontend /`. Only 2xx passes, so the 503 that `/health/ready` returns when the database is unreachable or
-the schema is behind opens an incident - the case that previously went unnoticed because `/health` stayed 200.
- `bp-api /health` and the `bp-frontend` page, over HTTPS every 5 minutes from several regions.
+the schema is behind opens an incident.
+All three checks run over HTTPS every 5 minutes from several regions.
 
 **4. Alert policies.** Each has a runbook in its description, shown on the incident page:
 

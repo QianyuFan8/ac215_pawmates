@@ -6,7 +6,7 @@ roles. People sign in with Google, or try the app as a seeded demo caregiver. Mo
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
-* **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery steps still pending (blocked on Cloud SQL permissions)
+* **[docs/BACKLOG.md](docs/BACKLOG.md)**: current production status and remaining improvements
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
@@ -87,8 +87,10 @@ switcher to try their roles. Dataset details and how to select other cases are i
 
 **Production deployment (Cloud Run)**
 * All four services run on Cloud Run: `bp-frontend` and `bp-api` are public, `bp-rag` and `bp-chromadb` are private and
-  accept only Google ID tokens from the one service allowed to call them. Two Cloud Run jobs load the knowledge base
-  and seed the demo case. PostgreSQL moved to **Cloud SQL** (password only in Secret Manager).
+  accept only Google ID tokens from the one service allowed to call them. The ChromaDB image includes the
+  **32-document, 223-chunk** knowledge base (`kb-3f6ea74b4d7f`), so every new instance starts with its vectors.
+  A Cloud Run job seeds the demo cases; `bp-kb-load` remains available for manual reloads. PostgreSQL moved to
+  **Cloud SQL** (password only in Secret Manager).
 * Deployed by hand like the course tutorial, with two scripts and a step-by-step guide ([DEPLOY.md](DEPLOY.md)). Each
   service runs as its own service account with only the roles it needs, and no JSON key exists anywhere. The
   GitHub Actions deploy job was removed; `ci.yml` keeps the tests.
@@ -97,7 +99,8 @@ switcher to try their roles. Dataset details and how to select other cases are i
 * Structured JSON logs (`app/obs.py`) with one event per Ask, note, agent decision, speech-to-text call, report,
   Gemini fallback and server error.
 * 6 log-based metrics, 3 uptime checks, 6 alert policies (each with a runbook), and the dashboard
-  "BetterPaws production". All are created by one idempotent script, so the monitoring setup lives in this repo.
+  "BetterPaws production" are deployed, verified through the Cloud APIs on 2026-11-13. All are managed by one
+  idempotent script, so the monitoring setup lives in this repo.
 
 **Data and domain**
 * **13 observation cases** instead of 1 (`data/observations/case01`–`case13`): ten single-caregiver voice-note
@@ -252,7 +255,7 @@ does not train anything: it rebuilds the retrieval index from the care library a
 still works.
 
 ```
-collect     data-collector  collect.py               validate sources.csv + 23 curated pages, fix the snapshot id
+collect     data-collector  collect.py               validate sources.csv + 32 curated pages, fix the snapshot id
 preprocess  data-processor  pipeline.chunk           section-aware chunks, checked against that snapshot id
 index       data-processor  pipeline.embed_load      MiniLM embeddings into a Chroma index, shipped as an artifact
 evaluate    rag             pipeline.retrieve_demo   example queries, end to end
@@ -272,9 +275,12 @@ bash src/workflow/run_rag_pipeline.sh all     # build, push, compile, submit to 
 bash src/workflow/run_rag_pipeline.sh fetch   # download the latest run's evaluation
 ```
 
-**The run:** [`rag-20261113-190041`](src/workflow/RAG_RESULTS.md) — SUCCEEDED in 12 min 41 s on
-`ac215-project-509923`, gate passed (rerank Hit@4 0.969, MRR@20 0.885), every retrieval metric identical to
-the docker-compose evaluation. Compiled template and outputs:
+The library contains **32 documents, 223 chunks and 42 retrieval questions**, snapshot `kb-3f6ea74b4d7f`
+(see [`data/VERSIONS.json`](data/VERSIONS.json)).
+
+**Completed pipeline:** [`rag-20261113-190041`](src/workflow/RAG_RESULTS.md) — SUCCEEDED in 12 min 41 s on
+`ac215-project-509923`, all four steps completed and the retrieval gate passed. Run-specific metrics,
+compiled template and outputs:
 [`src/workflow/runs/rag-20261113-190041/`](src/workflow/runs/rag-20261113-190041/).
 
 Project setup (`bash src/workflow/run_pipeline.sh setup`) is shared with the training pipeline. Details:
@@ -451,7 +457,7 @@ low), 404 (unknown id, or a pet you do not care for), 422 (invalid body, with th
 ```bash
 cd src/api-service
 uv run pytest                                   # unit + endpoint tests (integration tests are skipped without API_URL)
-API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration -v    # 9 passed against Cloud Run
+API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration/test_live_api.py -v    # 17 passed against Cloud Run
 ```
 
 The integration tests only read, apart from one chat-log row per Ask, so they are safe to run against production.
@@ -487,7 +493,7 @@ deploy is a new revision tagged with the git commit; rolling back sends traffic 
 ```bash
 bash src/deployment/deploy_cloudrun.sh build api frontend   # api-service / frontend changes
 bash src/deployment/deploy_cloudrun.sh build rag            # rag-service changes
-bash src/deployment/deploy_cloudrun.sh build kb             # knowledge base changes: re-embed and reload
+bash src/deployment/deploy_cloudrun.sh build chroma rag     # knowledge base changes: bake the new index, deploy, refresh RAG
 bash src/deployment/deploy_cloudrun.sh smoke                # check /health, /api/me, /api/ask
 ```
 
@@ -496,13 +502,18 @@ bash src/deployment/deploy_cloudrun.sh smoke                # check /health, /ap
 Full details: [DEPLOY.md → Monitoring](DEPLOY.md#monitoring). Everything is created by
 [`setup_monitoring.py`](src/deployment/setup_monitoring.py).
 
+**Deployed and verified on 2026-11-13:** 6 log-based metrics, 3 uptime checks (`bp-api /health`,
+`bp-api /health/ready`, `bp-frontend /`), 6 enabled alert policies, and the "BetterPaws production" dashboard.
+The readiness check covers Cloud SQL and schema migrations; it does not check the RAG knowledge base.
+Use `python tools/check_live_kb.py` for knowledge-base consistency and the live API tests for actual answers.
+
 | What is monitored | How | Where to look |
 |---|---|---|
 | Every Ask (end-to-end time, time per stage: retrieval, rerank, Gemini), every note and agent decision, speech-to-text, reports, Gemini fallbacks, server errors | structured JSON logs in **Cloud Logging**, one event per line (`jsonPayload.event`) | Logs Explorer, query e.g. `jsonPayload.event="ask"`; or Cloud Run → service → Logs |
 | Ask latency (p50/p95), Gemini and rerank time, agent decisions by type, Gemini fallbacks, error lines | 6 log-based metrics | dashboard "BetterPaws production" |
 | Request rate by response class, request latency, instances per service, Cloud SQL CPU | Cloud Run and Cloud SQL built-in metrics | same dashboard |
 | The API and the web app are up | uptime checks every 5 min from several regions | Monitoring → Uptime checks |
-| The API can actually serve: Cloud SQL reachable and the schema matching the deployed code | a third uptime check on `/health/ready`, which returns 503 when it cannot | Monitoring → Uptime checks; alert "database or schema unavailable" |
+| Cloud SQL is reachable and the schema matches the deployed code | deployed uptime check on `/health/ready`, which returns 503 when either check fails | Monitoring → Uptime checks; alert "database or schema unavailable" |
 | Service down, database or schema unavailable, 5xx errors, slow answers (p95 > 15 s), Gemini failing, error bursts | 6 alert policies, each with a runbook | Monitoring → Alerting |
 
 ```bash
