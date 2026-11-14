@@ -154,7 +154,7 @@ numbers above (restricted recall 0.209) as its honest score on hard phrasings.
 
 Same machine, same 40 questions, p50 within a millisecond of the earlier run. The p95 doubled, which is
 what 40 samples on a laptop with other work on it looks like — not a finding. The p95 that matters was
-measured in the container on Vertex AI, where the same embedding takes 120.03 ms at p50 on the 2 vCPU a
+measured in the container on Vertex AI, where the same embedding takes 221.5 ms at p50 on the 2 vCPU a
 step actually gets (`src/workflow/RESULTS.md`, on the pipeline branch). That is the shape production runs
 in: `bp-rag` is 2 vCPU on Cloud Run.
 
@@ -206,9 +206,9 @@ uv run python -c "import wandb; print([p.name for p in wandb.Api().projects('<en
 An empty list means nothing uploaded, no matter what `wandb sync` printed. Delete the stale
 `run-*.wandb.synced` markers before retrying.
 
-The two offline runs from the Vertex AI pipeline execution (`scope-20261112-163911`) were copied out of
-`gs://ac-215-project-507518-vertex/pipeline-root/` with `gcloud storage cp -r` and uploaded the same way:
-[train `xs2jwsj8`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate `su7wjs76`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
+The two offline runs from the Vertex AI pipeline execution (`scope-20261113-190508`) were copied out of
+`gs://ac215-project-509923-vertex/pipeline-root/` with `gcloud storage cp -r` and uploaded the same way:
+[train `tub9nvhl`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl) and [evaluate `8fpikt43`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43).
 
 ## Reproduce
 

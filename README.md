@@ -33,9 +33,9 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
-| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt), W&B runs of the Vertex AI training: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8), [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) |
-| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261112-163911/), [W&B train step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8), [W&B evaluate step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) |
-| RAG pipeline on Vertex AI (preprocessing, indexing, retrieval evaluation) | [RAG pipeline below](#vertex-ai-rag-data-pipeline), [`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py), [`run_rag_pipeline.sh`](src/workflow/run_rag_pipeline.sh) |
+| Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt), W&B runs of the Vertex AI training: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl), [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) |
+| Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261113-190508/), [W&B train step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl), [W&B evaluate step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) |
+| RAG pipeline on Vertex AI (preprocessing, indexing, retrieval evaluation) | [RAG pipeline below](#vertex-ai-rag-data-pipeline), [`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py), [`run_rag_pipeline.sh`](src/workflow/run_rag_pipeline.sh), [successful run](src/workflow/RAG_RESULTS.md), [committed run artifacts](src/workflow/runs/rag-20261113-190041/) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
@@ -137,9 +137,9 @@ switcher to try their roles. Dataset details and how to select other cases are i
 **Automated ML workflow (Vertex AI)**
 * Added a three-component Vertex AI Pipeline for dataset preparation, model training and evaluation, using
   the same training implementation as the local run. The CPU-only pipeline succeeded in `us-central1` on
-  project `ac215-project-509923` (`scope-20261112-163911`, 14 min 13 s).
+  project `ac215-project-509923` (`scope-20261113-190508`, 11 min 28 s).
   The compiled pipeline, metrics and model artifact are saved under
-  [`src/workflow/runs/scope-20261112-163911/`](src/workflow/runs/scope-20261112-163911/).
+  [`src/workflow/runs/scope-20261113-190508/`](src/workflow/runs/scope-20261113-190508/).
 
 **API tests**: endpoint tests for every main route run in CI, and integration tests run against the deployed
 API ([API tests](#api-tests)).
@@ -188,9 +188,9 @@ and review procedures are documented in [`data/scope/README.md`](data/scope/READ
 [validation run `crmzrdj1`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/crmzrdj1)
 and [final run `1hbpsmjt`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt).
 Both runs record hyperparameters, dataset versions, metrics and result files. The serverless training on
-Vertex AI is tracked in the same project, one run per pipeline step, grouped as `scope-20261112-163911`:
-[train step `xs2jwsj8`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) (hyperparameters, selection metrics, the trained `scope_model.json`) and
-[evaluate step `su7wjs76`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76) (rules vs model vs hybrid on val, latency on the Vertex machine,
+Vertex AI is tracked in the same project, one run per pipeline step, grouped as `scope-20261113-190508`:
+[train step `tub9nvhl`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl) (hyperparameters, selection metrics, the trained `scope_model.json`) and
+[evaluate step `8fpikt43`](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) (rules vs model vs hybrid on val, latency on the Vertex machine,
 `results.json`, `metrics.json`, `scope_model.json`). A new tracked run is recorded
 offline and then uploaded with [`wandb_sync.py`](src/model-training/wandb_sync.py). Do not rely on online mode
 or on the stock `wandb sync`: the current W&B server breaks run creation in every wandb version, and the stock
@@ -213,10 +213,10 @@ nothing to distribute; the Vertex AI pipeline below deliberately requests no acc
 The workflow consists of `prepare-data` (validate the dataset and produce embeddings), `train-model`
 (run the same classifier sweep) and `evaluate` (compare all three guards and save metrics).
 It uses Vertex AI Pipelines with containerized components and a CPU-only configuration. The
-[successful run `scope-20261112-163911`](src/workflow/RESULTS.md) ran in `us-central1` on
+[successful run `scope-20261113-190508`](src/workflow/RESULTS.md) ran in `us-central1` on
 `ac215-project-509923`, the same project as the Cloud Run services, with its own bucket
 `ac215-project-509923-vertex`. Its two training steps are
-logged in W&B: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
+logged in W&B: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43).
 
 **Reproduce a cloud run** from the repository root with `gcloud`, `uv`, access to a GCP project and the
 appropriate Vertex AI, Artifact Registry, Cloud Build and Storage permissions:
@@ -243,7 +243,7 @@ bash src/workflow/run_pipeline.sh fetch      # retrieve the latest output artifa
 For local testing of the containerized components, run
 `bash src/workflow/run_pipeline.sh local`. The [workflow guide](src/workflow/README.md) describes project
 configuration, service account permissions, and reproducibility. The completed run's
-[compiled template, metrics and model](src/workflow/runs/scope-20261112-163911/) are committed as evidence.
+[compiled template, metrics and model](src/workflow/runs/scope-20261113-190508/) are committed as evidence.
 
 ## Vertex AI RAG data pipeline
 
@@ -271,6 +271,11 @@ bash src/workflow/run_rag_pipeline.sh local   # build the three images, run the 
 bash src/workflow/run_rag_pipeline.sh all     # build, push, compile, submit to Vertex AI and wait
 bash src/workflow/run_rag_pipeline.sh fetch   # download the latest run's evaluation
 ```
+
+**The run:** [`rag-20261113-190041`](src/workflow/RAG_RESULTS.md) — SUCCEEDED in 12 min 41 s on
+`ac215-project-509923`, gate passed (rerank Hit@4 0.969, MRR@20 0.885), every retrieval metric identical to
+the docker-compose evaluation. Compiled template and outputs:
+[`src/workflow/runs/rag-20261113-190041/`](src/workflow/runs/rag-20261113-190041/).
 
 Project setup (`bash src/workflow/run_pipeline.sh setup`) is shared with the training pipeline. Details:
 [`src/workflow/README.md`](src/workflow/README.md#the-rag-data-pipeline).
@@ -553,7 +558,7 @@ Files in [docs/screenshots/](docs/screenshots/).
 
 **Milestone 3: model training and ML workflow**
 
-| W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261112-163911`, SUCCEEDED) | W&B run of that Vertex AI training (evaluate step, `su7wjs76`) |
+| W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261113-190508`, SUCCEEDED) | W&B run of that Vertex AI training (evaluate step, `8fpikt43`) |
 |---|---|---|
 | <img src="docs/screenshots/21_wandb_training.png" width="300"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="300"> | <img src="docs/screenshots/23_wandb_vertex_runs.jpg" width="300"> |
 

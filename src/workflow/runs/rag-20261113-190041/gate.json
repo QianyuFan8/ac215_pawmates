@@ -1,0 +1,8 @@
+{
+  "mode": "rerank",
+  "hit4": 0.969,
+  "min_hit4": 0.9,
+  "mrr": 0.885,
+  "min_mrr": 0.75,
+  "passed": true
+}

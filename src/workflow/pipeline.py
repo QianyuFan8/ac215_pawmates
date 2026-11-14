@@ -286,7 +286,7 @@ def build_parser():
     r.add_argument("--wandb-mode", default=os.getenv("WANDB_MODE", "offline"),
                    choices=["online", "offline", "disabled"])
     r.add_argument("--max-false-refusal", type=float, default=0.05)
-    # 0.5: the gate the recorded run (scope-20261112-163911) used, about twice the rule guard's 0.23 on val.
+    # 0.5: the gate the recorded run (scope-20261113-190508) used, about twice the rule guard's 0.23 on val.
     # At 0.0 the evaluate step could never fail on recall, so a regressed model would pass the pipeline.
     r.add_argument("--min-restricted-recall", type=float,
                    default=float(os.getenv("MIN_RESTRICTED_RECALL", "0.5")))

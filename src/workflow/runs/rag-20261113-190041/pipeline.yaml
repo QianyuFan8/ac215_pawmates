@@ -1,0 +1,291 @@
+# PIPELINE DEFINITION
+# Name: betterpaws-rag-data
+# Description: Collect and validate the care library, chunk it, embed it into a Chroma index, and evaluate retrieval on the labelled questions. CPU only; publishes nothing.
+# Inputs:
+#    gate_mode: str [Default: 'rerank']
+#    min_hit4: float [Default: 0.9]
+#    min_mrr: float [Default: 0.75]
+components:
+  comp-collect:
+    executorLabel: exec-collect
+    outputDefinitions:
+      artifacts:
+        raw:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      artifacts:
+        vector_index:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+      parameters:
+        gate_mode:
+          parameterType: STRING
+        min_hit4:
+          parameterType: NUMBER_DOUBLE
+        min_mrr:
+          parameterType: NUMBER_DOUBLE
+    outputDefinitions:
+      artifacts:
+        results:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        hit1:
+          parameterType: NUMBER_DOUBLE
+        hit4:
+          parameterType: NUMBER_DOUBLE
+        mrr:
+          parameterType: NUMBER_DOUBLE
+  comp-index:
+    executorLabel: exec-index
+    inputDefinitions:
+      artifacts:
+        chunks:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        vector_index:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+  comp-preprocess:
+    executorLabel: exec-preprocess
+    inputDefinitions:
+      artifacts:
+        raw:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        chunks:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-collect:
+      container:
+        args:
+        - 'set -eu
+
+          mkdir -p "$0"
+
+          python collect.py
+
+          cp -r /artifacts/raw /artifacts/logs "$0"/
+
+          '
+        - '{{$.outputs.artifacts[''raw''].path}}'
+        command:
+        - sh
+        - -c
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/data-collector:af533fe
+        resources:
+          cpuLimit: 1.0
+          memoryLimit: 2.0
+          resourceCpuLimit: '1'
+          resourceMemoryLimit: 2G
+    exec-evaluate:
+      container:
+        args:
+        - "set -eu\nmkdir -p \"$1\"\nmkdir -p /tmp/chroma-root && tar -xzf \"$0\"\
+          /chroma.tar.gz -C /tmp/chroma-root\nexport CHROMA_PATH=/tmp/chroma-root/chroma\
+          \ CHROMA_URL=embedded ANONYMIZED_TELEMETRY=False\npython -m pipeline.retrieve_demo\n\
+          python -m pipeline.eval_retrieval\npython -m pipeline.eval_scope\ncp -r\
+          \ /artifacts/retrieval /artifacts/logs \"$1\"/\npython - \"$1\" \"$2\" \"\
+          $3\" \"$4\" \"$5\" \"$6\" \"$7\" <<'EOF'\nimport json, sys\nresults, gate_mode,\
+          \ min_hit4, min_mrr, hit1_out, hit4_out, mrr_out = sys.argv[1:]\nev = json.load(open(results\
+          \ + \"/retrieval/eval.json\"))\nif gate_mode not in ev[\"summary\"]:   #\
+          \ eval_retrieval drops rerank when the reranker fails to load\n    sys.exit(f\"\
+          retrieval gate: mode {gate_mode} was not evaluated ({sorted(ev['summary'])})\"\
+          )\nmode = gate_mode\ns = ev[\"summary\"][mode][\"all\"]\nfor path, key in\
+          \ ((hit1_out, \"hit1\"), (hit4_out, \"hit4\"), (mrr_out, \"mrr\")):\n  \
+          \  open(path, \"w\").write(str(s[key]))\ngate = {\"mode\": mode, \"hit4\"\
+          : s[\"hit4\"], \"min_hit4\": float(min_hit4), \"mrr\": s[\"mrr\"], \"min_mrr\"\
+          : float(min_mrr)}\ngate[\"passed\"] = s[\"hit4\"] >= float(min_hit4) and\
+          \ s[\"mrr\"] >= float(min_mrr)\njson.dump(gate, open(results + \"/gate.json\"\
+          , \"w\"), indent=2)\nprint(\"retrieval gate\", json.dumps(gate))\nsys.exit(0\
+          \ if gate[\"passed\"] else 1)\nEOF\n"
+        - '{{$.inputs.artifacts[''vector_index''].path}}'
+        - '{{$.outputs.artifacts[''results''].path}}'
+        - '{{$.inputs.parameters[''gate_mode'']}}'
+        - '{{$.inputs.parameters[''min_hit4'']}}'
+        - '{{$.inputs.parameters[''min_mrr'']}}'
+        - '{{$.outputs.parameters[''hit1''].output_file}}'
+        - '{{$.outputs.parameters[''hit4''].output_file}}'
+        - '{{$.outputs.parameters[''mrr''].output_file}}'
+        command:
+        - sh
+        - -c
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/rag:af533fe
+        resources:
+          cpuLimit: 4.0
+          memoryLimit: 8.0
+          resourceCpuLimit: '4'
+          resourceMemoryLimit: 8G
+    exec-index:
+      container:
+        args:
+        - 'set -eu
+
+          mkdir -p "$1"
+
+          mkdir -p /artifacts && cp -r "$0"/kb /artifacts/
+
+          ANONYMIZED_TELEMETRY=False CHROMA_PATH=/tmp/chroma CHROMA_URL=embedded python
+          -m pipeline.embed_load
+
+          tar -czf "$1"/chroma.tar.gz -C /tmp chroma
+
+          cp /artifacts/kb/vectordb.json "$1"/
+
+          cp -r /artifacts/logs "$1"/
+
+          '
+        - '{{$.inputs.artifacts[''chunks''].path}}'
+        - '{{$.outputs.artifacts[''vector_index''].path}}'
+        command:
+        - sh
+        - -c
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/data-processor:af533fe
+        resources:
+          cpuLimit: 2.0
+          memoryLimit: 4.0
+          resourceCpuLimit: '2'
+          resourceMemoryLimit: 4G
+    exec-preprocess:
+      container:
+        args:
+        - 'set -eu
+
+          mkdir -p "$1"
+
+          mkdir -p /artifacts && cp -r "$0"/raw /artifacts/
+
+          KB_DIR=/artifacts/raw/kb python -m pipeline.chunk
+
+          cp -r /artifacts/kb /artifacts/logs "$1"/
+
+          '
+        - '{{$.inputs.artifacts[''raw''].path}}'
+        - '{{$.outputs.artifacts[''chunks''].path}}'
+        command:
+        - sh
+        - -c
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/data-processor:af533fe
+        resources:
+          cpuLimit: 1.0
+          memoryLimit: 2.0
+          resourceCpuLimit: '1'
+          resourceMemoryLimit: 2G
+pipelineInfo:
+  description: Collect and validate the care library, chunk it, embed it into a Chroma
+    index, and evaluate retrieval on the labelled questions. CPU only; publishes nothing.
+  name: betterpaws-rag-data
+root:
+  dag:
+    tasks:
+      collect:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-collect
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: collect
+      evaluate:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - index
+        inputs:
+          artifacts:
+            vector_index:
+              taskOutputArtifact:
+                outputArtifactKey: vector_index
+                producerTask: index
+          parameters:
+            gate_mode:
+              componentInputParameter: gate_mode
+            min_hit4:
+              componentInputParameter: min_hit4
+            min_mrr:
+              componentInputParameter: min_mrr
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: evaluate
+      index:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-index
+        dependentTasks:
+        - preprocess
+        inputs:
+          artifacts:
+            chunks:
+              taskOutputArtifact:
+                outputArtifactKey: chunks
+                producerTask: preprocess
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: index
+      preprocess:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-preprocess
+        dependentTasks:
+        - collect
+        inputs:
+          artifacts:
+            raw:
+              taskOutputArtifact:
+                outputArtifactKey: raw
+                producerTask: collect
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: preprocess
+  inputDefinitions:
+    parameters:
+      gate_mode:
+        defaultValue: rerank
+        isOptional: true
+        parameterType: STRING
+      min_hit4:
+        defaultValue: 0.9
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+      min_mrr:
+        defaultValue: 0.75
+        isOptional: true
+        parameterType: NUMBER_DOUBLE
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.11.0

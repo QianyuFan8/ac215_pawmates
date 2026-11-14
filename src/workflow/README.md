@@ -40,7 +40,7 @@ deploys nothing, and the model it produces is an artifact in a bucket.
 
 | | |
 |---|---|
-| [`RESULTS.md`](RESULTS.md) | **the one real run**: `scope-20261112-163911`, SUCCEEDED, 14 min, and what it showed |
+| [`RESULTS.md`](RESULTS.md) | **the one real run**: `scope-20261113-190508`, SUCCEEDED, 11 min, and what it showed |
 | [`runs/`](runs) | that run's compiled template, metrics and model, as committed evidence |
 | [`pipeline.py`](pipeline.py) | the KFP pipeline: three `ContainerSpec`s and the submit CLI |
 | [`run_pipeline.sh`](run_pipeline.sh) | setup → build → compile → submit, one command |
@@ -201,12 +201,12 @@ step: resuming a single run across containers would need the run directory to tr
 
 ## The run that exists
 
-[`RESULTS.md`](RESULTS.md) records run `scope-20261112-163911`, SUCCEEDED, 14 min 13 s, and the same
+[`RESULTS.md`](RESULTS.md) records run `scope-20261113-190508`, SUCCEEDED, 11 min 28 s, and the same
 metrics as the laptop run to four decimal places on all three guards. Two things it showed that a local run
 could not — the model is **not** bit-identical across architectures (7.7 × 10⁻⁶ on the coefficients, no
-change to any metric), and embedding costs **120 ms** on the 2 vCPU a step gets rather than the 52 ms a
+change to any metric), and embedding costs **221 ms** on the 2 vCPU a step gets rather than the 52 ms a
 laptop measures, which is the number production would actually pay. Its two steps are in W&B:
-[train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/xs2jwsj8) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/su7wjs76).
+[train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl) and [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43).
 
 ## Cost
 
@@ -289,7 +289,10 @@ uploads only the layers that changed. Pushing needs `artifactregistry.writer`.
   ChromaDB service. Promoting an index to production stays a deliberate deploy (`deploy_cloudrun.sh`).
 * **CPU only.** 157 chunks and 32 questions; the cross-encoder in `evaluate` is the only heavy part.
 
-Local run of the four containers (`run_rag_pipeline.sh local`, 13 Nov 2026), identical to the committed
+**The run that exists:** [`RAG_RESULTS.md`](RAG_RESULTS.md) — `rag-20261113-190041`, SUCCEEDED in 12 min 41 s,
+gate passed, evidence in [`runs/rag-20261113-190041/`](runs/rag-20261113-190041).
+
+Its numbers, the same as the local run of the four containers (`run_rag_pipeline.sh local`) and the committed
 [`docs/sample_run_vm/retrieval/eval.md`](../../docs/sample_run_vm/retrieval/eval.md) on every mode:
 
 | mode | Hit@1 | Hit@4 | Recall@4 | MRR@20 |

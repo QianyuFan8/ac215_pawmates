@@ -1,0 +1,11 @@
+{
+  "step": "kb-embed-load",
+  "created_at": "2026-11-14T00:10:48+00:00",
+  "chroma_url": "embedded",
+  "collection": "care_kb",
+  "count": 157,
+  "embed_model": "all-MiniLM-L6-v2 (onnx, chromadb DefaultEmbeddingFunction)",
+  "distance": "cosine",
+  "kb_snapshot": "kb-db1ee2a637b0",
+  "seconds": 21.2
+}

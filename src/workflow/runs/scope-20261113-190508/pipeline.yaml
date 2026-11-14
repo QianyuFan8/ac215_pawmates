@@ -4,7 +4,7 @@
 # Inputs:
 #    latency_n: int [Default: 40.0]
 #    max_false_refusal: float [Default: 0.05]
-#    min_restricted_recall: float [Default: 0.0]
+#    min_restricted_recall: float [Default: 0.5]
 #    run_name: str [Default: 'manual']
 #    taus: str [Default: '0.0,0.3,0.4,0.5,0.6,0.7,0.8,0.9']
 #    wandb_mode: str [Default: 'offline']
@@ -123,7 +123,7 @@ deploymentSpec:
         command:
         - python
         - src/model-training/stages.py
-        image: us-central1-docker.pkg.dev/ac-215-project-507518/betterpaws/model-training:d5bc0ec
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/model-training:7934f66
         resources:
           cpuLimit: 2.0
           memoryLimit: 4.0
@@ -138,7 +138,7 @@ deploymentSpec:
         command:
         - python
         - src/model-training/stages.py
-        image: us-central1-docker.pkg.dev/ac-215-project-507518/betterpaws/model-training:d5bc0ec
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/model-training:7934f66
         resources:
           cpuLimit: 4.0
           memoryLimit: 8.0
@@ -169,7 +169,7 @@ deploymentSpec:
         command:
         - python
         - src/model-training/stages.py
-        image: us-central1-docker.pkg.dev/ac-215-project-507518/betterpaws/model-training:d5bc0ec
+        image: us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/model-training:7934f66
         resources:
           cpuLimit: 2.0
           memoryLimit: 4.0
@@ -274,7 +274,7 @@ root:
         isOptional: true
         parameterType: NUMBER_DOUBLE
       min_restricted_recall:
-        defaultValue: 0.0
+        defaultValue: 0.5
         isOptional: true
         parameterType: NUMBER_DOUBLE
       run_name:
