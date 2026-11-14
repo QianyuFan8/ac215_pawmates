@@ -189,6 +189,7 @@ pipeline parameter would write it into the job spec. Each step writes its offlin
 output artifact, so it lands in the bucket and can be uploaded afterwards:
 
 ```bash
+mkdir -p /tmp/wandb-runs
 gcloud storage cp -r "gs://$BUCKET/pipeline-root/**/wandb/offline-run-*" /tmp/wandb-runs
 cd src/model-training && uv run wandb login
 uv run python wandb_sync.py --entity <entity> --project betterpaws-scope-classifier /tmp/wandb-runs/offline-run-*

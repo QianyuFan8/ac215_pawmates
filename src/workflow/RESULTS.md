@@ -84,6 +84,7 @@ output directory — but it is why `run_pipeline.sh fetch` filters `/wandb/` out
 `results.json`.
 
 ```bash
+mkdir -p /tmp/wandb-runs
 gcloud storage cp -r "gs://ac215-project-509923-vertex/pipeline-root/950103066360/scope-20261113-190508/**/wandb/offline-run-*" /tmp/wandb-runs
 cd src/model-training
 uv run python wandb_sync.py --entity xutx-lavinia2003-harvard-university \
