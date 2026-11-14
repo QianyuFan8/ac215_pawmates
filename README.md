@@ -35,7 +35,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
 | Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt), W&B runs of the Vertex AI training: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl), [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) |
 | Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261113-190508/), [W&B train step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl), [W&B evaluate step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) |
-| RAG pipeline on Vertex AI (preprocessing, indexing, retrieval evaluation) | [RAG pipeline below](#vertex-ai-rag-data-pipeline), [`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py), [`run_rag_pipeline.sh`](src/workflow/run_rag_pipeline.sh), [successful run](src/workflow/RAG_RESULTS.md), [committed run artifacts](src/workflow/runs/rag-20261113-190041/) |
+| RAG pipeline on Vertex AI (preprocessing, indexing, retrieval evaluation) | [RAG pipeline below](#vertex-ai-rag-data-pipeline), [screenshot](docs/screenshots/24_vertex_rag_pipeline.png), [`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py), [`run_rag_pipeline.sh`](src/workflow/run_rag_pipeline.sh), [successful run](src/workflow/RAG_RESULTS.md), [committed run artifacts](src/workflow/runs/rag-20261113-190041/) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
 | Changes since Milestone 2 | [below](#changes-since-milestone-2) |
 
@@ -561,6 +561,10 @@ Files in [docs/screenshots/](docs/screenshots/).
 | W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261113-190508`, SUCCEEDED) | W&B run of that Vertex AI training (evaluate step, `8fpikt43`) |
 |---|---|---|
 | <img src="docs/screenshots/21_wandb_training.png" width="300"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="300"> | <img src="docs/screenshots/23_wandb_vertex_runs.jpg" width="300"> |
+
+| Vertex AI RAG data pipeline (`rag-20261113-190041`, SUCCEEDED, 4/4 steps) |
+|---|
+| <img src="docs/screenshots/24_vertex_rag_pipeline.png" width="300"> |
 
 **Milestone 2.** The first three are from the GCP VM run (`docker compose up -d`).
 
