@@ -560,7 +560,7 @@ Files in [docs/screenshots/](docs/screenshots/).
 
 | W&B final training run (`1hbpsmjt`) | Vertex AI Pipeline (`scope-20261113-190508`, SUCCEEDED) | W&B run of that Vertex AI training (evaluate step, `8fpikt43`) |
 |---|---|---|
-| <img src="docs/screenshots/21_wandb_training.png" width="300"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="300"> | <img src="docs/screenshots/23_wandb_vertex_runs.jpg" width="300"> |
+| <img src="docs/screenshots/21_wandb_training.png" width="300"> | <img src="docs/screenshots/22_vertex_pipeline.png" width="300"> | <img src="docs/screenshots/23_wandb_vertex_runs.png" width="300"> |
 
 | Vertex AI RAG data pipeline (`rag-20261113-190041`, SUCCEEDED, 4/4 steps) |
 |---|
