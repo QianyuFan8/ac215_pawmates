@@ -503,10 +503,7 @@ Full details: [DEPLOY.md → Monitoring](DEPLOY.md#monitoring). Everything is cr
 [`setup_monitoring.py`](src/deployment/setup_monitoring.py).
 The monitoring configuration was successfully applied to `ac215-project-509923` on November 13, 2026. It includes six log-based metrics, three uptime checks (`bp-api /health`, `bp-api /health/ready`, and `bp-frontend /`), six alert policies, and the "BetterPaws production" dashboard. Alert incidents are available in Google Cloud Monitoring; email notifications have not been configured.
 
-**Deployed and verified on 2026-11-13:** 6 log-based metrics, 3 uptime checks (`bp-api /health`,
-`bp-api /health/ready`, `bp-frontend /`), 6 enabled alert policies, and the "BetterPaws production" dashboard.
-The readiness check covers Cloud SQL and schema migrations; it does not check the RAG knowledge base.
-Use `python tools/check_live_kb.py` for knowledge-base consistency and the live API tests for actual answers.
+The readiness check covers Cloud SQL and schema migrations. Use python tools/check_live_kb.py to verify knowledge-base consistency and the live API tests to check end-to-end answers.
 
 | What is monitored | How | Where to look |
 |---|---|---|
