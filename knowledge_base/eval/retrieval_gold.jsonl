@@ -7,6 +7,7 @@
 {"qid": "q07", "question": "How can I get my cat to drink more water?", "relevant_docs": ["icatcare_hydration", "cornell_hydration"], "type": "paraphrase"}
 {"qid": "q08", "question": "How can I check at home whether my cat is dehydrated?", "relevant_docs": ["cornell_hydration"], "type": "paraphrase"}
 {"qid": "q09", "question": "Is a water fountain better than a bowl?", "relevant_docs": ["icatcare_hydration", "cornell_hydration"], "type": "keyword"}
+{"qid": "q10", "question": "How do I set up the bag and line for subcutaneous fluids?", "relevant_docs": ["icatcare_subq_fluids"], "type": "keyword"}
 {"qid": "q12", "question": "What is the easiest way to give my cat a tablet?", "relevant_docs": ["icatcare_medication"], "type": "paraphrase"}
 {"qid": "q13", "question": "My cat spits out liquid medicine, any tips?", "relevant_docs": ["icatcare_medication"], "type": "paraphrase"}
 {"qid": "q14", "question": "My cat has not eaten anything for two days, is that dangerous?", "relevant_docs": ["cornell_anorexia"], "type": "paraphrase"}
@@ -38,3 +39,4 @@
 {"qid": "q40", "question": "How often should a cat with late-stage kidney disease go back for check-ups?", "relevant_docs": ["merck_proteinuria"], "type": "paraphrase"}
 {"qid": "q41", "question": "Can old cats get dementia?", "relevant_docs": ["icatcare_cognitive_dysfunction", "cornell_senior_cat"], "type": "keyword"}
 {"qid": "q42", "question": "Will it hurt my cat when the vet puts her to sleep, and can I stay with her?", "relevant_docs": ["cornell_euthanasia"], "type": "paraphrase"}
+{"qid": "q43", "question": "There is a squishy bump on my cat's back after I gave her fluids at home. Is that normal?", "relevant_docs": ["icatcare_subq_fluids"], "type": "paraphrase"}

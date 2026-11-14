@@ -4,9 +4,9 @@
   "datasets": {
     "care_kb": {
       "path": "knowledge_base/docs",
-      "snapshot_id": "kb-10921f66ad67",
-      "files": 31,
-      "bytes": 108192,
+      "snapshot_id": "kb-3f6ea74b4d7f",
+      "files": 32,
+      "bytes": 112172,
       "consumed_by": [
         "data-collector (validates, uploads to gs://.../snapshots/<id>/)",
         "data-processor: kb-preprocess -> kb-embed-load (stamps kb_snapshot into ChromaDB)",
@@ -149,6 +149,11 @@
           "bytes": 3673
         },
         {
+          "path": "icatcare_subq_fluids.md",
+          "sha256": "52cd3915f8aefff5",
+          "bytes": 3980
+        },
+        {
           "path": "iris_staging.md",
           "sha256": "9b8d16bc605d4e37",
           "bytes": 2299
@@ -172,9 +177,9 @@
     },
     "rag_eval": {
       "path": "knowledge_base/eval",
-      "snapshot_id": "eval-4c6b59d8aeb2",
+      "snapshot_id": "eval-fd06c3e807a5",
       "files": 2,
-      "bytes": 9188,
+      "bytes": 9523,
       "consumed_by": [
         "rag-service: retrieval-eval (retrieval_gold.jsonl)",
         "rag-service: scope-eval (scope_gold.jsonl)"
@@ -182,8 +187,8 @@
       "files_detail": [
         {
           "path": "retrieval_gold.jsonl",
-          "sha256": "6da224d8f8962300",
-          "bytes": 5958
+          "sha256": "53f61c20027e62a1",
+          "bytes": 6293
         },
         {
           "path": "scope_gold.jsonl",

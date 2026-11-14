@@ -100,7 +100,7 @@ files. The same files give the same ID on every machine, and any edit gives a ne
 
 | Dataset | Path | Snapshot ID (current) | Used by |
 |---|---|---|---|
-| care_kb | `knowledge_base/docs` (31 files) | `kb-10921f66ad67` | data-collector → data-processor (kb-preprocess → kb-embed-load) → rag-service (rag, retrieval-demo, retrieval-eval) |
+| care_kb | `knowledge_base/docs` (32 files) | `kb-3f6ea74b4d7f` | data-collector → data-processor (kb-preprocess → kb-embed-load) → rag-service (rag, retrieval-demo, retrieval-eval) |
 | rag_eval | `knowledge_base/eval` (2 files, 32 + 24 questions) | `eval-ea1f4b5758c0` | rag-service: retrieval-eval, scope-eval |
 | case01 | `data/observations/case01` (20 files) | `case-9c90e781a4ec` | api-service: case-ingest, `tools/evaluate_case.py`, `tools/asr_wer_eval.py` |
 | case02–case10 (Milestone 3) | `data/observations/caseNN` (voice notes + gold, one disease each) | one `case-…` ID each, see `data/VERSIONS.json` | case-ingest (`SEED_CASE=<case>`), `tools/evaluate_case.py`, `tools/validate_case.py` |

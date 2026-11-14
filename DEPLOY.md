@@ -121,7 +121,7 @@ without `seed`):
 | Step | What happens | Takes |
 |---|---|---|
 | `build` | `docker build --platform linux/amd64` for api, rag, data-processor, frontend; push to `us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/<image>:<commit>` | 5–15 min (cached after) |
-| `chroma` | deploy `bp-chromadb` from the `chroma` image, which carries the 215-chunk `care_kb` collection | 1 min |
+| `chroma` | deploy `bp-chromadb` from the `chroma` image, which carries the 223-chunk `care_kb` collection | 1 min |
 | `rag` | allow `bp-rag` → `bp-chromadb`; deploy `bp-rag` with `CHROMA_URL` and the Gemini settings | 1–2 min |
 | `kb` | manual, not in `first`/`all`: reload the KB into the running bp-chromadb instance with the job `bp-kb-load` (lost when Cloud Run replaces the instance) | 2–4 min |
 | `api` | allow `bp-api` → `bp-rag`; deploy `bp-api` with Cloud SQL, bucket, Speech-to-Text, Gemini, `DATABASE_URL` secret | 1–2 min |
