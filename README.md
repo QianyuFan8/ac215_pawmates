@@ -6,7 +6,7 @@ roles. People sign in with Google, or try the app as a seeded demo caregiver. Mo
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
-* **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery steps still pending (blocked on Cloud SQL permissions)
+* **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery record, completed deployment verification, and remaining improvements
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
@@ -495,6 +495,7 @@ bash src/deployment/deploy_cloudrun.sh smoke                # check /health, /ap
 
 Full details: [DEPLOY.md → Monitoring](DEPLOY.md#monitoring). Everything is created by
 [`setup_monitoring.py`](src/deployment/setup_monitoring.py).
+The monitoring configuration was successfully applied to `ac215-project-509923` on November 13, 2026. It includes six log-based metrics, three uptime checks (`bp-api /health`, `bp-api /health/ready`, and `bp-frontend /`), six alert policies, and the "BetterPaws production" dashboard. Alert incidents are available in Google Cloud Monitoring; email notifications have not been configured.
 
 | What is monitored | How | Where to look |
 |---|---|---|
