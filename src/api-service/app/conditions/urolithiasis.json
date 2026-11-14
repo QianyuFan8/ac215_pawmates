@@ -2,7 +2,8 @@
   "code": "FURO",
   "condition": "bladder stones (urolithiasis)",
   "kb_docs": [
-    "cornell_kidney_stones"
+    "cornell_kidney_stones",
+    "cornell_lutd"
   ],
   "group_tags": [
     "nutrition"

@@ -3,7 +3,9 @@
   "condition": "osteoarthritis",
   "kb_docs": [
     "cornell_slowing_down",
-    "cornell_senior_cat"
+    "cornell_senior_cat",
+    "icatcare_arthritis",
+    "icatcare_pain_signs"
   ],
   "group_tags": [
     "arthritis"

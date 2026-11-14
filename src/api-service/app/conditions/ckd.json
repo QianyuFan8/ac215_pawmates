@@ -4,9 +4,7 @@
   "kb_docs": [
     "cornell_ckd",
     "icatcare_ckd",
-    "vca_ckd",
-    "iris_staging",
-    "vca_subq_fluids"
+    "iris_staging"
   ],
   "group_tags": [
     "ckd",

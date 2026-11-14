@@ -2,7 +2,8 @@
   "code": "FIBD",
   "condition": "chronic vomiting (suspected inflammatory bowel disease)",
   "kb_docs": [
-    "cornell_vomiting"
+    "cornell_vomiting",
+    "cornell_ibd"
   ],
   "group_tags": [
     "appetite",

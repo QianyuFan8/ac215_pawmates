@@ -123,7 +123,7 @@ without `seed`):
 | `build` | `docker build --platform linux/amd64` for api, rag, data-processor, frontend; push to `us-central1-docker.pkg.dev/ac215-project-509923/betterpaws/<image>:<commit>` | 5–15 min (cached after) |
 | `chroma` | deploy `bp-chromadb` | 1 min |
 | `rag` | allow `bp-rag` → `bp-chromadb`; deploy `bp-rag` with `CHROMA_URL` and the Gemini settings | 1–2 min |
-| `kb` | create/update the job `bp-kb-load` and run it: 157 chunks → MiniLM → `care_kb` collection | 2–4 min |
+| `kb` | create/update the job `bp-kb-load` and run it: 215 chunks → MiniLM → `care_kb` collection | 2–4 min |
 | `api` | allow `bp-api` → `bp-rag`; deploy `bp-api` with Cloud SQL, bucket, Speech-to-Text, Gemini, `DATABASE_URL` secret | 1–2 min |
 | `frontend` | deploy `bp-frontend` with `API_URL` = the bp-api URL | 1 min |
 | `seed` | create/update the job `betterpaws-seed` and run it (below) | 2–5 min |

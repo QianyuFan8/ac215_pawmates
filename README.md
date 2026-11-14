@@ -256,7 +256,7 @@ collect     data-collector  collect.py               validate sources.csv + 23 c
 preprocess  data-processor  pipeline.chunk           section-aware chunks, checked against that snapshot id
 index       data-processor  pipeline.embed_load      MiniLM embeddings into a Chroma index, shipped as an artifact
 evaluate    rag             pipeline.retrieve_demo   example queries, end to end
-                            pipeline.eval_retrieval  vector | bm25 | hybrid | rerank on 32 labelled questions
+                            pipeline.eval_retrieval  vector | bm25 | hybrid | rerank on 40 labelled questions
                             pipeline.eval_scope      the rule guard on 24 labelled questions
                             retrieval gate           fails the run if rerank Hit@4 < 0.9 or MRR@20 < 0.75
 ```
@@ -525,7 +525,7 @@ Console: [dashboard](https://console.cloud.google.com/monitoring/dashboards?proj
 | kb-preprocess | betterpaws-data-processor | job | raw markdown → chunks (snapshot-stamped) |
 | kb-embed-load | betterpaws-data-processor | job | chunks → MiniLM embeddings → ChromaDB |
 | retrieval-demo | betterpaws-rag | job | example queries → hybrid retrieval + rerank → retrieved context (evidence) |
-| retrieval-eval | betterpaws-rag | job | 32 labelled questions → vector vs BM25 vs hybrid vs rerank metrics |
+| retrieval-eval | betterpaws-rag | job | 40 labelled questions → vector vs BM25 vs hybrid vs rerank metrics |
 | scope-eval | betterpaws-rag | job | 24 labelled questions → does the guard refuse dosing / diagnosis / emergencies, and only those? |
 | rag | betterpaws-rag | service :8002 | hybrid retrieval (vector + BM25, RRF) + ONNX reranker + cited answer (Gemini, or extractive) |
 | case-ingest | betterpaws-api | job | FCKD voice notes → storage → agent → Postgres → visit report PDF |
@@ -613,7 +613,7 @@ src/                             one folder per service (Dockerfile, pyproject.t
   model-training/                        scope classifier: train.py, stages.py (the Vertex steps), scope_model.py
   workflow/                              Vertex AI Pipelines: pipeline.py (training), rag_pipeline.py (RAG data), run scripts
 data/observations/case01..case13   13 cases: 10 voice-note + 3 multi-caregiver text cases, gold annotations; data/VERSIONS.json
-knowledge_base/                  docs/*.md (23 sources), sources.csv, eval/retrieval_gold.jsonl
+knowledge_base/                  docs/*.md (31 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
 docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)
 ```

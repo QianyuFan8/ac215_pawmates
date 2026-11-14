@@ -12,7 +12,7 @@
 #   -> kb-embed-load      (job, data-processor)  chunks -> MiniLM embeddings -> ChromaDB `care_kb`
 #   -> rag                (service, rag-service) hybrid retrieval + rerank + cited answers :8002
 #   -> retrieval-demo     (job, rag-service)  example queries -> retrieved context -> artifacts/retrieval/
-#   -> retrieval-eval     (job, rag-service)  32 labelled questions: vector vs BM25 vs hybrid vs rerank
+#   -> retrieval-eval     (job, rag-service)  40 labelled questions: vector vs BM25 vs hybrid vs rerank
 #   -> api                (service, api-service) agent, reports, groups, newsletter  :8000
 #   -> case-ingest        (job, api-service)  FCKD voice notes -> storage -> agent -> Postgres -> visit report PDF
 #   -> frontend           (service, frontend-app) mobile web UI                       :8080

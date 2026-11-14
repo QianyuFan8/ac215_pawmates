@@ -1,12 +1,12 @@
 {
-  "generated": "2026-11-11",
+  "generated": "2026-11-13",
   "algorithm": "sha256(relpath + sha256(file)), 12 hex",
   "datasets": {
     "care_kb": {
       "path": "knowledge_base/docs",
-      "snapshot_id": "kb-db1ee2a637b0",
-      "files": 23,
-      "bytes": 73562,
+      "snapshot_id": "kb-10921f66ad67",
+      "files": 31,
+      "bytes": 108192,
       "consumed_by": [
         "data-collector (validates, uploads to gs://.../snapshots/<id>/)",
         "data-processor: kb-preprocess -> kb-embed-load (stamps kb_snapshot into ChromaDB)",
@@ -39,6 +39,16 @@
           "bytes": 4651
         },
         {
+          "path": "cornell_diabetes.md",
+          "sha256": "52f0a084f3de1a05",
+          "bytes": 4682
+        },
+        {
+          "path": "cornell_euthanasia.md",
+          "sha256": "9f387ea2461a79ec",
+          "bytes": 3807
+        },
+        {
           "path": "cornell_feeding.md",
           "sha256": "f0ac5c5c0e3f296e",
           "bytes": 5328
@@ -64,9 +74,19 @@
           "bytes": 3808
         },
         {
+          "path": "cornell_ibd.md",
+          "sha256": "324c98a4faf37041",
+          "bytes": 4202
+        },
+        {
           "path": "cornell_kidney_stones.md",
           "sha256": "63a3dd80e5b0ac73",
           "bytes": 2579
+        },
+        {
+          "path": "cornell_lutd.md",
+          "sha256": "0b0bfda8f4c48dd0",
+          "bytes": 4887
         },
         {
           "path": "cornell_pkd.md",
@@ -99,9 +119,19 @@
           "bytes": 2882
         },
         {
+          "path": "icatcare_arthritis.md",
+          "sha256": "a2d4bc31bd360dba",
+          "bytes": 4270
+        },
+        {
           "path": "icatcare_ckd.md",
           "sha256": "00299920d3d71e87",
           "bytes": 2610
+        },
+        {
+          "path": "icatcare_cognitive_dysfunction.md",
+          "sha256": "85934a16779306bc",
+          "bytes": 3643
         },
         {
           "path": "icatcare_hydration.md",
@@ -114,27 +144,37 @@
           "bytes": 2765
         },
         {
+          "path": "icatcare_pain_signs.md",
+          "sha256": "9317ee0f222187dc",
+          "bytes": 3673
+        },
+        {
           "path": "iris_staging.md",
           "sha256": "9b8d16bc605d4e37",
           "bytes": 2299
         },
         {
-          "path": "vca_ckd.md",
-          "sha256": "fc6b88a8a71cbb20",
-          "bytes": 3147
+          "path": "merck_lab_tests.md",
+          "sha256": "d18b34b1b1c91ec8",
+          "bytes": 3931
         },
         {
-          "path": "vca_subq_fluids.md",
-          "sha256": "a75b894f7e7bab24",
-          "bytes": 2350
+          "path": "merck_proteinuria.md",
+          "sha256": "a8f0da898704b6d8",
+          "bytes": 3946
+        },
+        {
+          "path": "merck_urinalysis.md",
+          "sha256": "ef69ab3ecb88a4c3",
+          "bytes": 3086
         }
       ]
     },
     "rag_eval": {
       "path": "knowledge_base/eval",
-      "snapshot_id": "eval-ea1f4b5758c0",
+      "snapshot_id": "eval-4c6b59d8aeb2",
       "files": 2,
-      "bytes": 7870,
+      "bytes": 9188,
       "consumed_by": [
         "rag-service: retrieval-eval (retrieval_gold.jsonl)",
         "rag-service: scope-eval (scope_gold.jsonl)"
@@ -142,8 +182,8 @@
       "files_detail": [
         {
           "path": "retrieval_gold.jsonl",
-          "sha256": "09a0231e67707c7c",
-          "bytes": 4640
+          "sha256": "6da224d8f8962300",
+          "bytes": 5958
         },
         {
           "path": "scope_gold.jsonl",
