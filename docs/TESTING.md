@@ -61,7 +61,7 @@ Run locally:
 
 ```bash
 docker compose up -d --build frontend case-ingest
-docker compose wait case-ingest
+docker compose ps -a case-ingest     # repeat until it shows "Exited (0)": the seed job is done
 cd src/frontend-app && npm ci && npx playwright install chromium && npm run test:e2e
 ```
 

@@ -123,7 +123,14 @@ jobs:
         run: docker compose up -d --build frontend case-ingest
       - name: Wait for the seed job and the app
         run: |
-          docker compose wait case-ingest
+          # `docker compose wait` errors out ("no containers") if the seed job has already exited, so poll instead
+          for i in $(seq 1 120); do
+            [ "$(docker compose ps -a case-ingest --format '{{.State}}')" = exited ] && break
+            sleep 5
+          done
+          code=$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq case-ingest)")
+          echo "case-ingest finished with exit code $code"
+          [ "$code" = 0 ] || { docker compose logs case-ingest; exit 1; }
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ready && break; sleep 5; done
           curl -fsS http://localhost:8080/ > /dev/null
           curl -fsS http://localhost:8002/stats
