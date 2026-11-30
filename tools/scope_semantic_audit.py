@@ -20,7 +20,6 @@ cosine is strong evidence and a low one is weak evidence of difference.
 import argparse
 import json
 import sys
-from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

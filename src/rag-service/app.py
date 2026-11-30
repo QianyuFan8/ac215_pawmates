@@ -8,6 +8,7 @@ import re
 import threading
 import time
 
+from chromadb.errors import InvalidCollectionException, NotFoundError
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
@@ -85,8 +86,14 @@ def extractive_answer(question: str, passages: list[dict]) -> str:
 def ensure_ready():
     """The collection is filled by the data-processor container (kb-preprocess -> kb-embed-load). This service only
     reads it, and refuses to answer if it is empty or was embedded with a different model than queries use."""
-    c = vectordb.collection()
-    if c.count() == 0:
+    try:
+        c = vectordb.collection()
+        n = c.count()
+    except (InvalidCollectionException, NotFoundError):   # the knowledge base was reloaded while we were running
+        log.info("collection %s was recreated: reopening it", vectordb.COLLECTION)
+        c = vectordb.collection(refresh=True)
+        n = c.count()
+    if n == 0:
         raise HTTPException(503, "knowledge base is empty: run the data-processor jobs (kb-preprocess, kb-embed-load)")
     built_with = (c.metadata or {}).get("embed_model")
     if built_with and built_with != vectordb.EMBED_MODEL_NAME:

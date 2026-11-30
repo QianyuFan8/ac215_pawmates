@@ -17,7 +17,7 @@ Several caregivers per pet (msg["user_id"] = the note's author):
 """
 import copy
 from contextlib import nullcontext
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Protocol
 
 from . import extract as ex

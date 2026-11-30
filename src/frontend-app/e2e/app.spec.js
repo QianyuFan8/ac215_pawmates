@@ -1,0 +1,92 @@
+// System tests: browser -> nginx (bp-frontend) -> FastAPI (bp-api) -> Postgres / bp-rag -> ChromaDB.
+// The stack runs offline (no LLM key, no Speech-to-Text): the agent uses its rule-based extractor and Ask
+// answers extractively from the retrieved passages, so the results are deterministic enough to assert on.
+import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#profile b").first()).toHaveText("Mimi");   // seeded by case-ingest; Rita is the default demo user
+});
+
+const openTab = (page, name) => page.locator(`nav button[data-tab="${name}"]`).click();
+
+test("home shows the pet, its caregivers and the seeded timeline", async ({ page }) => {
+  await expect(page.locator("#profile")).toContainText(/chronic kidney disease/i);
+  await expect(page.locator("#timeline .ev").first()).toBeVisible();
+  await expect(page.locator("#usersel")).toBeVisible();                   // demo caregiver switcher
+});
+
+test("record a typed note: the agent answers and the note is listed as waiting", async ({ page }) => {
+  await openTab(page, "record");
+  const note = `She vomited a hairball this morning (e2e ${Date.now()})`;
+  await page.fill("#typed", note);
+  await page.click("#sendtext");
+  const out = page.locator("#agentout");
+  await expect(out).toContainText("You said");
+  await expect(out).toContainText("e2e");
+  await expect(out.locator(".tag").first()).toBeVisible();                // the agent's decision
+  await expect(out).not.toContainText("Something went wrong");
+  await expect(page.locator("#pending")).not.toContainText("Something went wrong");
+});
+
+test("ask a care question: cited answer with sources", async ({ page }) => {
+  await openTab(page, "ask");
+  await page.fill("#question", "How can I get my cat with kidney disease to drink more water?");
+  await page.click("#askbtn");
+  const answer = page.locator("#chat .bubble.bot").last();
+  await expect(answer).not.toContainText("Searching the care library");
+  await expect(answer).not.toContainText("Something went wrong");
+  await expect(answer).toContainText("[1]");
+  await expect(answer.locator("a[href^='http']").first()).toBeVisible(); // the cited source
+});
+
+test("ask an emergency question: referral instead of an answer", async ({ page }) => {
+  await openTab(page, "ask");
+  await page.fill("#question", "My cat collapsed and had a seizure, what do I do?");
+  await page.click("#askbtn");
+  await expect(page.locator("#chat .bubble.bot").last()).toContainText("emergency");
+});
+
+test("visit report for the seeded period, with PDF export", async ({ page }) => {
+  await openTab(page, "report");
+  await page.click("#mkreport");
+  const rep = page.locator("#reportout");
+  await expect(rep).toContainText("Export PDF");
+  await expect(rep.locator("a.cite").first()).toBeVisible();              // lines cite caregiver notes
+  const href = await rep.locator("a[href$='.pdf']").getAttribute("href");
+  const pdf = await page.request.get(href);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toContain("application/pdf");
+});
+
+test("groups: recommended groups load", async ({ page }) => {
+  await openTab(page, "groups");
+  await expect(page.locator("#grec .card").first()).toBeVisible();
+});
+
+test("error state: a failing Ask shows a readable error, not a frozen spinner", async ({ page }) => {
+  await page.route("**/api/ask", (r) => r.fulfill({ status: 503, contentType: "application/json",
+    body: JSON.stringify({ detail: "The care library is unavailable: ConnectError" }) }));
+  await openTab(page, "ask");
+  await page.fill("#question", "How much water should my cat drink?");
+  await page.click("#askbtn");
+  const bot = page.locator("#chat .bubble.bot").last();
+  await expect(bot).toContainText("Something went wrong");
+  await expect(bot).toContainText("503");
+  await expect(page.locator("#askbtn")).toBeEnabled();                    // the button is usable again
+});
+
+test("error state: the API is down on load -> retry button", async ({ page }) => {
+  await page.route("**/api/me", (r) => r.fulfill({ status: 500, body: "boom" }));
+  await page.goto("/");
+  await expect(page.locator("#profile")).toContainText("Something went wrong", { timeout: 30_000 });
+  await page.unroute("**/api/me");
+  await page.click("#retryhome");
+  await expect(page.locator("#profile b").first()).toHaveText("Mimi");
+});
+
+test("layout fits the screen: no horizontal scrolling, bottom navigation visible", async ({ page }) => {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(page.locator("nav")).toBeVisible();
+});

@@ -1,0 +1,11 @@
+# Lint for every Python service and tool (CI: `uvx ruff check .`).
+target-version = "py311"
+line-length = 120
+extend-exclude = ["**/trained", "**/runs", "artifacts"]
+
+[lint]
+# pycodestyle errors (E4/E7/E9), pyflakes (F), and import order is left to each file.
+select = ["E4", "E7", "E9", "F"]
+# The code base deliberately writes short paired statements on one line ("s = ...; e = ...") and uses
+# single-letter names like `l` in small comprehensions; these are style, not bugs.
+ignore = ["E702", "E741"]

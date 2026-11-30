@@ -82,9 +82,13 @@ def client(retries: int = 30):
     return _client
 
 
-def collection(reset: bool = False, metadata: dict | None = None):
+def collection(reset: bool = False, metadata: dict | None = None, refresh: bool = False):
+    """The collection handle, cached. refresh=True looks it up again: the kb-load job deletes and recreates the
+    collection, and a handle to the old one then fails with InvalidCollectionException until it is reopened."""
     global _coll, _coll_owner
     c = client()
+    if refresh:
+        _coll = None
     if reset:
         try:
             c.delete_collection(COLLECTION)

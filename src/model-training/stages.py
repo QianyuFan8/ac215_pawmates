@@ -134,7 +134,7 @@ def stage_prepare(args) -> int:
 
     splits = {s: train.read_split(s) for s in PIPELINE_SPLITS}
     counts = {s: len(rows) for s, rows in splits.items()}
-    print(f"  splits preserved as committed: " + "  ".join(f"{s} {n}" for s, n in counts.items()))
+    print("  splits preserved as committed: " + "  ".join(f"{s} {n}" for s, n in counts.items()))
 
     # The splits are read, never re-derived. scope_build.py assigns whole near-duplicate clusters to a
     # split; re-splitting here would silently undo that and leak paraphrases across the boundary.

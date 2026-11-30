@@ -202,7 +202,8 @@ def newsletter(zip: str | None = None, radius: int = 10, user: dict = Me):
     try:
         items = _fetch_news(zip_code, radius)
     except Exception as e:  # offline / API down -> fallback file
-        import json, os
+        import json
+        import os
         fp = os.path.join(config.DATA_DIR, "newsletter_fallback.json")
         items = json.load(open(fp)) if os.path.exists(fp) else []
         return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "fallback": True,

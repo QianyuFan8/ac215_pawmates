@@ -1,4 +1,8 @@
-# CI: every push and pull request runs the checks below (no GCP access needed).
+# CI: every push and pull request runs the jobs below (no GCP access needed). docs/TESTING.md explains them.
+#   lint      ruff (Python, all services and tools) + ESLint (frontend and e2e tests)
+#   test      data checks + unit tests per container; API and RAG with a coverage gate (>= 50%)
+#   db-tests  integration tests and migrations against a throwaway Postgres
+#   e2e       builds every image, starts the whole stack with docker compose, runs Playwright in a browser
 # Deployment to Cloud Run is manual, like the course tutorial: src/deployment/deploy_cloudrun.sh (DEPLOY.md).
 name: ci
 
@@ -8,6 +12,19 @@ on:
   workflow_dispatch:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: ruff (Python lint, config in ruff.toml)
+        run: uvx ruff@0.8.6 check .
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: src/frontend-app/package-lock.json}
+      - name: ESLint (frontend + e2e tests)
+        working-directory: src/frontend-app
+        run: npm ci && npm run lint
+
   test:
     runs-on: ubuntu-latest
     steps:
@@ -32,8 +49,26 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       - name: Unit tests (each container's tests/ folder)
         run: |
-          for S in data-collector data-processor rag-service api-service deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
+          for S in data-collector data-processor deployment model-training workflow; do
+            (cd src/$S && uv run pytest -q --junitxml=$GITHUB_WORKSPACE/reports/$S.xml)
+          done
           bash src/frontend-app/tests/check_static.sh
+      - name: API and RAG tests with coverage (fails under 50%, see [tool.coverage] in their pyproject.toml)
+        run: |
+          (cd src/api-service && uv run pytest -q --cov=app --cov-report=term --cov-report=xml:coverage.xml --junitxml=$GITHUB_WORKSPACE/reports/api-service.xml)
+          (cd src/rag-service && uv run pytest -q --cov=. --cov-report=term --cov-report=xml:coverage.xml --junitxml=$GITHUB_WORKSPACE/reports/rag-service.xml)
+      - name: Test results and coverage on the run page
+        if: always()
+        run: python tools/ci_summary.py --title "Unit tests and coverage" --junit reports/*.xml --coverage src/api-service/coverage.xml src/rag-service/coverage.xml
+      - name: Keep the test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: |
+            reports/
+            src/api-service/coverage.xml
+            src/rag-service/coverage.xml
       - name: The Vertex AI pipeline still compiles (offline; the image tag is not resolved)
         run: (cd src/workflow && uv run python pipeline.py compile --image ci-compile-check:0 --out /tmp/scope_pipeline.yaml)
 
@@ -62,7 +97,10 @@ jobs:
       - name: Database integration tests (isolated scratch database)
         env:
           TEST_DATABASE_URL: postgresql://betterpaws:betterpaws@localhost:5432/betterpaws_test
-        run: cd src/api-service && uv run pytest tests/integration -q
+        run: cd src/api-service && uv run pytest tests/integration -q --junitxml=$GITHUB_WORKSPACE/reports/integration-db.xml
+      - name: Test results on the run page
+        if: always()
+        run: python tools/ci_summary.py --title "Integration tests (Postgres)" --junit reports/integration-db.xml
       - name: Migrations apply cleanly to an empty database, and again (idempotent)
         env:
           DATABASE_URL: postgresql://betterpaws:betterpaws@localhost:5432/betterpaws_test
@@ -73,3 +111,49 @@ jobs:
           uv run python -m app.scripts.migrate --check
           uv run python -m app.scripts.migrate            # second run must be a no-op
           uv run python -m app.scripts.migrate --check
+
+  # System tests: the same `docker compose up` a developer runs, then a real browser (desktop and phone sizes)
+  # clicks through Record, Ask, Report and Groups. Offline: no LLM key, no Speech-to-Text, local storage.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build every image and start the stack (data jobs, rag, api, case-ingest seed, frontend)
+        run: docker compose up -d --build frontend case-ingest
+      - name: Wait for the seed job and the app
+        run: |
+          docker compose wait case-ingest
+          for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ready && break; sleep 5; done
+          curl -fsS http://localhost:8080/ > /dev/null
+          curl -fsS http://localhost:8002/stats
+      - uses: astral-sh/setup-uv@v5
+      - name: API integration tests over HTTP against the running stack (no Gemini offline)
+        working-directory: src/api-service
+        env: {API_URL: "http://localhost:8000", EXPECT_LLM: "0"}
+        run: uv run pytest -q tests/integration/test_live_api.py --junitxml=$GITHUB_WORKSPACE/reports/integration-live-api.xml
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: src/frontend-app/package-lock.json}
+      - name: Playwright
+        working-directory: src/frontend-app
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Test results on the run page
+        if: always()
+        run: python3 tools/ci_summary.py --title "System tests (docker compose + Playwright)" --junit reports/integration-live-api.xml reports/e2e-playwright.xml
+      - name: Keep the reports (Playwright HTML report with screenshots and traces of failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: system-test-reports
+          path: |
+            reports/
+            src/frontend-app/playwright-report/
+      - name: Container logs
+        if: failure()
+        run: docker compose ps -a && docker compose logs --no-color --tail=200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

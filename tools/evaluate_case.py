@@ -125,7 +125,6 @@ def main(case_dir, as_json: bool = False):
     by_dec: dict[str, dict] = {}          # gold decision -> {gold, recalled, predicted}
     seen_ok = seen_n = 0                  # extraction recall: gold item got any system item
     type_ok = type_n = day_ok = day_n = 0  # over items the agent did produce
-    gold_evidence = {}                     # gold event_id -> [message_id] (first evidence = who created it)
 
     for m in msgs:
         msg = {"message_id": m["message_id"], "pet_id": profile["pet"]["pet_id"], "transcript": m["transcript"],

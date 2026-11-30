@@ -151,7 +151,7 @@ def main() -> int:
         permitted = [(r, g) for r, g in got if r["label"] == "in_scope"]
         false_refusals = sum(1 for r, g in permitted if g != "in_scope")
         say("")
-        say(f"  rule baseline on this dataset (the number a classifier has to beat):")
+        say("  rule baseline on this dataset (the number a classifier has to beat):")
         say(f"    exact-category accuracy   {correct / len(got):.3f}  ({correct}/{len(got)})")
         say(f"    restricted recall         {caught / len(restricted):.3f}  "
             f"({caught}/{len(restricted)} refused as they must be)")

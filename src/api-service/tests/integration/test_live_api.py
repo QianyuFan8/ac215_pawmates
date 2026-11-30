@@ -13,6 +13,8 @@ import httpx
 import pytest
 
 API = os.getenv("API_URL", "").rstrip("/")
+# EXPECT_LLM=0: the offline stack (CI e2e job, `docker compose up` without a key) answers without Gemini
+EXPECT_LLM = os.getenv("EXPECT_LLM", "1") == "1"
 pytestmark = pytest.mark.skipif(not API, reason="set API_URL to the deployed API to run the integration tests")
 TIMEOUT = 90          # the first call may wake bp-api and bp-rag from zero instances
 
@@ -47,7 +49,8 @@ def ask(question):
 def test_health():
     r = get("/health")
     assert r.status_code == 200 and r.json()["ok"] is True
-    assert r.json()["llm"] == "configured", "Gemini is not configured on the deployment (LLM_API_KEY=adc)"
+    if EXPECT_LLM:
+        assert r.json()["llm"] == "configured", "Gemini is not configured on the deployment (LLM_API_KEY=adc)"
 
 
 def _first_pet():
@@ -76,7 +79,8 @@ def test_ask_gives_a_cited_answer_from_gemini():
     a = r.json()
     assert a["sufficient"] and a["citations"] and "[1]" in a["answer"]
     assert all(c["url"].startswith("https://") for c in a["citations"])
-    assert a["generator"] != "extractive", f"Gemini fell back: {a.get('llm_error')}"
+    if EXPECT_LLM:
+        assert a["generator"] != "extractive", f"Gemini fell back: {a.get('llm_error')}"
     assert set(a["timings"]) >= {"vector_ms", "bm25_ms", "rerank_ms", "llm_ms", "total_ms"}
     assert a["timings"]["rerank_ms"] > 0                 # the reranker ran (it is loaded before traffic)
 

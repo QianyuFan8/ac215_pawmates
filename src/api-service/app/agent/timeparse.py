@@ -158,7 +158,8 @@ def when_text(start, end, certainty, tz=None) -> str:
     if tz:
         s = s.astimezone(tz); e = e.astimezone(tz) if e else None
     day = f"{s:%a %b} {s.day}"
-    hm = lambda d: (f"{d:%I}".lstrip("0") + (f":{d:%M}" if d.minute else ""))
+    def hm(d):
+        return f"{d:%I}".lstrip("0") + (f":{d:%M}" if d.minute else "")
     if certainty == "day" or (e and e - s >= timedelta(hours=23)):
         return day
     if certainty in ("exact", "approx") or not e:

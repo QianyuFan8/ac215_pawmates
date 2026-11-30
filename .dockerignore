@@ -15,3 +15,4 @@ docs
 # tools/ stays in the context: src/model-training/Dockerfile copies the two dataset
 # checks out of it, so `stages.py prepare` can gate on the same checks CI runs.
 /*.md
+**/node_modules
