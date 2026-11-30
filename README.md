@@ -25,6 +25,13 @@ The web app opens on a sign-in page with two ways in:
 See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.html) and
 [terms of service](https://bp-frontend-6yhcjibbna-uc.a.run.app/terms.html).
 
+## Milestone 4 deliverables: where to find them
+
+| Requirement | Where |
+|---|---|
+| Design document: user flow, solution and technical architecture, data flow, sequence diagrams, API contract, code organization | [docs/DESIGN.md](docs/DESIGN.md) |
+| CI (lint, unit, integration, e2e on every push and PR), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), e2e tests [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
+
 ## Milestone 3 deliverables: where to find them
 
 | Requirement | Where |

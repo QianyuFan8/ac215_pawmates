@@ -1,0 +1,496 @@
+# BetterPaws: Application Design Document (Milestone 4)
+
+BetterPaws helps the people who care for a chronically ill cat keep one shared, trustworthy record. A caregiver
+speaks or types a short note ("she threw up after breakfast"), an agent turns it into a structured event and
+reconciles it with what other caregivers already logged, and the app produces a cited visit report for the vet.
+A RAG assistant answers general care questions from a curated library, and support groups connect owners of
+cats with the same conditions.
+
+Contents
+
+1. [User flow and wireframes](#1-user-flow-and-wireframes)
+2. [Solution architecture](#2-solution-architecture)
+3. [Technical architecture](#3-technical-architecture)
+4. [Data flow](#4-data-flow)
+5. [Sequence diagrams](#5-sequence-diagrams)
+6. [API contract](#6-api-contract)
+7. [Code organization](#7-code-organization)
+8. [Design decisions](#8-design-decisions)
+
+The architecture slides in the Milestone 4 presentation show sections 2 and 3 in the course template layout.
+The diagrams below are the same architecture in Mermaid, so they render on GitHub and stay next to the code.
+
+---
+
+## 1. User flow and wireframes
+
+The frontend is a mobile-first web app (one 640 px column, bottom navigation, dark mode). It works in any phone
+browser, so the QR code on the poster opens it directly; no app store install.
+
+```mermaid
+flowchart TD
+    A["Open link or scan QR code"] --> B{"Signed in?"}
+    B -- no --> C["Sign-in page<br/>Google or demo caregiver"]
+    C --> D
+    B -- yes --> D["Home<br/>pet card, caregivers, timeline"]
+    D -- "no pet yet" --> P["Add a pet<br/>name + conditions"] --> D
+    D --> R["Record<br/>voice or text note"]
+    D --> RP["Report<br/>pick a date range"]
+    D --> ASK["Ask<br/>care question"]
+    D --> G["Groups<br/>recommended by condition"]
+    R --> AG{"Agent decision"}
+    AG -- "duplicate" --> AUTO["Added to existing event"]
+    AG -- "new / supplement / correction" --> CF["Confirm card<br/>Confirm or Discard"]
+    AG -- "clarify" --> Q["Agent asks back<br/>'Which day did this happen?'"] --> R
+    AG -- "conflict with another caregiver" --> PEND["Pending item assigned<br/>to that caregiver"]
+    CF --> TL["Timeline updated, new version"]
+    AUTO --> TL
+    PEND --> TL
+    RP --> PDF["Cited summary + PDF download"]
+    ASK --> ANS["Answer with [1] [2] citations<br/>or a vet referral"]
+    G --> CHAT["Group chat, report a message"]
+```
+
+**Wireframes (Milestone 1 mock-up).** The six screens of the design: Home and pet profile with the care team,
+Record & Confirm, Visit report, Ask BetterPaws, Support groups and the newsletter tab.
+
+<img src="screenshots/mockup.png" alt="BetterPaws mock-up: Home, Record and Confirm, Visit Report, Ask, Support Groups, Newsletter" width="100%">
+
+**Built screens (Milestone 2/3), in the order of the primary flow.** A caregiver records a note, the agent asks
+back when something is unclear, the confirmed events feed the visit report, and Ask answers general questions
+with sources.
+
+| 1. Record: the agent asks back | 2. Report with citations to notes | 3. Ask: cited answer | 4. Groups by condition | 5. Local newsletter |
+|---|---|---|---|---|
+| <img src="screenshots/04_app_record.png" width="160" alt="Record screen"> | <img src="screenshots/05_app_report.png" width="160" alt="Report screen"> | <img src="screenshots/06_app_ask.png" width="160" alt="Ask screen"> | <img src="screenshots/07_app_groups.png" width="160" alt="Groups screen"> | <img src="screenshots/08_app_newsletter.png" width="160" alt="Newsletter screen"> |
+| "She threw up the other day" → *Which day did this happen?* | `[m01][m03]` open the caregiver's note | `[1]`–`[3]` and the source list | scored by the pet's conditions | by ZIP code and radius |
+
+What changed from the mock-up: photos were left out (voice and text only), "Same episode / New episode" became
+the agent's six decisions with Confirm / Discard, and access control moved from a settings sheet to the
+Caregivers card on Home with invite codes.
+
+**Screen states**
+
+| Screen | What the user does | Loading / empty / error states |
+|---|---|---|
+| Sign in | Google sign-in, or pick a seeded demo caregiver | Error box when the auth config cannot load |
+| Home | See the pet, caregivers and their roles, the confirmed timeline; invite a caregiver; accept an invite | "No pet yet" form; empty timeline message |
+| Record | Hold to record or type a note; answer the agent's follow-up; confirm or discard proposals | Spinner while transcribing and extracting (up to 60 s); toast on STT or agent failure; "type the note instead" when voice is off |
+| Report | Pick a date range, get a summary whose lines cite the notes, download the PDF | Spinner; "no events in this period" |
+| Ask | Ask a general care question, read a cited answer and its sources | Spinner; 504 timeout and 503 unavailable shown as friendly messages; emergency and dosing questions get a referral instead of an answer |
+| Groups | Join recommended groups, chat, report a message; local newsletter by ZIP | Empty group list; spinner on newsletter |
+
+---
+
+## 2. Solution architecture
+
+Three layers, as in the course template (L12): the **process** people perform, the code **execution** blocks
+that serve it, and the **state** kept over the app's life. Labels on the arrows are the protocols between layers
+and blocks. There are no notebooks: data work runs as containerized pipeline steps from the command line.
+
+<img src="screenshots/solution_arch.png" alt="Solution architecture: process, execution and state layers" width="100%">
+
+<details>
+<summary>Text version of the diagram (Mermaid)</summary>
+
+```mermaid
+flowchart TB
+    PEOPLE["<b>Process</b><br/>Develop app (developers) &nbsp;|&nbsp; AI/ML tasks (data scientists) &nbsp;|&nbsp; Record notes, view reports, ask (caregivers)"]
+    subgraph EXEC["Execution (code)"]
+        direction LR
+        subgraph ML["ML pipelines"]
+            COL["Data collector"] --> PROC["Data processor"] --> TRN["Model training<br/>scope classifier"] --> EVL["Evaluate · deploy"]
+        end
+        subgraph APP["App"]
+            FE["Frontend<br/>web app: Record · Report · Ask"]
+            BE["Backend<br/>API service · Reconcile agent<br/>RAG service · Vector DB"]
+            AI["AI services (LLM)<br/>Gemini · Speech-to-Text"]
+            FE <-->|"HTTPS · /api"| BE
+            BE <-->|HTTPS| AI
+        end
+        EVL -->|"model · KB"| BE
+    end
+    STATE[("<b>State (source, data, models)</b><br/>Source control: GitHub &nbsp;|&nbsp; Artifact Registry: images &nbsp;|&nbsp; Data store: Cloud SQL, Cloud Storage<br/>Knowledge base: ChromaDB &nbsp;|&nbsp; Experiments: W&B, models")]
+    PEOPLE -->|"caregivers: HTTPS · data scientists: CLI + automation · developers: git push, CI"| EXEC
+    EXEC <-->|"protocol specific: SQL · HTTPS · object storage"| STATE
+```
+
+</details>
+
+| Layer | Blocks |
+|---|---|
+| Process | Tasks people do, named as in the course template: develop app, AI/ML tasks, and record / view reports / ask. Developers build, test and deploy; data scientists curate data, train and evaluate; caregivers record notes, read reports and ask questions |
+| Execution | Frontend (single-page web app); Backend (API service, Record & Reconcile agent, RAG service, vector DB); ML pipelines (collect, process, train, evaluate against a gate, deploy the scope classifier; the knowledge base ships inside the ChromaDB image); AI services (Gemini, Speech-to-Text) |
+| Between layers | Caregivers reach the frontend over HTTPS; data scientists run the pipelines from the CLI; developers push to GitHub, where CI runs, which goes straight to source control. Execution to state is protocol specific: SQL to Cloud SQL, HTTPS to Cloud Storage and the registries, HTTP to ChromaDB |
+| State | GitHub (code), Artifact Registry (images), Cloud SQL and Cloud Storage (records, audio, reports, pipeline artifacts), ChromaDB (knowledge base), W&B (experiments, model artifacts) |
+
+---
+
+## 3. Technical architecture
+
+From development to deployment, laid out like the course template (people on top, Google Cloud below), with the protocol and port on every connection. Production runs on Google Cloud
+in `us-central1`; locally, `docker compose up` runs the same containers on the same ports (Postgres instead of
+Cloud SQL; `STORAGE_BACKEND=local` stores files in a folder instead of Cloud Storage).
+
+<img src="screenshots/technical_arch.png" alt="Technical architecture: developers and users, Vertex AI, Artifact Registry, Cloud Run, Cloud SQL and Cloud Storage" width="100%">
+
+<details>
+<summary>Text version of the diagram (Mermaid)</summary>
+
+```mermaid
+flowchart TB
+    WB["Weights & Biases<br/>experiments · models"]
+    DEVS["Developers / data scientists<br/>IDE · CLI (uv) · containers (Docker) · browser"]
+    GH["GitHub<br/>source · Actions CI"]
+    USER["Users<br/>browser · phone or laptop"]
+    DEVS -- "git push" --> GH
+    subgraph GCP["Google Cloud · us-central1"]
+        VX["Vertex AI Pipelines<br/>data collector → data processor →<br/>model training → evaluate (gate) → model deploy<br/>(scope classifier: all five steps;<br/>RAG data: ends at the gate)"]
+        AR["Artifact Registry<br/>Cloud Run: frontend, api, rag, chroma<br/>Vertex: data-collector, data-processor,<br/>model-training<br/>tag = git commit"]
+        GEM["Gemini + Speech-to-Text"]
+        GCS[("Cloud Storage<br/>audio, PDF reports,<br/>artifacts, models")]
+        subgraph RUN["Cloud Run"]
+            JOBS["Jobs<br/>migrate · seed · kb-load"]
+            FE["bp-frontend<br/>nginx :8080"] -- "/api/ · HTTP 8000" --> API["bp-api<br/>FastAPI :8000"]
+            API -- "HTTPS + ID token" --> RAG["bp-rag<br/>FastAPI :8002"]
+            RAG -- "HTTP 8000" --> CH["bp-chromadb :8000<br/>KB in the image"]
+        end
+        SQL[("Cloud SQL<br/>PostgreSQL :5432")]
+    end
+    OPS["Secret Manager · Monitoring<br/>(used by every GCP service)"]
+    DEVS <-- "HTTPS 443 · submit pipelines" --> VX
+    DEVS -- "docker push" --> AR
+    USER <-- "HTTPS 443" --> FE
+    VX -. "runs logged" .-> WB
+    AR -- "pull · 443" --> VX
+    AR -- "pull · HTTPS 443" --> RUN
+    API -- "HTTPS 443" --> GEM
+    RAG -- "HTTPS 443" --> GEM
+    VX <-- "HTTPS 443" --> GCS
+    API <-- "HTTPS 443" --> GCS
+    API -- "SQL :5432" --> SQL
+```
+
+</details>
+
+| Component | Technology | Port (local = Cloud Run) |
+|---|---|---|
+| bp-frontend | nginx serving static HTML/JS/CSS, proxies `/api/` to bp-api | 8080 |
+| bp-api | FastAPI, psycopg pool, Google Cloud Storage and Speech clients, OpenAI-compatible client for Gemini | 8000 |
+| bp-rag | FastAPI, hybrid retrieval (vector + BM25, RRF, cross-encoder rerank), Gemini generation | 8002 |
+| bp-chromadb | ChromaDB 0.6.3, collection `care_kb`, MiniLM embeddings | 8000 (8001 on the host locally) |
+| Database | PostgreSQL 16 (Cloud SQL in production) | 5432 |
+| Pipelines | Kubeflow Pipelines on Vertex AI, images from Artifact Registry | n/a |
+
+Security: services run under their own service accounts (no JSON keys); bp-rag and bp-chromadb are private and
+only accept Google ID tokens from the caller's service account; the database URL, LLM key and session key live in
+Secret Manager; Cloud Storage buckets are private and audio is streamed through the API.
+
+---
+
+## 4. Data flow
+
+### 4.1 End to end
+
+From the raw sources to the screen, one box per stage, each naming the container or service that does
+the work. Care pages and scope questions are processed offline (Vertex AI pipelines or the compose jobs);
+caregiver notes and questions run through the same stages on every request. Section 4.2 shows which box feeds
+which.
+
+```mermaid
+flowchart LR
+    ING["<b>1. Ingestion</b><br/>vetted care pages (32)<br/>caregiver voice / text notes<br/>labeled scope questions"]
+    PRE["<b>2. Preprocessing</b><br/>data-collector: validate, snapshot<br/>data-processor: chunk, embed<br/>Speech-to-Text: transcript<br/>model-training: embed, split"]
+    STO[("<b>3. Storage</b><br/>ChromaDB: 223 chunks<br/>Cloud SQL: notes, events<br/>Cloud Storage: audio, PDFs<br/>W&B: model artifacts")]
+    INF["<b>4. Model / inference</b><br/>bp-rag: retrieval, rerank, Gemini<br/>agent: extract, reconcile<br/>report builder: cited summary"]
+    API["<b>5. API</b><br/>bp-api FastAPI<br/>/api/ask, /observations,<br/>/pending, /reports"]
+    FE["<b>6. Frontend</b><br/>bp-frontend (nginx)<br/>Record, Report, Ask"]
+    ING --> PRE --> STO --> INF --> API --> FE
+    FE -. "new notes and questions" .-> API
+```
+
+The scope classifier (labeled questions → model-training → artifacts) is trained in the Vertex pipeline and evaluated
+against the rule-based scope check; the pipeline's last step deploys it to the RAG service only if it passes the gate.
+Until that deploy step lands, production uses the rules (see section 8). The RAG data pipeline stops at its retrieval
+gate: the knowledge base reaches production inside the ChromaDB image, built by `deploy_cloudrun.sh`.
+
+### 4.2 The three flows in detail
+
+The **knowledge flow** builds the care library offline, the **care-record flow** runs on every note a caregiver
+records, and the **scope classifier** flow trains the model.
+
+```mermaid
+flowchart LR
+    subgraph KB["Knowledge flow (offline, Vertex AI RAG pipeline)"]
+        SRC["32 vetted sources<br/>knowledge_base/docs/*.md"] --> C1["data-collector<br/>validate, snapshot id"]
+        C1 --> C2["data-processor: chunk<br/>by heading, 900 chars"]
+        C2 --> C3["data-processor: embed + load<br/>MiniLM 384-d"]
+        C3 --> V[("ChromaDB care_kb<br/>223 chunks")]
+        C3 --> EV["retrieval eval<br/>42 gold questions"]
+    end
+    subgraph REC["Care-record flow (online, per note)"]
+        N["Voice or text note"] --> AU[("Cloud Storage<br/>raw audio")]
+        N --> T["Speech-to-Text<br/>transcript + confidence"]
+        T --> M[("messages")]
+        M --> X["Extract<br/>Gemini JSON or rules"]
+        X --> H["History query<br/>events in the time window"]
+        H --> D["Decide<br/>new, duplicate, supplement,<br/>correction, conflict, clarify"]
+        D --> PA[("pending_actions")]
+        PA -- "caregiver confirms" --> E[("events + event_versions<br/>+ event_evidence")]
+        D -- "duplicate" --> E
+        E --> RPT["Visit report<br/>cited summary"] --> PDF[("Cloud Storage<br/>PDF")]
+    end
+    subgraph TRAIN["Scope classifier (offline, Vertex AI training pipeline)"]
+        QS["Labeled questions"] --> EMB["MiniLM embeddings"] --> TR["Train + evaluate<br/>rules vs model vs hybrid"] --> ART[("scope_model.json<br/>results.json")]
+        TR -.-> WB2["W&B"]
+    end
+    Q["Ask question"] --> SC["Scope check"] --> RET["Hybrid retrieval"] --> V
+    RET --> GEN["Gemini answer with citations"] --> CT[("chat_turns")]
+```
+
+Every stored object carries its lineage: a confirmed event links to the message(s) and quotes that support it
+(`event_evidence`), every change is a new row in `event_versions` with who made it, and the vector collection
+records the knowledge-base snapshot id, the embedding model and the chunker version.
+
+---
+
+## 5. Sequence diagrams
+
+### 5.1 Record a voice note
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CG as Caregiver
+    participant FE as bp-frontend
+    participant API as bp-api
+    participant GCS as Cloud Storage
+    participant STT as Speech-to-Text
+    participant LLM as Gemini
+    participant DB as Cloud SQL
+
+    CG->>FE: Hold to record, release
+    FE->>API: POST /api/pets/{pet_id}/observations/audio (multipart)
+    API->>DB: check caller is editor of this pet
+    API->>GCS: store raw audio
+    API->>STT: transcribe with pet names as phrase hints
+    STT-->>API: transcript, confidence, low-confidence words
+    API->>DB: INSERT messages
+    alt note names another pet
+        API-->>FE: status wrong_pet + question
+    else
+        API->>LLM: extract events as JSON
+        LLM-->>API: event type, time, attributes
+        API->>DB: history for the time window (under a per-pet lock)
+        API->>API: decide new / duplicate / supplement / correction / conflict / clarify
+        API->>DB: INSERT pending_actions (or commit a duplicate)
+        API-->>FE: transcript + items with question and options
+    end
+    FE-->>CG: Confirm card or follow-up question
+    CG->>FE: Tap Confirm
+    FE->>API: POST /api/pets/{pet_id}/pending/{pending_id} {"choice":"confirm"}
+    API->>DB: new event version + evidence, close pending
+    API-->>FE: committed event
+    FE-->>CG: Timeline shows the event
+```
+
+If Gemini is unavailable, extraction falls back to rules and logs `llm_fallback`; if Speech-to-Text fails, the
+API returns 502 and the frontend asks the caregiver to type the note.
+
+### 5.2 Ask a care question
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor CG as Caregiver
+    participant FE as bp-frontend
+    participant API as bp-api
+    participant RAG as bp-rag
+    participant CH as bp-chromadb
+    participant LLM as Gemini
+    participant DB as Cloud SQL
+
+    CG->>FE: "Can a CKD cat eat normal wet food?"
+    FE->>API: POST /api/ask {"question": ...}
+    API->>RAG: POST /answer (Google ID token)
+    RAG->>RAG: scope check (emergency, dosing, diagnosis, treatment change)
+    alt emergency
+        RAG-->>API: "contact your vet now", no citations
+    else in scope or partly out of scope
+        RAG->>CH: vector search (top candidates)
+        RAG->>RAG: BM25 search, RRF fusion, cross-encoder rerank
+        RAG->>RAG: keep passages with cosine >= threshold (max 4)
+        alt no passage good enough
+            RAG-->>API: "not enough information, ask your vet"
+        else
+            RAG->>LLM: system prompt + numbered passages
+            LLM-->>RAG: answer citing [1] [2]
+            RAG->>RAG: renumber citations, add dietary note if needed
+            RAG-->>API: answer, citations, timings
+        end
+    end
+    API->>DB: INSERT chat_turns
+    API-->>FE: answer + citations
+    FE-->>CG: Answer with numbered sources
+```
+
+On a timeout the API returns 504, on any other RAG failure 503; the frontend shows a retry message. If Gemini
+fails, bp-rag still answers extractively from the passages.
+
+### 5.3 Build, test and deploy
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor DEV as Developer
+    participant GH as GitHub
+    participant CI as GitHub Actions
+    participant AR as Artifact Registry
+    participant CR as Cloud Run
+
+    DEV->>GH: git push / pull request
+    GH->>CI: run workflow
+    CI->>CI: compile, unit tests per service, integration tests (Postgres), compose config, pipeline compile
+    CI-->>GH: status check
+    DEV->>AR: deploy_cloudrun.sh build: docker build + push, tag = git commit
+    DEV->>CR: deploy_cloudrun.sh migrate, then deploy each service
+    CR->>CR: new revision, startup probe on /health/ready
+    CR-->>DEV: revision serves 100% traffic (rollback = update-traffic to the old revision)
+```
+
+---
+
+## 6. API contract
+
+The browser talks only to bp-api, through nginx at `/api/`. Interactive docs: `http://localhost:8000/docs`
+(OpenAPI generated by FastAPI). Authentication is a session cookie set by `/api/auth/*`. Per-pet routes check
+the caller's role on that pet: **viewer** to read, **editor** to record, **owner** to manage caregivers.
+
+Errors are JSON `{"detail": "..."}` with these status codes: 400/422 invalid input, 401 not signed in, 403 wrong
+role or waiting for another caregiver, 404 not found or no access, 409 already resolved or stale proposal,
+502 Speech-to-Text failed, 503 dependency unavailable, 504 RAG timeout.
+
+### Health and auth
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/health` | | `{"ok": true, "llm": "configured"}` |
+| GET | `/health/ready` | | `{"ok": true, "db": "ok", "schema": "current"}` or 503 |
+| GET | `/api/auth/config` | | `{"mode": "google", "google_client_id": "...", "demo_login": true}` |
+| POST | `/api/auth/google` | `{"credential": "<Google ID token>"}` | `{"user_id": "..."}` + session cookie |
+| POST | `/api/auth/demo` | `{"user_id": "u_ana"}` | `{"user_id": "u_ana"}` + session cookie |
+| POST | `/api/auth/logout` | | `{"ok": true}` |
+| GET | `/api/me` | | `{"user", "pets", "capabilities": {"voice", "llm"}, "auth_mode", "demo_login"}` |
+| GET | `/api/demo/users` | public | seeded demo caregivers for the user switcher |
+
+### Pets and caregivers
+
+| Method | Path | Role | Request | Response |
+|---|---|---|---|---|
+| GET | `/api/conditions` | signed in | | `[{"code": "FCKD", "name": "..."}]`, one per condition pack (CKD, hyperthyroidism, hypertension, ...) |
+| POST | `/api/pets` | signed in | `{"name": "Mimi", "species": "cat", "condition_codes": ["FCKD"]}` | 201, `{"pet_id", "name", "conditions", "role": "owner"}`; 422 on an unknown code |
+| GET | `/api/pets/{pet_id}` | viewer | | `{"pet", "baselines", "role", "relation", "caregivers"}` |
+| GET | `/api/pets/{pet_id}/caregivers` | viewer | | list of caregivers and roles |
+| PATCH | `/api/pets/{pet_id}/caregivers/{user_id}` | owner | `{"role": "editor"}` | updated caregiver |
+| DELETE | `/api/pets/{pet_id}/caregivers/{user_id}` | owner | | removed |
+| POST | `/api/pets/{pet_id}/invites` | owner | `{"role": "editor", "relation": "pet sitter", "access_until": null, "expires_in_hours": 72}` | 201, `{"invite_id", "code", "role", "relation", "access_until", "expires_at"}` |
+| GET / DELETE | `/api/pets/{pet_id}/invites[/{invite_id}]` | owner | | list / revoke |
+| POST | `/api/invites/accept` | signed in | `{"code": "SEDU-RXBD"}` | joined pet |
+
+### Record and reconcile
+
+| Method | Path | Role | Request | Response |
+|---|---|---|---|---|
+| POST | `/api/pets/{pet_id}/observations/audio` | editor | multipart `file`, optional `reply_to` | `{"transcript", "low_confidence_words", "message_id", "status", "items": [...]}` |
+| POST | `/api/pets/{pet_id}/observations/text` | editor | `{"text": "She threw up after breakfast", "reply_to": null}` | same as above |
+| POST | `/api/pets/{pet_id}/messages/{message_id}/process` | editor | `{"to_pet_id": null}` | runs the agent on a held note |
+| GET | `/api/pets/{pet_id}/pending` | viewer | | open pending items with `question`, `options`, `can_resolve` |
+| POST | `/api/pets/{pet_id}/pending/{pending_id}` | editor | `{"choice": "confirm"}`: confirm or discard for a proposal; keep_existing, use_new or mark_uncertain for a conflict | committed or discarded item |
+| GET | `/api/pets/{pet_id}/timeline?limit=50&offset=0` | viewer | | confirmed events with evidence |
+| GET | `/api/pets/{pet_id}/events/{event_id}/versions` | viewer | | every version with who changed it |
+| GET | `/api/pets/{pet_id}/messages[/{message_id}]` | viewer | | notes and transcripts |
+| GET | `/api/pets/{pet_id}/messages/{message_id}/audio` | viewer | | the audio bytes |
+
+Example observation response (shortened). `status` is `needs_confirmation`, `needs_clarification`,
+`wrong_pet` or a committed state; a `clarify` item carries a `question` and is answered by recording another note
+with `reply_to` set to this `message_id`.
+
+```json
+{"transcript": "She threw up after breakfast",
+ "message_id": "msg_1a2b3c4d", "status": "needs_confirmation",
+ "items": [{"decision": "new", "target_event_id": null, "pending_id": 41,
+            "candidate": {"event_type": "vomiting", "...": "..."}}]}
+```
+
+### Report, Ask, Groups
+
+| Method | Path | Role | Request | Response |
+|---|---|---|---|---|
+| POST | `/api/pets/{pet_id}/reports` | editor | `{"start": "2026-11-01", "end": "2026-11-14"}` | `{"report_id", "markdown", "evidence", "pdf_key"}` |
+| GET | `/api/pets/{pet_id}/reports/{report_id}.pdf` | viewer | | PDF download |
+| POST | `/api/ask` | signed in | `{"question": "..."}` | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope"}` |
+| GET | `/api/groups?search=` and `/api/groups/recommended` | signed in | | groups, scored by the caller's pets' conditions |
+| POST | `/api/groups/{group_id}/join` and `/leave` | signed in | | membership |
+| GET / POST | `/api/groups/{group_id}/messages` | member | `{"body": "..."}` | messages |
+| POST | `/api/groups/messages/{msg_id}/report` | member | | flags a message |
+| GET | `/api/newsletter?zip=02115&radius=25` | signed in | | local pet news |
+
+### Internal: bp-rag (not reachable from the browser)
+
+| Method | Path | Request | Response |
+|---|---|---|---|
+| GET | `/health`, `/stats` | | collection size, retrieval settings |
+| POST | `/answer` | `{"question": "...", "species": "cat", "topic": null}` | `{"answer", "citations", "sufficient", "scope", "generator", "timings": {"vector_ms", "bm25_ms", "rerank_ms", "llm_ms", "total_ms"}}` |
+
+---
+
+## 7. Code organization
+
+One folder per container under `src/`, each with its own `Dockerfile`, `pyproject.toml` + `uv.lock`,
+`README.md` and `tests/`. Shared data and evaluation live at the top level.
+
+```
+.github/workflows/ci.yml     CI on every push and pull request
+docker-compose.yml           local stack: services + one-shot data jobs
+db/init/                     SQL schema and migrations (001-004), seeded groups
+src/
+  frontend-app/              nginx template + public/ (index.html, app.js, style.css)
+  api-service/app/
+    main.py                  FastAPI app, health, error logging middleware
+    routers/                 signin, pets (pets, caregivers, invites, reports), observations, misc (ask, groups, newsletter)
+    agent/                   extract.py, reconcile.py, timeparse.py, pipeline.py, pg_store.py
+    conditions/              condition packs: event types and measurements per disease
+    access.py auth.py signin.py   roles, service-to-service ID tokens, sessions
+    stt.py storage.py llm.py report.py obs.py db.py schema.py
+    scripts/                 seed.py, migrate.py, db_inspect.py
+  rag-service/               app.py (scope check, answer), retrieval.py (BM25, RRF, rerank), vectordb.py, pipeline/
+  chromadb/                  ChromaDB image
+  data-collector/            collect.py, fetch_full_text.py
+  data-processor/            kb.py (chunking), vectordb.py, pipeline/{chunk, embed_load}.py
+  model-training/            scope classifier: train.py, stages.py, scope_model.py, wandb_sync.py
+  workflow/                  Vertex AI Pipelines: pipeline.py, rag_pipeline.py, run scripts, recorded runs
+  deployment/                setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py, VM scripts
+knowledge_base/              32 source documents, sources.csv, retrieval gold set
+data/observations/           13 evaluation cases with gold annotations
+tools/                       data versioning, case evaluation, ASR evaluation
+docs/                        this document, backlog, evaluations, screenshots, brand assets
+```
+
+Dependency direction inside bp-api: `routers` call `agent`, `report`, `storage`, `stt`; `agent` depends only on
+the `Store` protocol, so the same pipeline runs against Postgres in the service (`PgStore`) and in memory for
+offline evaluation (`tools/evaluate_case.py`).
+
+---
+
+## 8. Design decisions
+
+| Decision | Why |
+|---|---|
+| Mobile-first web app, not a native app | One codebase, opens from a QR code with no install, voice capture works in mobile browsers |
+| The agent proposes, the caregiver confirms | Medical history must be trustworthy; only exact duplicates commit automatically |
+| Versioned events with evidence links | Every line of a vet report can be traced back to who said what and when |
+| Separate RAG service | Its own scaling, image and dependencies (ChromaDB client, reranker); private behind ID tokens |
+| Scope check: rules today, rules + trained classifier once the deploy step lands | Rules alone miss most hard phrasings (restricted recall 0.21 on the challenge set, against 0.90 for rules + model). The Vertex pipeline deploys the classifier only after it passes the evaluation gate, and the rules stay as a floor |
+| Hybrid retrieval with a similarity gate | BM25 catches drug and condition names that embeddings miss; the gate makes the app say "I don't know" instead of guessing |
+| Graceful fallbacks | Gemini down: rules or extractive answers; voice off: type the note. Each fallback is logged and alerted on |
+| Cloud Run services + jobs | Scale to zero, per-revision rollback; migrations and data loads run as one-shot jobs |
