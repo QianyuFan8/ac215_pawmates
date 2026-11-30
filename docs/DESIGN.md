@@ -90,33 +90,6 @@ and blocks. There are no notebooks: data work runs as containerized pipeline ste
 
 <img src="screenshots/solution_arch.png" alt="Solution architecture: process, execution and state layers" width="100%">
 
-<details>
-<summary>Text version of the diagram (Mermaid)</summary>
-
-```mermaid
-flowchart TB
-    PEOPLE["<b>Process</b><br/>Develop app (developers) &nbsp;|&nbsp; AI/ML tasks (data scientists) &nbsp;|&nbsp; Record notes, view reports, ask (caregivers)"]
-    subgraph EXEC["Execution (code)"]
-        direction LR
-        subgraph ML["ML pipelines"]
-            COL["Data collector"] --> PROC["Data processor"] --> TRN["Model training<br/>scope classifier"] --> EVL["Evaluate · deploy"]
-        end
-        subgraph APP["App"]
-            FE["Frontend<br/>web app: Record · Report · Ask"]
-            BE["Backend<br/>API service · Reconcile agent<br/>RAG service · Vector DB"]
-            AI["AI services (LLM)<br/>Gemini · Speech-to-Text"]
-            FE <-->|"HTTPS · /api"| BE
-            BE <-->|HTTPS| AI
-        end
-        EVL -->|"model · KB"| BE
-    end
-    STATE[("<b>State (source, data, models)</b><br/>Source control: GitHub &nbsp;|&nbsp; Artifact Registry: images &nbsp;|&nbsp; Data store: Cloud SQL, Cloud Storage<br/>Knowledge base: ChromaDB &nbsp;|&nbsp; Experiments: W&B, models")]
-    PEOPLE -->|"caregivers: HTTPS · data scientists: CLI + automation · developers: git push, CI"| EXEC
-    EXEC <-->|"protocol specific: SQL · HTTPS · object storage"| STATE
-```
-
-</details>
-
 | Layer | Blocks |
 |---|---|
 | Process | Tasks people do, named as in the course template: develop app, AI/ML tasks, and record / view reports / ask. Developers build, test and deploy; data scientists curate data, train and evaluate; caregivers record notes, read reports and ask questions |
@@ -128,50 +101,11 @@ flowchart TB
 
 ## 3. Technical architecture
 
-From development to deployment, laid out like the course template (people on top, Google Cloud below), with the protocol and port on every connection. Production runs on Google Cloud
-in `us-central1`; locally, `docker compose up` runs the same containers on the same ports (Postgres instead of
-Cloud SQL; `STORAGE_BACKEND=local` stores files in a folder instead of Cloud Storage).
+From development to deployment, with the protocol and port on every connection. Production runs on Google Cloud
+(`us-central1`). Locally, `docker compose up` runs the same containers on the same ports, with Postgres instead of
+Cloud SQL and a local folder instead of Cloud Storage.
 
 <img src="screenshots/technical_arch.png" alt="Technical architecture: developers and users, Vertex AI, Artifact Registry, Cloud Run, Cloud SQL and Cloud Storage" width="100%">
-
-<details>
-<summary>Text version of the diagram (Mermaid)</summary>
-
-```mermaid
-flowchart TB
-    WB["Weights & Biases<br/>experiments · models"]
-    DEVS["Developers / data scientists<br/>IDE · CLI (uv) · containers (Docker) · browser"]
-    GH["GitHub<br/>source · Actions CI"]
-    USER["Users<br/>browser · phone or laptop"]
-    DEVS -- "git push" --> GH
-    subgraph GCP["Google Cloud · us-central1"]
-        VX["Vertex AI Pipelines<br/>data collector → data processor →<br/>model training → evaluate (gate) → model deploy<br/>(scope classifier: all five steps;<br/>RAG data: ends at the gate)"]
-        AR["Artifact Registry<br/>Cloud Run: frontend, api, rag, chroma<br/>Vertex: data-collector, data-processor,<br/>model-training<br/>tag = git commit"]
-        GEM["Gemini + Speech-to-Text"]
-        GCS[("Cloud Storage<br/>audio, PDF reports,<br/>artifacts, models")]
-        subgraph RUN["Cloud Run"]
-            JOBS["Jobs<br/>migrate · seed · kb-load"]
-            FE["bp-frontend<br/>nginx :8080"] -- "/api/ · HTTP 8000" --> API["bp-api<br/>FastAPI :8000"]
-            API -- "HTTPS + ID token" --> RAG["bp-rag<br/>FastAPI :8002"]
-            RAG -- "HTTP 8000" --> CH["bp-chromadb :8000<br/>KB in the image"]
-        end
-        SQL[("Cloud SQL<br/>PostgreSQL :5432")]
-    end
-    OPS["Secret Manager · Monitoring<br/>(used by every GCP service)"]
-    DEVS <-- "HTTPS 443 · submit pipelines" --> VX
-    DEVS -- "docker push" --> AR
-    USER <-- "HTTPS 443" --> FE
-    VX -. "runs logged" .-> WB
-    AR -- "pull · 443" --> VX
-    AR -- "pull · HTTPS 443" --> RUN
-    API -- "HTTPS 443" --> GEM
-    RAG -- "HTTPS 443" --> GEM
-    VX <-- "HTTPS 443" --> GCS
-    API <-- "HTTPS 443" --> GCS
-    API -- "SQL :5432" --> SQL
-```
-
-</details>
 
 | Component | Technology | Port (local = Cloud Run) |
 |---|---|---|
@@ -337,26 +271,42 @@ sequenceDiagram
 On a timeout the API returns 504, on any other RAG failure 503; the frontend shows a retry message. If Gemini
 fails, bp-rag still answers extractively from the passages.
 
-### 5.3 Build, test and deploy
+### 5.3 Generate a visit report
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor DEV as Developer
-    participant GH as GitHub
-    participant CI as GitHub Actions
-    participant AR as Artifact Registry
-    participant CR as Cloud Run
+    actor CG as Caregiver
+    participant FE as bp-frontend
+    participant API as bp-api
+    participant DB as Cloud SQL
+    participant LLM as Gemini
+    participant GCS as Cloud Storage
 
-    DEV->>GH: git push / pull request
-    GH->>CI: run workflow
-    CI->>CI: compile, unit tests per service, integration tests (Postgres), compose config, pipeline compile
-    CI-->>GH: status check
-    DEV->>AR: deploy_cloudrun.sh build: docker build + push, tag = git commit
-    DEV->>CR: deploy_cloudrun.sh migrate, then deploy each service
-    CR->>CR: new revision, startup probe on /health/ready
-    CR-->>DEV: revision serves 100% traffic (rollback = update-traffic to the old revision)
+    CG->>FE: Pick a date range, tap Generate
+    FE->>API: POST /api/pets/{pet_id}/reports {"start", "end"}
+    API->>DB: check caller is editor of this pet
+    API->>DB: pet profile, committed events with evidence, open questions, voice notes in the range
+    API->>API: facts per condition, each line citing its message ids
+    opt Gemini available
+        API->>LLM: pet profile + facts, "describe the trend, cite ids"
+        LLM-->>API: trend paragraph
+        API->>API: drop any sentence citing an id not in the evidence
+    end
+    API->>API: summary + facts + evidence appendix, render PDF
+    API->>GCS: store PDF
+    API->>DB: INSERT reports (summary, evidence map, PDF key)
+    API-->>FE: report_id, markdown, evidence
+    FE-->>CG: Report on screen with Export PDF
+    CG->>FE: Tap Export PDF
+    FE->>API: GET /api/pets/{pet_id}/reports/{report_id}.pdf
+    API->>GCS: read PDF
+    API-->>FE: PDF (named Pet-visit-report-start-to-end.pdf)
 ```
+
+If Gemini is unavailable or every trend sentence fails the citation check, the report keeps only the counted
+facts and logs `llm_fallback`; nothing in the report is uncited. Viewers can download a report; only editors
+can generate one.
 
 ---
 
