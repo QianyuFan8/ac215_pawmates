@@ -13,7 +13,7 @@ on:
 
 jobs:
   lint:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -26,7 +26,7 @@ jobs:
         run: npm ci && npm run lint
 
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -77,7 +77,7 @@ jobs:
   # against, so this job gives them a throwaway database of their own (named *_test, which the conftest
   # guard requires) that lives and dies with the job.
   db-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16-alpine
@@ -115,7 +115,7 @@ jobs:
   # System tests: the same `docker compose up` a developer runs, then a real browser (desktop and phone sizes)
   # clicks through Record, Ask, Report and Groups. Offline: no LLM key, no Speech-to-Text, local storage.
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
