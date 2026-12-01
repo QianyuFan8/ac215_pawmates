@@ -65,6 +65,15 @@ with sources.
 | <img src="screenshots/04_app_record.png" width="160" alt="Record screen"> | <img src="screenshots/05_app_report.png" width="160" alt="Report screen"> | <img src="screenshots/06_app_ask.png" width="160" alt="Ask screen"> | <img src="screenshots/07_app_groups.png" width="160" alt="Groups screen"> | <img src="screenshots/08_app_newsletter.png" width="160" alt="Newsletter screen"> |
 | "She threw up the other day" → *Which day did this happen?* | `[m01][m03]` open the caregiver's note | `[1]`–`[3]` and the source list | scored by the pet's conditions | by ZIP code and radius |
 
+**The app in Milestone 4, on a desktop browser** (local `docker compose up`, offline mode), showing the loading
+and error states as well:
+
+| Home: pet, caregivers, timeline | Record: typed note → agent's decision, waiting for Confirm | Ask: loading state while the API works |
+|---|---|---|
+| <img src="screenshots/m4_01_home.png" width="300" alt="Home"> | <img src="screenshots/m4_02_record.png" width="300" alt="Record"> | <img src="screenshots/m4_03_ask_loading.png" width="300" alt="Ask loading"> |
+| **Ask: answer with `[1]`–`[3]` citations and sources** | **Ask: error state (RAG service returns 503)** | **Report: visit report citing the notes** |
+| <img src="screenshots/m4_04_ask_answer.png" width="300" alt="Ask answer"> | <img src="screenshots/m4_05_ask_error.png" width="300" alt="Ask error"> | <img src="screenshots/m4_06_report.png" width="300" alt="Report"> |
+
 What changed from the mock-up: photos were left out (voice and text only), "Same episode / New episode" became
 the agent's six decisions with Confirm / Discard, and access control moved from a settings sheet to the
 Caregivers card on Home with invite codes.

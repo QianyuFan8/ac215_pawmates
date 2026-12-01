@@ -30,7 +30,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Requirement | Where |
 |---|---|
 | Design document: user flow, solution and technical architecture, data flow, sequence diagrams, API contract, code organization | [docs/DESIGN.md](docs/DESIGN.md) |
-| APIs and frontend: containerized together, local URLs, setup and usage | [Quick start](#quick-start) (frontend http://localhost:8080, API http://localhost:8000, docs at `/docs`), [Containers](#containers), [API](#api), per-service READMEs in `src/<service>/README.md` |
+| APIs and frontend: containerized together, local URLs, setup and usage | [Quick start](#quick-start) (frontend http://localhost:8080, API http://localhost:8000, docs at `/docs`), [Containers](#containers), [API](#api), per-service READMEs in `src/<service>/README.md`; [desktop screenshots of the app talking to the API](#screenshots), including loading and error states |
 | CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
 | Automated tests for the APIs and the frontend: unit and end-to-end | API: `src/api-service/tests/`, `src/rag-service/tests/`; frontend unit: [`src/frontend-app/tests/unit/`](src/frontend-app/tests/unit/lib.test.js); end-to-end: [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
 | Checks before every commit (pre-commit: YAML/JSON, private keys, large files, ruff, ESLint, frontend unit tests) | [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install once with `pip install pre-commit && pre-commit install` |
@@ -70,10 +70,13 @@ Prerequisites: Docker with Compose v2 (and Git). Nothing else.
 
 ```bash
 git clone -b milestone4 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
-cp .env.example .env                    # the defaults run fully offline (no Google Cloud needed)
 docker compose up                       # ONE command: builds the images, runs the whole pipeline, keeps the app up
 docker compose ps -a                    # (2nd terminal) 7 jobs Exited (0), 5 services Up
 ```
+
+No configuration is needed: without a `.env` file everything runs offline (local storage, typed notes and
+the recorded cases' transcripts, extractive answers instead of Gemini). To turn on Gemini, Speech-to-Text or Cloud
+Storage, copy `.env.example` to `.env` and fill in the keys ([SETUP.md](SETUP.md)).
 
 | Service | Address |
 |---|---|
@@ -570,6 +573,15 @@ Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). The same im
 ## Screenshots
 
 Files in [docs/screenshots/](docs/screenshots/).
+
+**Milestone 4: the frontend talking to the API end to end, on a desktop browser.** Taken from the local stack
+(`docker compose up`, http://localhost:8080), offline mode: no Gemini, so Ask gives an extractive answer.
+
+| Home: pet, caregivers, timeline | Record: typed note → agent's decision, waiting for Confirm | Ask: loading state while the API works |
+|---|---|---|
+| <img src="docs/screenshots/m4_01_home.png" width="300" alt="Home"> | <img src="docs/screenshots/m4_02_record.png" width="300" alt="Record"> | <img src="docs/screenshots/m4_03_ask_loading.png" width="300" alt="Ask loading"> |
+| **Ask: answer with `[1]`–`[3]` citations and sources** | **Ask: error state (RAG service returns 503)** | **Report: visit report citing the notes** |
+| <img src="docs/screenshots/m4_04_ask_answer.png" width="300" alt="Ask answer"> | <img src="docs/screenshots/m4_05_ask_error.png" width="300" alt="Ask error"> | <img src="docs/screenshots/m4_06_report.png" width="300" alt="Report"> |
 
 **Milestone 3: Cloud Run**
 
