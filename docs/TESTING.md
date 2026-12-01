@@ -17,6 +17,82 @@ and skipped per suite, and API/RAG coverage against the 50% gate), written by
 run artifacts: `unit-test-reports` (JUnit + `coverage.xml`) and `system-test-reports` (JUnit + the Playwright HTML
 report, with screenshots and traces of any failure).
 
+## Testing strategy
+
+The tests follow the test pyramid: many fast unit tests, fewer integration tests, and a small set of system tests
+for the user flows that matter most.
+
+| Level | How many | What it proves | What is real, what is replaced |
+|---|---|---|---|
+| Lint (every commit and push) | all code | no syntax errors, unused or undefined names | nothing runs |
+| Unit | ~390 (Python) + 26 (frontend) | each function and route does the right thing, including failures (LLM down, bad input, wrong role) | the database, Gemini, Speech-to-Text and Cloud Storage are stubbed; no network |
+| Integration | 23 DB + 17 live API + the ChromaDB tests | the API and the database agree (schema, migrations, multi-caregiver rules); RAG retrieval works on a real vector store; the API answers over HTTP | real Postgres 16, real ChromaDB, real containers; still no Gemini |
+| System (end-to-end) | 9 flows × 2 screen sizes | a caregiver can record, ask, build a report and use groups in a real browser, and errors are shown, not swallowed | the whole `docker compose` stack, Chromium via Playwright; offline |
+
+Choices behind it:
+
+* **Everything runs offline, with no GCP and no keys.** Each service has a fallback when Gemini or Speech-to-Text is
+  missing (rule-based extractor, extractive answers), and CI tests those fallbacks. So any developer, and CI, can run
+  every test. Answer quality with Gemini is measured separately (see "Not covered" below).
+* **Our own services run for real; third-party services are stubbed.** Postgres, ChromaDB and our containers run
+  for real in the integration and system tests. Google's APIs are replaced, because they cost money and change
+  their answers.
+* **Test what goes wrong, not only what goes right.** For example: the LLM fails → extractive answer; the database
+  is down → `/health/ready` reports it; a viewer tries to edit → 403; Ask returns 503 → the page shows a readable
+  error and the button works again.
+* **Safety rules have their own labelled test sets.** Emergency, dosing, diagnosis and treatment-change questions
+  must get a referral instead of an answer.
+* **Coverage gate: 50% on the API and RAG code** (`[tool.coverage] fail_under`). The frontend and the notebooks are
+  outside the gate, as the course allows. The frontend is covered by its unit tests and the end-to-end tests instead.
+
+## Tools
+
+| Tool | Used for |
+|---|---|
+| [pytest](https://docs.pytest.org/) | all Python unit and integration tests |
+| pytest-cov (coverage.py) | API and RAG coverage, the 50% gate, `coverage.xml` |
+| FastAPI `TestClient` | calling every API route in-process, with the database stubbed or real |
+| Postgres 16 (GitHub Actions service container) | integration tests against a real, throwaway database |
+| ChromaDB (embedded) | RAG retrieval tests on a real vector store |
+| Docker Compose | starting the whole stack for the system tests, the same way a developer does |
+| [Playwright](https://playwright.dev/) | system tests in Chromium, desktop and Pixel 7 sizes, with screenshots and traces on failure |
+| `node:test` (Node's built-in test runner) | frontend unit tests (`public/lib.js`) |
+| ruff, ESLint | lint (ruff implements Flake8's pycodestyle and pyflakes rules) |
+| pre-commit | lint and quick checks before each commit |
+| GitHub Actions + [`tools/ci_summary.py`](../tools/ci_summary.py) | running everything on each push and PR; the results table on the run page |
+
+## Run all tests locally (same as CI)
+
+You need Python 3.11, [uv](https://docs.astral.sh/uv/), Node 22 and Docker. From the repo root:
+
+```bash
+# 1. lint
+uvx ruff@0.8.6 check .
+(cd src/frontend-app && npm ci && npm run lint)
+
+# 2. unit tests (one environment per container; uv creates it on first run)
+for S in data-collector data-processor deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
+(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 168 passed, 66%
+(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 103 passed, 65%
+(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 26 passed
+
+# 3. integration tests against a scratch Postgres (the database name must end in _test: the tests drop the schema)
+docker run -d --name bp-test-db -p 5433:5432 -e POSTGRES_USER=betterpaws -e POSTGRES_PASSWORD=betterpaws \
+  -e POSTGRES_DB=betterpaws_test postgres:16-alpine
+(cd src/api-service && TEST_DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5433/betterpaws_test \
+  uv run pytest tests/integration -q)                 # 23 passed; the 17 live API tests skip without a running stack
+docker rm -f bp-test-db
+
+# 4. system tests: the whole stack + live API tests + Playwright (see "System (end-to-end) tests" below)
+docker compose up -d --build frontend case-ingest
+docker compose ps -a case-ingest     # repeat until it shows "Exited (0)"
+(cd src/api-service && API_URL=http://localhost:8000 EXPECT_LLM=0 uv run pytest -q tests/integration/test_live_api.py)
+(cd src/frontend-app && npx playwright install chromium && npm run test:e2e)
+docker compose down
+```
+
+The sections below go through each level in detail.
+
 ## Test levels
 
 ### Unit tests
@@ -25,7 +101,7 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 
 | Container | Tests | What they cover |
 |---|---|---|
-| api-service | 168 unit (+ 40 integration, below) | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
+| api-service | 168 unit (+ 23 database and 17 live API integration tests, below) | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
 | rag-service | 103 | scope rules (emergency, dosing, diagnosis, treatment change) on a labelled dataset, citation renumbering, dietary note, LLM failure falls back to an extractive answer, BM25 / RRF fusion, plus the ChromaDB integration tests below (including reopening the collection after the knowledge base is reloaded) |
 | data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
 | model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |

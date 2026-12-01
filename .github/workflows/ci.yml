@@ -81,7 +81,7 @@ jobs:
       - name: The Vertex AI pipeline still compiles (offline; the image tag is not resolved)
         run: (cd src/workflow && uv run python pipeline.py compile --image ci-compile-check:0 --out /tmp/scope_pipeline.yaml)
 
-  # The 16 database integration tests were written but never ran: CI set no TEST_DATABASE_URL, so they
+  # The database integration tests (23 now) were written but at first never ran: CI set no TEST_DATABASE_URL, so they
   # skipped, and the multi-caregiver schema went to production unverified. They WIPE the schema they run
   # against, so this job gives them a throwaway database of their own (named *_test, which the conftest
   # guard requires) that lives and dies with the job.
