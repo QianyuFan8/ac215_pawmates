@@ -30,6 +30,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | Requirement | Where |
 |---|---|
 | Design document: user flow, solution and technical architecture, data flow, sequence diagrams, API contract, code organization | [docs/DESIGN.md](docs/DESIGN.md) |
+| APIs and frontend: containerized together, local URLs, setup and usage | [Quick start](#quick-start) (frontend http://localhost:8080, API http://localhost:8000, docs at `/docs`), [Containers](#containers), [API](#api), per-service READMEs in `src/<service>/README.md` |
 | CI (lint, unit, integration, e2e on every push and PR), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), e2e tests [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
 
 ## Milestone 3 deliverables: where to find them
@@ -66,7 +67,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 Prerequisites: Docker with Compose v2 (and Git). Nothing else.
 
 ```bash
-git clone -b milestone3 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+git clone -b milestone4 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
 cp .env.example .env                    # the defaults run fully offline (no Google Cloud needed)
 docker compose up                       # ONE command: builds the images, runs the whole pipeline, keeps the app up
 docker compose ps -a                    # (2nd terminal) 7 jobs Exited (0), 5 services Up
@@ -79,6 +80,18 @@ docker compose ps -a                    # (2nd terminal) 7 jobs Exited (0), 5 se
 | RAG (rag-service) | http://localhost:8002 |
 | PostgreSQL | localhost:5432 |
 | ChromaDB | http://localhost:8001 |
+
+**Using the app locally.** Open http://localhost:8080. Locally there is no sign-in: you are Rita (pet Mimi), and the
+caregiver switcher at the top changes who you are; roles differ (Mia, for example, can only view). Then:
+
+1. **Record**: type a note such as `She vomited a hairball this morning` and tap Send (voice needs
+   `STT_BACKEND=google`). The agent shows what it understood and waits for your Confirm before it changes the timeline.
+2. **Report**: pick a date range and tap Preview, then Export PDF for the vet.
+3. **Ask**: ask a care question such as `How can I get my cat with kidney disease to drink more water?`. Offline you get an extractive
+   answer with numbered sources; with an LLM key, a Gemini answer. Dosing or emergency questions get a referral.
+4. **Groups**: support groups and, on its second tab, the local Newsletter.
+
+The API can be tried directly at http://localhost:8000/docs ([API](#api) has curl examples).
 
 Common commands: `docker compose logs -f <service>` · `docker compose down` · `docker compose down -v`
 (also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
@@ -617,20 +630,22 @@ Postgres stores only the location + sha256 of each audio file and report, not th
 
 ```
 docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md  DEPLOY.md
-.github/workflows/ci.yml         CI: compile, case checks, data versions, unit tests on every push
+.github/workflows/ci.yml         CI on every push and PR: lint, unit tests + coverage gate, DB integration, e2e (docs/TESTING.md)
+ruff.toml                        Python lint rules (CI and local)
+docs/DESIGN.md  docs/TESTING.md  M4 design document, test documentation
 db/init/                         schema + seeded groups
 src/                             one folder per service (Dockerfile, pyproject.toml + uv.lock, README.md, tests/)
   data-collector/                        collect.py (validate + snapshot + upload), fetch_full_text.py
   data-processor/                        kb.py (chunking), vectordb.py, pipeline/{chunk, embed_load}.py
   rag-service/                           app.py, retrieval.py (BM25 + RRF + rerank), vectordb.py, pipeline/{retrieve_demo, eval_retrieval}.py
   api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
-  frontend-app/                          nginx template + public/{index.html, app.js, style.css}
+  frontend-app/                          nginx template + public/{index.html, app.js, style.css}; e2e/ (Playwright), eslint config
   deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
   model-training/                        scope classifier: train.py, stages.py (the Vertex steps), scope_model.py
   workflow/                              Vertex AI Pipelines: pipeline.py (training), rag_pipeline.py (RAG data), run scripts
 data/observations/case01..case13   13 cases: 10 voice-note + 3 multi-caregiver text cases, gold annotations; data/VERSIONS.json
 knowledge_base/                  docs/*.md (32 sources), sources.csv, eval/retrieval_gold.jsonl
-tools/                           data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
+tools/                           ci_summary.py, data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
 docs/sample_run_vm/              outputs + logs of `docker compose up` on the GCP VM (milestone evidence)
 ```
 

@@ -283,7 +283,7 @@ sequenceDiagram
     participant LLM as Gemini
     participant GCS as Cloud Storage
 
-    CG->>FE: Pick a date range, tap Generate
+    CG->>FE: Pick a date range, tap Preview
     FE->>API: POST /api/pets/{pet_id}/reports {"start", "end"}
     API->>DB: check caller is editor of this pet
     API->>DB: pet profile, committed events with evidence, open questions, voice notes in the range
