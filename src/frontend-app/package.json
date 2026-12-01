@@ -1,9 +1,10 @@
 {
   "name": "betterpaws-frontend",
   "private": true,
-  "description": "Static frontend served by nginx. Node is only used for linting and end-to-end tests, never at runtime.",
+  "description": "Static frontend served by nginx. Node is only used for linting, unit tests and end-to-end tests, never at runtime.",
   "scripts": {
     "lint": "eslint .",
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

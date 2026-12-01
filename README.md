@@ -31,7 +31,9 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 |---|---|
 | Design document: user flow, solution and technical architecture, data flow, sequence diagrams, API contract, code organization | [docs/DESIGN.md](docs/DESIGN.md) |
 | APIs and frontend: containerized together, local URLs, setup and usage | [Quick start](#quick-start) (frontend http://localhost:8080, API http://localhost:8000, docs at `/docs`), [Containers](#containers), [API](#api), per-service READMEs in `src/<service>/README.md` |
-| CI (lint, unit, integration, e2e on every push and PR), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), e2e tests [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
+| CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
+| Automated tests for the APIs and the frontend: unit and end-to-end | API: `src/api-service/tests/`, `src/rag-service/tests/`; frontend unit: [`src/frontend-app/tests/unit/`](src/frontend-app/tests/unit/lib.test.js); end-to-end: [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
+| Checks before every commit (pre-commit: YAML/JSON, private keys, large files, ruff, ESLint, frontend unit tests) | [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install once with `pip install pre-commit && pre-commit install` |
 
 ## Milestone 3 deliverables: where to find them
 
@@ -632,6 +634,7 @@ Postgres stores only the location + sha256 of each audio file and report, not th
 docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md  DEPLOY.md
 .github/workflows/ci.yml         CI on every push and PR: lint, unit tests + coverage gate, DB integration, e2e (docs/TESTING.md)
 ruff.toml                        Python lint rules (CI and local)
+.pre-commit-config.yaml          checks before every commit: file checks, private keys, ruff, ESLint, frontend unit tests
 docs/DESIGN.md  docs/TESTING.md  M4 design document, test documentation
 db/init/                         schema + seeded groups
 src/                             one folder per service (Dockerfile, pyproject.toml + uv.lock, README.md, tests/)
@@ -639,7 +642,7 @@ src/                             one folder per service (Dockerfile, pyproject.t
   data-processor/                        kb.py (chunking), vectordb.py, pipeline/{chunk, embed_load}.py
   rag-service/                           app.py, retrieval.py (BM25 + RRF + rerank), vectordb.py, pipeline/{retrieve_demo, eval_retrieval}.py
   api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
-  frontend-app/                          nginx template + public/{index.html, app.js, style.css}; e2e/ (Playwright), eslint config
+  frontend-app/                          nginx template + public/{index.html, app.js, lib.js, style.css}; tests/unit/ (node:test), e2e/ (Playwright), eslint config
   deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
   model-training/                        scope classifier: train.py, stages.py (the Vertex steps), scope_model.py
   workflow/                              Vertex AI Pipelines: pipeline.py (training), rag_pipeline.py (RAG data), run scripts

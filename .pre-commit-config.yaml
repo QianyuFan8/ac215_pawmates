@@ -1,0 +1,41 @@
+# Quick checks before every commit, on your own machine (seconds). Install once from the repo root:
+#   pip install pre-commit && pre-commit install
+# Run on everything by hand: pre-commit run --all-files
+# CI (.github/workflows/ci.yml) runs the same lint again plus all the tests, since a hook can be skipped
+# with --no-verify. Python unit tests are left to CI (each service has its own uv environment, too slow per commit);
+# the frontend unit tests take under a second, so they run here when frontend JS changes.
+repos:
+  # general file checks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+        exclude: (^|/)(tsconfig|\.vscode/).*\.json$
+      - id: detect-private-key            # stops SSH / service-account private keys from being committed
+      - id: check-added-large-files       # models, audio and datasets belong in GCS, not git
+        args: [--maxkb=2000]
+      - id: check-merge-conflict
+
+  # Python lint: same tool, version and config (ruff.toml) as the CI lint job
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.6
+    hooks:
+      - id: ruff
+
+  # JavaScript lint: the frontend's own ESLint config; needs `npm ci` once in src/frontend-app
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (frontend)
+        entry: npm --prefix src/frontend-app run lint
+        language: system
+        files: ^src/frontend-app/.*\.(js|mjs)$
+        pass_filenames: false
+      - id: frontend-unit
+        name: frontend unit tests
+        entry: npm --prefix src/frontend-app run test:unit
+        language: system
+        files: ^src/frontend-app/(public|tests/unit)/.*\.js$
+        pass_filenames: false

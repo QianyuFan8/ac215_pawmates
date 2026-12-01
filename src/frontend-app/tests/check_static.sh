@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 grep -q 'src="app.js"' public/index.html
+grep -q '<script src="lib.js"></script>' public/index.html   # the shared helpers load before app.js
+test "$(grep -n 'src="lib.js"' public/index.html | cut -d: -f1)" -lt "$(grep -n 'src="app.js"' public/index.html | cut -d: -f1)"
 grep -q 'href="style.css"' public/index.html
 grep -q 'location /api/' default.conf.template
 grep -q 'set $upstream ${API_URL}' default.conf.template

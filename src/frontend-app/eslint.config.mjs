@@ -11,9 +11,16 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",
-      globals: { ...globals.browser, google: "readonly" },
+      globals: { ...globals.browser, google: "readonly", module: "readonly" },
     },
     rules: { "no-unused-vars": ["error", { args: "none", caughtErrors: "none" }] },
+  },
+  // app.js uses the helpers lib.js defines (loaded first by index.html)
+  { files: ["public/app.js"], languageOptions: { globals: { BP: "readonly" } } },
+  {
+    // unit tests of public/lib.js: CommonJS, Node's built-in test runner
+    files: ["tests/unit/**/*.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals.node },
   },
   {
     // Playwright tests run in Node; page.evaluate callbacks run in the browser

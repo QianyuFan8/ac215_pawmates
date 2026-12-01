@@ -1,12 +1,13 @@
 # Testing and CI
 
 Every push and pull request runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): four jobs, no GCP
-access needed. This page says what each level of test covers, how to run it locally, and what it does not cover.
+access needed. Before that, the same lint runs on your own machine at every commit (pre-commit, below). This page
+says what each level of test covers, how to run it locally, and what it does not cover.
 
 | CI job | What runs | Fails when |
 |---|---|---|
 | `lint` | `ruff` on all Python (config: [`ruff.toml`](../ruff.toml)); ESLint on the frontend and the e2e tests (config: [`src/frontend-app/eslint.config.mjs`](../src/frontend-app/eslint.config.mjs)) | any lint error |
-| `test` | data and case checks, unit tests of every container, the API and RAG tests with coverage, frontend static checks, Vertex pipeline compile | a test fails, or API / RAG coverage is below 50% |
+| `test` | data and case checks, unit tests of every container, the API and RAG tests with coverage, frontend unit tests and static checks, Vertex pipeline compile | a test fails, or API / RAG coverage is below 50% |
 | `db-tests` | API integration tests and migrations against a throwaway Postgres 16 | a test fails or a migration is not idempotent |
 | `e2e` | builds every image, `docker compose up`, waits for the seed job and `/health/ready`, runs the live API tests over HTTP, then Playwright in Chromium at desktop and phone size | a browser test fails (the report, screenshots and container logs are uploaded) |
 
@@ -29,7 +30,7 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 | data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
 | model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
 | deployment | 27 | deploy and monitoring scripts generate the expected commands and policies |
-| frontend-app | static checks | `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
+| frontend-app | 26 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
 
 ### Integration tests
 
@@ -95,9 +96,34 @@ uvx ruff@0.8.6 check .                         # from the repo root
 cd src/frontend-app && npm ci && npm run lint
 ```
 
+ruff implements Flake8's pycodestyle (`E`) and pyflakes (`F`) rules with the same codes, so it is used in place
+of Flake8.
+
 `ruff.toml` turns on pycodestyle errors and pyflakes (unused imports and variables, undefined names, lambda
 assignment). Two style rules are off on purpose: several statements on one line (`E702`) and single-letter
 names like `l` (`E741`).
+
+## Before every commit: pre-commit
+
+[`.pre-commit-config.yaml`](../.pre-commit-config.yaml) runs in seconds on your machine at each `git commit` and
+stops the commit if a check fails:
+
+| Hook | Checks |
+|---|---|
+| `check-yaml`, `check-json`, `check-merge-conflict` | config files parse; no leftover conflict markers |
+| `detect-private-key` | no private key (for example a service-account key) is committed |
+| `check-added-large-files` | nothing over 2 MB (models, audio, datasets go to Cloud Storage) |
+| `ruff` | Python lint, same version and `ruff.toml` as CI |
+| `eslint (frontend)`, `frontend unit tests` | only when frontend JS changed |
+
+```bash
+pip install pre-commit && pre-commit install    # once, from the repo root
+cd src/frontend-app && npm ci                   # once, for the ESLint and frontend hooks
+pre-commit run --all-files                      # by hand, on every file
+```
+
+Python unit tests are not in the hook (every service has its own `uv` environment; too slow per commit) and a hook
+can be skipped with `--no-verify`, so CI runs lint again and every test.
 
 ## Not covered by automated tests
 

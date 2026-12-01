@@ -1,5 +1,7 @@
 // BetterPaws - vanilla JS client: one caregiver at a time, many pets, role-based access (no images)
 const $ = (s) => document.querySelector(s);
+// pure helpers live in lib.js (loaded first) so the Node unit tests can run them
+const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, sourcesHtml, clampRange } = BP;
 
 // ---------- network ----------
 // Every request has a timeout and every caller handles failure: a dead request must never
@@ -20,29 +22,20 @@ const api = async (path, { timeout = 25000, ...opts } = {}) => {
       } else showLogin();                       // AUTH_MODE=google and no (or an expired) session
     }
     if (!r.ok) {
-      const t = await r.text();
-      let detail = t; try { detail = JSON.parse(t).detail ?? t; } catch { /* not JSON */ }
-      const err = new Error(`${r.status} - ${String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 200)}`);
+      const err = new Error(apiErrorMessage(r.status, await r.text()));
       err.status = r.status;
       throw err;
     }
     return await r.json();
   } catch (e) {
-    if (e.name === "AbortError") throw new Error(`No answer after ${Math.round(timeout / 1000)}s. The service may still be starting up.`);
-    if (e.name === "TypeError") throw new Error("Cannot reach the server. Check that the api container is running.");
-    throw e;
+    const msg = networkErrorMessage(e.name, timeout);
+    throw msg ? new Error(msg) : e;
   } finally {
     clearTimeout(timer);
   }
 };
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? "unknown time" : d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
 
 // ---------- failure surfaces ----------
-const errBox = (e, retryId) => `<div class="err"><b>Something went wrong.</b>
-  <div class="small">${esc(e.message)}</div>
-  ${retryId ? `<div class="row"><button class="ghost" id="${retryId}">Try again</button></div>` : ""}</div>`;
-
 function toast(msg) {
   let el = $("#toast");
   if (!el) { el = document.createElement("div"); el.id = "toast"; document.body.appendChild(el); }
@@ -83,10 +76,9 @@ document.querySelectorAll("nav button").forEach((b) => b.onclick = () => openTab
 // ME = /api/me (user + every pet they care for, with their role); PET = the pet the app is showing.
 // Every pet route is /api/pets/{pet_id}/...; the server checks the role again, the UI only hides what would fail.
 const PET_KEY = "betterpaws.pet";
-const RANK = { viewer: 1, editor: 2, owner: 3 };
 let ME = null, PET = null;
 const P = (path = "") => `/api/pets/${encodeURIComponent(PET.pet_id)}${path}`;
-const can = (role) => !!PET && RANK[PET.role] >= RANK[role];
+const can = (role) => !!PET && canRole(PET.role, role);
 const roleTag = (role) => `<span class="tag ${role === "owner" ? "owner" : ""}">${esc(role)}</span>`;
 const day = (iso) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 
@@ -188,9 +180,6 @@ function applyRole() {
 }
 
 // ---------- 01 home ----------
-function attrs(a) {
-  return Object.entries(a).filter(([, v]) => typeof v !== "object").map(([k, v]) => `<span class="tag">${esc(k)}: ${esc(v)}</span>`).join("");
-}
 // retries while the stack is still coming up, so an early page load does not leave a blank app
 async function loadHome(attempt = 0) {
   try {
@@ -463,12 +452,8 @@ const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000
 function clampDates(changed) {
   const from = $("#rfrom"), to = $("#rto"), max = today();
   from.max = to.max = max;
-  if (from.value > max) from.value = max;
-  if (to.value > max) to.value = max;
   // whichever field the user just touched is the one they meant; move the other one
-  if (from.value && to.value && from.value > to.value) {
-    if (changed === "to") from.value = to.value; else to.value = from.value;
-  }
+  ({ from: from.value, to: to.value } = clampRange({ from: from.value, to: to.value, max }, changed));
   from.max = to.value || max;          // the native picker greys out impossible days
   to.min = from.value || "";
 }
@@ -505,9 +490,8 @@ $("#askbtn").onclick = () => busy($("#askbtn"), "Asking", async () => {
   $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
   try {
     const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }), timeout: 45000 });
-    const src = (a.citations || []).map((c) => `<div class="small">[${c.n}] <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.title)}</a> - ${esc(c.publisher)}</div>`).join("");
-    // the model is asked for plain text; if it still sends bullets or bold, render them (after escaping)
-    const body = esc(a.answer).replace(/^\s*[*-] (.*)$/gm, "&bull; $1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+    const src = sourcesHtml(a.citations);
+    const body = answerHtml(a.answer);
     $("#thinking").outerHTML = `<div class="bubble bot">${body}${src ? "<hr>" + src : ""}</div>`;
   } catch (e) {
     $("#thinking").outerHTML = `<div class="bubble bot">${errBox(e)}</div>`;
