@@ -706,6 +706,13 @@ function clampDates(changed) {
   to.min = from.value || "";
   $("#rrange").textContent = from.value && to.value ? `${shortYmd(from.value)} – ${shortYmd(to.value)}` : "";
 }
+// default range: the last 30 days, ending today
+{
+  const end = today(), start = new Date(end + "T12:00:00");
+  start.setDate(start.getDate() - 29);
+  $("#rto").value = end;
+  $("#rfrom").value = start.getFullYear() + "-" + String(start.getMonth() + 1).padStart(2, "0") + "-" + String(start.getDate()).padStart(2, "0");
+}
 $("#rfrom").onchange = () => clampDates("from");
 $("#rto").onchange = () => clampDates("to");
 clampDates();
