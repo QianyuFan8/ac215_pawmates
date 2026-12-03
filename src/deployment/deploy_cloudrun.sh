@@ -110,7 +110,7 @@ rag() {
   $G run deploy bp-rag --region="$REGION" --image="$REGISTRY/rag:$TAG" --port=8002 \
     --service-account="$(sa bp-rag)" --no-allow-unauthenticated --cpu-boost \
     --cpu=2 --memory=2Gi --min-instances=0 --max-instances=2 --concurrency=10 --timeout=120 \
-    --set-env-vars="CHROMA_URL=$(url bp-chromadb),RAG_COLLECTION=care_kb,RAG_MODE=rerank,RAG_MIN_SCORE=0.35,EMBED_BACKEND=default,SCOPE_MODE=hybrid,SCOPE_TAU=0.0,ANONYMIZED_TELEMETRY=FALSE,LLM_REASONING_EFFORT=minimal,LOG_FORMAT=json,RAG_WARMUP=sync,${LLM_ENV}"
+    --set-env-vars="CHROMA_URL=$(url bp-chromadb),RAG_COLLECTION=care_kb,RAG_MODE=rerank,RAG_MIN_SCORE=0.35,EMBED_BACKEND=default,SCOPE_MODE=hybrid,SCOPE_TAU=0.0,SCOPE_REQUIRED=1,SCOPE_STRATEGY=${SCOPE_STRATEGY:-full},ANONYMIZED_TELEMETRY=FALSE,LLM_REASONING_EFFORT=minimal,LOG_FORMAT=json,RAG_WARMUP=sync,${LLM_ENV}"
 }
 
 kb() {

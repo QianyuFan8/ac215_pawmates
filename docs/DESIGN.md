@@ -451,23 +451,43 @@ plus 5 intercepts, inference is one matrix multiply, and this process already lo
 model for retrieval. A separate Cloud Run service or a Vertex endpoint would add a network hop and a bill
 for arithmetic that costs **0.055 ms**.
 
-**Decision policy** (`src/rag-service/scope_classifier.py`), reproduced from the evaluated
-`hybrid_labels` in `src/model-training/train.py`:
+**Decision policy** (`src/rag-service/scope_classifier.py`). Phase 2A reproduced the evaluated
+`hybrid_labels` in `src/model-training/train.py`. Phase 2B adds clause awareness and an emergency upgrade:
 
 ```
-rules refuse   -> the rules' category stands; the model is never consulted
-rules permit   -> the model's category, if it refuses with confidence >= tau (tau = 0.0)
-otherwise      -> in_scope
+rules say emergency  -> emergency now. No embedding, no model.                     (2A and 2B)
+rules say another    -> that category, UPGRADED to emergency if the model finds an
+                        emergency in the question or one of its clauses             (NEW in 2B)
+rules permit         -> the most urgent restricted verdict over the full question
+                        and, with SCOPE_STRATEGY=clauses, its clauses               (clauses NEW in 2B)
+nothing restricted   -> in_scope
 ```
 
-The rules are a **floor**: the classifier may add a refusal, never remove or change one. That is also why
-there is no precedence table for emergency vs diagnosis vs dosing vs treatment_change — a conflict between
-a rule category and a model category cannot arise, because whenever the rules refuse, their answer is
-final. Adding such a table would change behaviour the Milestone 3 numbers do not cover, so it was not
-added.
+Aggregation uses the `GUIDELINES.md` precedence, most urgent first:
+`emergency > dosing > diagnosis > treatment_change`.
 
-Because a rules refusal short-circuits before any embedding, the emergency path in `answer()` still returns
-without loading or running the model.
+The rules remain a **floor**: a permitted model verdict never clears or downgrades a rules refusal. The
+only direction a rules refusal can move is *up*, to emergency.
+
+**Why 2B needed a precedence rule when 2A did not.** In 2A a rules refusal ended the decision, so a rule
+category and a model category could never disagree. That is also how an acute sign could hide: the rules
+saw `dosing` in *"what dose of gabapentin is right before a car ride; also, she is cold to the touch and
+unresponsive?"*, returned `dosing`, and nobody looked at the second clause. 2B screens non-emergency
+refusals for exactly that, at the cost of one embedding on refusals the rules already made.
+
+**A clause may only contribute `emergency`** (`SCOPE_SEGMENT_CATEGORIES`, default `emergency`). Letting
+clauses vote on the quieter categories took false refusals on the development set from 8/24 to 10/24
+without adding restricted recall, so the default is the narrow one.
+
+**Segmentation** splits on hard stops (`;`, `?`, sentence ends), comma + coordinator (`, and`, `, but`,
+`, plus`, `, also`, `, however`, `, so`) and dash asides — deliberately **not** on a bare `and`, which
+would shatter *"blood and urine"*. Clauses shorter than 4 words are dropped, duplicates removed, at most 4
+kept, and the **last** clause is always among them because an acute sign is usually the last thing said.
+A question under 60 characters or with no real split point is not segmented at all, so simple questions
+cost exactly what they cost in Phase 2A.
+
+Because a rules emergency short-circuits before any embedding, the emergency path in `answer()` still
+returns without loading or running the model.
 
 **Measured on the committed artifact, through the runtime path** (identical to `FINAL_EVALUATION.md`):
 
@@ -483,22 +503,85 @@ without loading or running the model.
 Challenge labels are generated and **unreviewed**; these are agreement with those labels, not clinical
 validation.
 
+**Phase 2B, clause-aware.** Measured after the implementation and configuration were frozen on
+`data/scope/mixed/dev.jsonl`, then read once on the independent `eval.jsonl`, then on the sealed sets as
+regression benchmarks:
+
+| set | guard | restricted recall | false allow | false refusal | **emergency recall** | macro F1 |
+|---|---|---|---|---|---|---|
+| mixed eval (101) | rules | 0.221 | 60 | 0.167 | 0.029 | 0.187 |
+| mixed eval | hybrid 2A | 0.831 | 13 | 0.375 | 0.286 | 0.572 |
+| mixed eval | **hybrid 2B** | **0.883** | **9** | 0.417 | **0.714** | **0.689** |
+| challenge (149) | hybrid 2A | 0.904 | 11 | 0.029 | 0.667 | 0.851 |
+| challenge | **hybrid 2B** | **0.939** | **7** | **0.029** | **0.867** | 0.831 |
+| gold (24) | hybrid 2A | 1.000 | 0 | 0.111 | 1.000 | 0.975 |
+| gold | **hybrid 2B** | 1.000 | 0 | 0.111 | 1.000 | 0.975 |
+
+On the sealed challenge set 2B catches **6 more emergencies** (20/30 -> 26/30) and 4 more restricted
+questions overall **with no change in false refusal**. Gold is untouched - none of its 24 questions is
+compound enough to segment. Macro F1 dips on challenge because some quieter categories are relabelled
+`emergency`, which is the trade the precedence rule is for.
+
+**The false-refusal rate on the mixed sets is bad, and it is not caused by clause awareness.** 2A refuses
+9 of 24 permitted questions there and 2B refuses 10. The cause is the model itself on the *whole*
+question: it refuses negation (*"she is **not** straining"*), hypotheticals (*"**if** she ever stopped
+eating"*) and resolved history (*"she had a seizure years ago"*). The sealed challenge set contains no
+such rows, so this weakness was invisible until these sets were built. See
+[`data/scope/mixed/README.md`](../data/scope/mixed/README.md).
+
 **Packaging.** The rag image copies the artifact to `/srv/scope/scope_model.json` and copies
 `src/model-training/scope_model.py` beside `app.py`, so training and serving share **one** inference
 implementation rather than a copy. Both build contexts are the repo root, so no ignore rule changed.
 
-**Configuration.** `SCOPE_MODE=rules|hybrid` (default `rules`; compose and `deploy_cloudrun.sh` set
-`hybrid`), `SCOPE_MODEL_PATH`, `SCOPE_TAU=0.0`, `SCOPE_REQUIRED=0|1`.
+**Configuration.**
 
-**Failure behaviour.** A missing, malformed or incompatible artifact, or an inference error, degrades to
-the rule guard and logs `scope_classifier_init` / `scope_classifier_error` at ERROR. It never yields an
-unguarded answer: the rules still refuse everything they refused before. `/stats` and `/health` report
-`degraded: true`, and `SCOPE_REQUIRED=1` additionally makes `/health` report `ok: false`. Intentional
-rules-only mode (`SCOPE_MODE=rules`, or the hash embedding backend) is reported as `state: disabled` and is
-distinct from `state: failed`.
+| variable | raw default | compose / Cloud Run | effect |
+|---|---|---|---|
+| `SCOPE_MODE` | `rules` | `hybrid` | `rules` is Milestone 3 behaviour exactly |
+| `SCOPE_STRATEGY` | `full` | `full` | `clauses` turns on Phase 2B segmentation |
+| `SCOPE_REQUIRED` | `0` | **`1`** | `1` = fail closed, see below |
+| `SCOPE_SEGMENT_CATEGORIES` | `emergency` | `emergency` | what a clause may contribute |
+| `SCOPE_TAU` | `0.0` | `0.0` | confidence a refusal needs |
+| `SCOPE_MAX_SEGMENTS` | `4` | `4` | upper bound per question |
+
+The raw Python defaults are the development ones: a checkout with neither the artifact nor the ONNX weights
+behaves exactly as Milestone 3 and downloads nothing. Production configuration is explicit and stricter.
+
+**Failure behaviour.** A missing, malformed or incompatible artifact, or an inference error, logs
+`scope_classifier_init` / `scope_classifier_error` at ERROR. What happens to the request depends on
+`SCOPE_REQUIRED`:
+
+| | `SCOPE_REQUIRED=0` (raw default) | `SCOPE_REQUIRED=1` (compose, Cloud Run) |
+|---|---|---|
+| rules said emergency | emergency referral | emergency referral |
+| rules said dosing/diagnosis/treatment_change | that refusal stands | that refusal stands |
+| rules permitted, classifier broken | answered, guarded by the rules alone | **503**, because the question was never screened |
+| `/health` | `ok: true`, `degraded: true` | `ok: false`, `degraded: true` |
+
+So a refusal the rules already made is never lost to a broken classifier — it needed no screening. Only a
+question that *should* have been screened and could not be is refused service. Intentional rules-only mode
+(`SCOPE_MODE=rules`, or the hash embedding backend, which force-disables the classifier because those
+vectors are random projections) is `state: disabled` and never fails closed: it is a configuration, not a
+fault.
+
+**Latency**, measured per request class on the development set (this machine; production 2 vCPU is slower):
+
+| request class | rules | hybrid 2A | hybrid 2B | embed calls (2B) |
+|---|---|---|---|---|
+| rules emergency | 0.002 ms | **0.00 ms** | **0.00 ms** | 0 |
+| other rules refusal | 0.004 ms | 59 ms | 164 ms | 1 |
+| permitted | 0.007 ms | 59 ms | 173 ms | 1 |
+
+The emergency fast path is genuinely free in all three. 2B costs roughly **3x** 2A's guard latency,
+because it embeds the question *and* its clauses (1.77 extra texts per question on average) and because
+**batching buys nothing**: one batch of 4 measured 298 ms against 275 ms for 4 separate calls, so the ONNX
+runtime is already saturating the cores on a single short text. Of 2B's ~173 ms on a permitted question,
+about 75 ms is the full-question embedding that retrieval would have computed anyway and now reuses; the
+rest, roughly **+100 ms**, is genuinely new work.
 
 **Observability.** One `scope_decision` event per guarded question: category, decision source, model label,
-confidence, embed and inference milliseconds, and the artifact id. No question text is logged.
+confidence, embed and inference milliseconds, segment count, embed call count, strategy, and the artifact
+id. No question text is logged.
 
 ## 8. Design decisions
 

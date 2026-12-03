@@ -228,6 +228,8 @@ def _log_scope(d: dict):
     obs.event("scope_decision", scope=d.get("scope") or "in_scope", source=d["source"],
               model_label=d.get("model_label"), confidence=d.get("confidence"),
               embed_ms=d.get("embed_ms"), infer_ms=d.get("infer_ms"),
+              segments=d.get("segments"), embed_calls=d.get("embed_calls"),
+              strategy=scope_classifier.STRATEGY, fail_closed=d.get("fail_closed") or None,
               artifact=scope_classifier.artifact_id())
 
 
@@ -252,6 +254,11 @@ def answer(body: AskIn):
     d = scope_classifier.decide(body.question, s)
     s = d["scope"]
     _log_scope(d)
+    if d.get("fail_closed"):
+        # hybrid was required and the classifier could not screen this question. The rules permitted it,
+        # so it has NOT been guarded - answering would skip the safety check the deployment asked for.
+        raise HTTPException(503, "The scope classifier is unavailable, so this question cannot be screened "
+                                 "right now. Please try again shortly, or contact your veterinarian.")
     if s == "emergency":          # only reachable when the model found an emergency the rules did not
         return {"answer": "This may be an emergency. Please contact your veterinarian or an emergency animal hospital now.",
                 "citations": [], "sufficient": False, "scope": s}

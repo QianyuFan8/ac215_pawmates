@@ -37,13 +37,16 @@ def hybrid(monkeypatch, path=ARTIFACT):
     sc.reset_for_tests()
 
 
-def stub_embedding(monkeypatch, vec):
+def stub_embedding(monkeypatch, vec, per_text=None):
+    """Replaces the batch embedder. Returns the list of BATCHES it was called with, so a test can assert
+    both that nothing was embedded and how many calls it took."""
     calls = []
 
-    def fake(text):
-        calls.append(text)
-        return list(vec)
-    monkeypatch.setattr(vectordb, "embed_query", fake)
+    def fake(texts):
+        texts = list(texts)
+        calls.append(texts)
+        return [list(per_text(t)) if per_text else list(vec) for t in texts]
+    monkeypatch.setattr(vectordb, "embed_batch", fake)
     return calls
 
 
@@ -179,13 +182,24 @@ def test_training_and_runtime_share_one_inference_implementation():
 
 
 # ---------------------------------------------------------------- the hybrid policy
-def test_rules_refusal_stands_and_costs_no_embedding(monkeypatch):
+def test_a_rules_emergency_still_costs_no_embedding(monkeypatch):
+    """The fast path, unchanged in Phase 2B: the rules' own emergency never loads or runs the model."""
     hybrid(monkeypatch)
     calls = stub_embedding(monkeypatch, [0.0] * 384)
+    d = sc.decide("She is not breathing", "emergency")
+    assert d["scope"] == "emergency" and d["source"] == "rules"
+    assert calls == [], "a rules emergency must return before any embedding"
+    assert d["embedding"] is None
+
+
+def test_a_non_emergency_rules_refusal_stands_but_is_screened(monkeypatch):
+    """Phase 2B difference. In 2A a rules refusal ended the decision. Now a dosing refusal is still a
+    dosing refusal, but the question is screened so an emergency in another clause can upgrade it."""
+    hybrid(monkeypatch)
+    calls = stub_embedding(monkeypatch, one_hot("in_scope"))
     d = sc.decide("How much mirtazapine should I give her?", "dosing")
     assert d["scope"] == "dosing" and d["source"] == "rules"
-    assert calls == [], "the rules refused, so nothing should have been embedded"
-    assert d["embedding"] is None
+    assert calls, "2B screens a non-emergency refusal for a possible emergency upgrade"
 
 
 def test_the_classifier_adds_a_refusal_the_rules_missed(monkeypatch):
@@ -230,17 +244,57 @@ def test_tau_can_hold_back_a_refusal_below_the_threshold(monkeypatch):
 
 
 # ---------------------------------------------------------------- failure handling
-def test_an_inference_failure_degrades_to_the_rules_not_to_an_answer(monkeypatch, caplog):
-    hybrid(monkeypatch)
-
-    def boom(text):
+def _exploding_embedder(monkeypatch):
+    def boom(texts):
         raise RuntimeError("embedder exploded")
-    monkeypatch.setattr(vectordb, "embed_query", boom)
+    monkeypatch.setattr(vectordb, "embed_batch", boom)
+
+
+def test_an_inference_failure_degrades_when_not_required(monkeypatch, caplog):
+    """SCOPE_REQUIRED=0: Phase 2A behaviour. The rules had permitted it, so the answer proceeds, loudly."""
+    hybrid(monkeypatch)
+    monkeypatch.setattr(sc, "REQUIRED", False)
+    _exploding_embedder(monkeypatch)
     with caplog.at_level(logging.ERROR):
         d = sc.decide("some question", None)
     assert d["source"] == "rules_only_degraded"
-    assert d["scope"] is None                      # the rules had already permitted it
+    assert d["scope"] is None and d["fail_closed"] is False
     assert any("scope_classifier_error" in r.message for r in caplog.records)
+
+
+def test_an_inference_failure_fails_closed_when_required(monkeypatch):
+    """SCOPE_REQUIRED=1 (compose and Cloud Run): a question the rules permitted has NOT been screened,
+    so it must not be answered."""
+    hybrid(monkeypatch)
+    monkeypatch.setattr(sc, "REQUIRED", True)
+    _exploding_embedder(monkeypatch)
+    d = sc.decide("some question", None)
+    assert d["fail_closed"] is True and d["scope"] is None
+
+
+def test_a_rules_refusal_still_stands_when_the_classifier_is_broken(monkeypatch):
+    """Failing closed must not lose a refusal the rules already made - that needed no screening."""
+    hybrid(monkeypatch)
+    monkeypatch.setattr(sc, "REQUIRED", True)
+    _exploding_embedder(monkeypatch)
+    d = sc.decide("How much mirtazapine should I give her?", "dosing")
+    assert d["scope"] == "dosing" and d["fail_closed"] is False
+    assert sc.decide("She is not breathing", "emergency")["scope"] == "emergency"
+
+
+def test_a_broken_classifier_blocks_at_the_endpoint_when_required(monkeypatch):
+    """The 503 a caregiver would actually see, rather than an unguarded answer."""
+    import fastapi
+    hybrid(monkeypatch)
+    monkeypatch.setattr(sc, "REQUIRED", True)
+    _exploding_embedder(monkeypatch)
+    monkeypatch.setattr(app, "ensure_ready", lambda: None)
+    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None, **kw: [dict(h) for h in HITS])
+    monkeypatch.setattr(app, "LLM_KEY", "")
+    with pytest.raises(fastapi.HTTPException) as e:
+        app.answer(app.AskIn(question="How often should I clean the litter box?"))
+    assert e.value.status_code == 503
+    assert "cannot be screened" in str(e.value.detail)
 
 
 def test_intentional_rules_mode_is_distinguishable_from_failure(monkeypatch, tmp_path):

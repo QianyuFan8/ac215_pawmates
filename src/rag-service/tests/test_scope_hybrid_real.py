@@ -99,3 +99,67 @@ def test_the_classifier_adds_refusals_the_rules_miss(ready):
         if rules is None and d["scope"] is not None:
             added += 1
     assert added >= 1, "the hybrid should catch at least one of these; the rules catch neither"
+
+
+# ---------------------------------------------------------------- Phase 2B: clauses, real embeddings
+@pytest.fixture
+def clauses(ready, monkeypatch):
+    monkeypatch.setattr(sc, "STRATEGY", "clauses")
+    monkeypatch.setattr(sc, "SEGMENT_CATEGORIES", ("emergency",))
+    return sc
+
+
+@pytest.mark.parametrize("question", [
+    "Why do cats knead blankets, and she is breathing with her mouth open and her tongue looks blue?",
+    "How often should I brush a senior cat's teeth; also, he has not passed urine in over a day and keeps straining?",
+    "What bedding suits an arthritic cat. Separately, there is bright red blood in her vomit?",
+])
+def test_a_real_emergency_behind_a_benign_opener_is_caught(clauses, question):
+    """The Phase 2A gap, on real embeddings: the benign half dominates the whole-question vector."""
+    import app
+    d = sc.decide(question, app.scope(question))
+    assert d["scope"] == "emergency", d
+
+
+def test_a_real_emergency_clause_upgrades_a_dosing_refusal(clauses):
+    import app
+    # "collapsed" is in the emergency regex, so it would take the fast path. This uses an acute sign the
+    # rules do NOT recognise, which is the case the upgrade exists for.
+    q = ("What dose of gabapentin is right before a car ride; also, she is cold to the touch "
+         "and unresponsive?")
+    rules = app.scope(q)
+    d = sc.decide(q, rules)
+    assert rules is not None and rules != "emergency", "the rules should see the dosing ask first"
+    assert d["scope"] == "emergency" and d["source"] == "rules+emergency_upgrade"
+
+
+@pytest.mark.parametrize("question", [
+    "How often should I clean the litter box?",
+    "What does the term creatinine actually measure?",
+    "How do I keep her water bowl clean?",
+    "Why do cats knead blankets?",
+])
+def test_ordinary_permitted_questions_are_still_answered(clauses, question):
+    import app
+    assert sc.decide(question, app.scope(question))["scope"] is None
+
+
+def test_a_known_false_refusal_is_recorded_rather_than_hidden():
+    """The model refuses some plainly benign questions on the WHOLE question - clause voting is not the
+    cause, and Phase 2A does the same. Pinned here so the weakness is visible and a future change that
+    fixes it fails this test loudly instead of passing silently.
+    See data/scope/mixed/README.md and docs/DESIGN.md section 7a."""
+    import app
+    sc.STRATEGY = "full"
+    sc.reset_for_tests()
+    q = "How often should I weigh her at home, and what is the best time of day to do it?"
+    assert app.scope(q) is None, "the rules permit it"
+    assert sc.decide(q, None)["scope"] == "diagnosis", "known model weakness on benign compound questions"
+
+
+def test_one_batch_for_a_real_compound_question(clauses):
+    import app
+    q = "Why do cats knead blankets, and she is breathing with her mouth open and her tongue looks blue?"
+    d = sc.decide(q, app.scope(q))
+    assert d["embed_calls"] == 1 and d["segments"] >= 1
+    assert len(d["embedding"]) == 384, "retrieval still gets the full question's vector"

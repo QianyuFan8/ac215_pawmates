@@ -50,6 +50,9 @@ x-rag-env: &rag-env
   # the frozen Milestone 3 classifier, as a floor-preserving addition to the rule guard
   SCOPE_MODE: ${SCOPE_MODE:-hybrid}
   SCOPE_TAU: ${SCOPE_TAU:-0.0}
+  # require a healthy classifier: if it cannot screen a question, answer 503 rather than answer unguarded
+  SCOPE_REQUIRED: ${SCOPE_REQUIRED:-1}
+  SCOPE_STRATEGY: ${SCOPE_STRATEGY:-full}
   ANONYMIZED_TELEMETRY: "FALSE"
   ARTIFACTS_DIR: /artifacts
 
