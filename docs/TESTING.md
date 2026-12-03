@@ -73,7 +73,8 @@ uvx ruff@0.8.6 check .
 # 2. unit tests (one environment per container; uv creates it on first run)
 for S in data-collector data-processor deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
 (cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 168 passed, 66%
-(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 103 passed, 65%
+(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 132 passed, 71%
+SCOPE_REAL_MODEL=1 (cd src/rag-service && uv run pytest -q tests/test_scope_hybrid_real.py)  # +8, real MiniLM
 (cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 26 passed
 
 # 3. integration tests against a scratch Postgres (the database name must end in _test: the tests drop the schema)
@@ -102,7 +103,7 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 | Container | Tests | What they cover |
 |---|---|---|
 | api-service | 168 unit (+ 23 database and 17 live API integration tests, below) | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
-| rag-service | 103 | scope rules (emergency, dosing, diagnosis, treatment change) on a labelled dataset, citation renumbering, dietary note, LLM failure falls back to an extractive answer, BM25 / RRF fusion, plus the ChromaDB integration tests below (including reopening the collection after the knowledge base is reloaded) |
+| rag-service | 132 (8 of them skipped without `SCOPE_REAL_MODEL=1`) | scope rules (emergency, dosing, diagnosis, treatment change) on a labelled dataset, citation renumbering, dietary note, LLM failure falls back to an extractive answer, BM25 / RRF fusion, plus the ChromaDB integration tests below (including reopening the collection after the knowledge base is reloaded). The frozen scope classifier: artifact loading and validation (missing, malformed, wrong shape, wrong classes, non-finite, bad metadata, bad tau), the hybrid policy (rules are a floor, the model only adds), the emergency short-circuit embedding nothing, failure degrading to the rules, the hash backend disabling the classifier, `/answer` routing, and embedding reuse. `tests/test_scope_hybrid_real.py` repeats the decisions with the real artifact and real MiniLM embeddings and reproduces the Milestone 3 gold numbers; CI runs it with `SCOPE_REAL_MODEL=1` |
 | data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
 | model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
 | deployment | 27 | deploy and monitoring scripts generate the expected commands and policies |

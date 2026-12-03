@@ -47,6 +47,9 @@ x-rag-env: &rag-env
   CHROMA_URL: http://chromadb:8000
   RAG_COLLECTION: ${RAG_COLLECTION:-care_kb}
   EMBED_BACKEND: ${EMBED_BACKEND:-default}
+  # the frozen Milestone 3 classifier, as a floor-preserving addition to the rule guard
+  SCOPE_MODE: ${SCOPE_MODE:-hybrid}
+  SCOPE_TAU: ${SCOPE_TAU:-0.0}
   ANONYMIZED_TELEMETRY: "FALSE"
   ARTIFACTS_DIR: /artifacts
 

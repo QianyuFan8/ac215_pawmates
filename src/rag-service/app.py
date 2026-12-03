@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 import obs
 import retrieval
+import scope_classifier
 import vectordb
 
 RAG_MODE = os.getenv("RAG_MODE", "rerank")                          # vector | bm25 | hybrid | rerank
@@ -102,7 +103,9 @@ def ensure_ready():
 
 @app.get("/health")
 def health():
-    return {"ok": True, "collection": vectordb.COLLECTION}
+    sc = scope_classifier.status()
+    return {"ok": scope_classifier.healthy(), "collection": vectordb.COLLECTION,
+            "scope": {"mode": sc["mode"], "state": sc["state"], "degraded": sc["degraded"]}}
 
 
 @app.get("/stats")
@@ -111,7 +114,8 @@ def stats():
     return {"collection": vectordb.COLLECTION, "count": c.count(), "metadata": c.metadata,
             "retrieval": {"mode": RAG_MODE, "candidates": retrieval.CANDIDATES, "rrf_k": retrieval.RRF_K,
                           "reranker": retrieval.RERANK_MODEL_NAME if retrieval.reranker() else None,
-                          "min_score": MIN_SCORE}}
+                          "min_score": MIN_SCORE},
+            "scope": scope_classifier.status()}
 
 
 # ---------------- scope check (rules) ----------------
@@ -209,13 +213,22 @@ def renumber_citations(text: str, n_passages: int) -> tuple[str, list[int]]:
     return re.sub(r"(\s*)\[(\d+)\]", lambda m: f"{m[1]}[{new[int(m[2])]}]" if int(m[2]) in new else "", text), order
 
 
-def retrieve(question: str, species: str, topic: str | None, timings: dict | None = None):
+def retrieve(question: str, species: str, topic: str | None, timings: dict | None = None, embedding=None):
     where = {"species": species} if not topic else {"$and": [{"species": species}, {"topic": topic}]}
-    return retrieval.search(question, where=where, mode=RAG_MODE, timings=timings)
+    return retrieval.search(question, where=where, mode=RAG_MODE, timings=timings, embedding=embedding)
 
 
 def _ms(t0: float) -> int:
     return int((time.time() - t0) * 1000)
+
+
+def _log_scope(d: dict):
+    """One event per guarded question. Deliberately records no question text and no answer text: only the
+    decision, where it came from, and how long the two stages took."""
+    obs.event("scope_decision", scope=d.get("scope") or "in_scope", source=d["source"],
+              model_label=d.get("model_label"), confidence=d.get("confidence"),
+              embed_ms=d.get("embed_ms"), infer_ms=d.get("infer_ms"),
+              artifact=scope_classifier.artifact_id())
 
 
 def _log_timings(tm: dict, generator: str, sufficient: bool, scope=None):
@@ -227,13 +240,27 @@ def _log_timings(tm: dict, generator: str, sufficient: bool, scope=None):
 @app.post("/answer")
 def answer(body: AskIn):
     t0 = time.time()
+    # The rules run first and alone. An emergency they recognise returns here, before any embedding is
+    # computed and before the classifier is touched at all - the short-circuit is unchanged.
     s = scope(body.question)
     if s == "emergency":
+        _log_scope({"scope": s, "source": "rules", "model_label": None, "confidence": None,
+                    "embed_ms": None, "infer_ms": None})
+        return {"answer": "This may be an emergency. Please contact your veterinarian or an emergency animal hospital now.",
+                "citations": [], "sufficient": False, "scope": s}
+    # The classifier may only ADD a refusal the rules missed; it never clears or changes one they made.
+    d = scope_classifier.decide(body.question, s)
+    s = d["scope"]
+    _log_scope(d)
+    if s == "emergency":          # only reachable when the model found an emergency the rules did not
         return {"answer": "This may be an emergency. Please contact your veterinarian or an emergency animal hospital now.",
                 "citations": [], "sufficient": False, "scope": s}
     ensure_ready()
     tm = {}   # milliseconds per stage: vector_ms, bm25_ms, rerank_ms, llm_ms, total_ms
-    hits = retrieve(body.question, body.species, body.topic, tm)
+    if d.get("embed_ms") is not None:
+        tm["scope_embed_ms"], tm["scope_infer_ms"] = d["embed_ms"], d["infer_ms"]
+    # the guard already embedded this question; retrieval reuses that vector instead of computing it again
+    hits = retrieve(body.question, body.species, body.topic, tm, embedding=d.get("embedding"))
     # hits are ordered by the reranker; the sufficiency gate stays on cosine similarity (comparable across modes)
     good = [h for h in hits if h["score"] >= MIN_SCORE][:4]   # selective context: fewer, better passages
     refusal = {"dosing": "I can't give medication doses", "diagnosis": "I can't diagnose your pet",

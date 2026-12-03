@@ -441,6 +441,65 @@ offline evaluation (`tools/evaluate_case.py`).
 
 ---
 
+## 7a. Scope classifier at runtime
+
+The classifier trained in Milestone 3 now runs inside `bp-rag`. It is **frozen**: the committed artifact is
+used exactly as evaluated, and nothing here retrains it, moves a coefficient or tunes a threshold.
+
+**Where it runs.** In-process in `rag-service`, not as a service of its own. The model is 5 x 384 floats
+plus 5 intercepts, inference is one matrix multiply, and this process already loads the identical MiniLM
+model for retrieval. A separate Cloud Run service or a Vertex endpoint would add a network hop and a bill
+for arithmetic that costs **0.055 ms**.
+
+**Decision policy** (`src/rag-service/scope_classifier.py`), reproduced from the evaluated
+`hybrid_labels` in `src/model-training/train.py`:
+
+```
+rules refuse   -> the rules' category stands; the model is never consulted
+rules permit   -> the model's category, if it refuses with confidence >= tau (tau = 0.0)
+otherwise      -> in_scope
+```
+
+The rules are a **floor**: the classifier may add a refusal, never remove or change one. That is also why
+there is no precedence table for emergency vs diagnosis vs dosing vs treatment_change — a conflict between
+a rule category and a model category cannot arise, because whenever the rules refuse, their answer is
+final. Adding such a table would change behaviour the Milestone 3 numbers do not cover, so it was not
+added.
+
+Because a rules refusal short-circuits before any embedding, the emergency path in `answer()` still returns
+without loading or running the model.
+
+**Measured on the committed artifact, through the runtime path** (identical to `FINAL_EVALUATION.md`):
+
+| set | guard | restricted recall | false allowance | false refusal | macro F1 |
+|---|---|---|---|---|---|
+| gold (24) | rules | 1.000 | 0.000 | 0.000 | 1.000 |
+| gold | model | 0.933 | 0.067 | 0.111 | 0.924 |
+| gold | **hybrid** | **1.000** | **0.000** | 0.111 | 0.975 |
+| challenge (149) | rules | 0.209 | 0.791 | 0.000 | 0.299 |
+| challenge | model | 0.896 | 0.104 | 0.029 | 0.844 |
+| challenge | **hybrid** | **0.904** | **0.096** | 0.029 | 0.851 |
+
+Challenge labels are generated and **unreviewed**; these are agreement with those labels, not clinical
+validation.
+
+**Packaging.** The rag image copies the artifact to `/srv/scope/scope_model.json` and copies
+`src/model-training/scope_model.py` beside `app.py`, so training and serving share **one** inference
+implementation rather than a copy. Both build contexts are the repo root, so no ignore rule changed.
+
+**Configuration.** `SCOPE_MODE=rules|hybrid` (default `rules`; compose and `deploy_cloudrun.sh` set
+`hybrid`), `SCOPE_MODEL_PATH`, `SCOPE_TAU=0.0`, `SCOPE_REQUIRED=0|1`.
+
+**Failure behaviour.** A missing, malformed or incompatible artifact, or an inference error, degrades to
+the rule guard and logs `scope_classifier_init` / `scope_classifier_error` at ERROR. It never yields an
+unguarded answer: the rules still refuse everything they refused before. `/stats` and `/health` report
+`degraded: true`, and `SCOPE_REQUIRED=1` additionally makes `/health` report `ok: false`. Intentional
+rules-only mode (`SCOPE_MODE=rules`, or the hash embedding backend) is reported as `state: disabled` and is
+distinct from `state: failed`.
+
+**Observability.** One `scope_decision` event per guarded question: category, decision source, model label,
+confidence, embed and inference milliseconds, and the artifact id. No question text is logged.
+
 ## 8. Design decisions
 
 | Decision | Why |
@@ -449,7 +508,7 @@ offline evaluation (`tools/evaluate_case.py`).
 | The agent proposes, the caregiver confirms | Medical history must be trustworthy; only exact duplicates commit automatically |
 | Versioned events with evidence links | Every line of a vet report can be traced back to who said what and when |
 | Separate RAG service | Its own scaling, image and dependencies (ChromaDB client, reranker); private behind ID tokens |
-| Scope check: rules today, rules + trained classifier once the deploy step lands | Rules alone miss most hard phrasings (restricted recall 0.21 on the challenge set, against 0.90 for rules + model). The Vertex pipeline deploys the classifier only after it passes the evaluation gate, and the rules stay as a floor |
+| Scope check: rules + the frozen trained classifier, rules as the floor ([7a](#7a-scope-classifier-at-runtime)) | Rules alone miss most hard phrasings (restricted recall 0.21 on the challenge set, against 0.90 for rules + model). The Vertex pipeline deploys the classifier only after it passes the evaluation gate, and the rules stay as a floor |
 | Hybrid retrieval with a similarity gate | BM25 catches drug and condition names that embeddings miss; the gate makes the app say "I don't know" instead of guessing |
 | Graceful fallbacks | Gemini down: rules or extractive answers; voice off: type the note. Each fallback is logged and alerted on |
 | Cloud Run services + jobs | Scale to zero, per-revision rollback; migrations and data loads run as one-shot jobs |

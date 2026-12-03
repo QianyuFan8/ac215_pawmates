@@ -78,7 +78,7 @@ HITS = [{"id": "d::0", "doc_id": "d", "title": "Chronic Kidney Disease", "publis
 @pytest.fixture
 def served(monkeypatch):
     monkeypatch.setattr(app, "ensure_ready", lambda: None)
-    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None: [dict(h) for h in HITS])
+    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None, **kw: [dict(h) for h in HITS])
     monkeypatch.setattr(app, "LLM_KEY", "")
 
 

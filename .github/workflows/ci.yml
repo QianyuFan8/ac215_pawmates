@@ -54,6 +54,9 @@ jobs:
           done
           bash src/frontend-app/tests/check_static.sh
       - name: API and RAG tests with coverage (fails under 50%, see [tool.coverage] in their pyproject.toml)
+        # SCOPE_REAL_MODEL=1 also runs tests/test_scope_hybrid_real.py: the frozen classifier against real
+        # MiniLM embeddings, reproducing the Milestone 3 gold numbers. It downloads the ONNX weights once.
+        env: {SCOPE_REAL_MODEL: "1"}
         run: |
           (cd src/api-service && uv run pytest -q --cov=app --cov-report=term --cov-report=xml:coverage.xml --junitxml=$GITHUB_WORKSPACE/reports/api-service.xml)
           (cd src/rag-service && uv run pytest -q --cov=. --cov-report=term --cov-report=xml:coverage.xml --junitxml=$GITHUB_WORKSPACE/reports/rag-service.xml)
@@ -143,6 +146,9 @@ jobs:
           for i in $(seq 1 60); do curl -fsS http://localhost:8000/health/ready && break; sleep 5; done
           curl -fsS http://localhost:8080/ > /dev/null
           curl -fsS http://localhost:8002/stats
+          # the built rag image must carry the frozen classifier and come up in hybrid mode
+          curl -fsS http://localhost:8002/stats \
+            | python3 -c "import json,sys; s=json.load(sys.stdin)['scope']; print('scope:', s); assert s['mode']=='hybrid' and s['state']=='ready' and not s['degraded'], s"
       - uses: astral-sh/setup-uv@v5
       - name: API integration tests over HTTP against the running stack (no Gemini offline)
         working-directory: src/api-service

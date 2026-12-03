@@ -109,7 +109,18 @@ def upsert_chunks(coll, chunks: list[dict], batch: int = 64) -> int:
     return coll.count()
 
 
-def query(text: str, k: int = 5, where: dict | None = None) -> list[dict]:
-    r = collection().query(query_texts=[text], n_results=k, where=where)
+def embed_query(text: str) -> list[float]:
+    """The query embedding, as the collection's own embedding function produces it. Exposed so the scope
+    classifier and retrieval can share one embedding of the same question instead of computing two."""
+    return list(embedder()([text])[0])
+
+
+def query(text: str, k: int = 5, where: dict | None = None, embedding=None) -> list[dict]:
+    """`embedding`: a vector from embed_query() for this same text. Passing it skips re-embedding; the
+    result is identical, because it is the vector query_texts would have produced."""
+    if embedding is not None:
+        r = collection().query(query_embeddings=[list(embedding)], n_results=k, where=where)
+    else:
+        r = collection().query(query_texts=[text], n_results=k, where=where)
     return [{"id": cid, "score": round(1 - r["distances"][0][i], 3), "text": r["documents"][0][i], **r["metadatas"][0][i]}
             for i, cid in enumerate(r["ids"][0])]
