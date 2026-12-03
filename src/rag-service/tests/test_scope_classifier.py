@@ -337,10 +337,16 @@ def test_retrieval_reuses_the_guard_embedding_instead_of_computing_a_second(monk
             return {"ids": [[]], "distances": [[]], "documents": [[]], "metadatas": [[]]}
     monkeypatch.setattr(vectordb, "collection", lambda *a, **k: FakeCollection())
     embeds = []
-    monkeypatch.setattr(vectordb, "embedder", lambda: (lambda ts: embeds.append(ts) or [[0.1] * 384]))
+    monkeypatch.setattr(vectordb, "embedder",
+                        lambda: (lambda ts: embeds.append(ts) or np.asarray([[0.1] * 384], dtype="float32")))
 
     vectordb.query("a question", k=3, embedding=[0.2] * 384)
     assert seen["embeddings"] == [[0.2] * 384] and seen["texts"] is None
+
+    # the real embedder returns numpy scalars; chromadb rejects a list of those, so they must be plain
+    # floats by the time they reach it (this is what broke the e2e stack the first time)
+    vectordb.query("a question", k=3, embedding=np.asarray([0.4] * 384, dtype="float32"))
+    assert all(type(x) is float for x in seen["embeddings"][0]), "numpy scalars must not reach chromadb"
     assert embeds == [], "passing an embedding must not embed the text again"
 
     vectordb.query("a question", k=3)
@@ -350,3 +356,12 @@ def test_retrieval_reuses_the_guard_embedding_instead_of_computing_a_second(monk
     monkeypatch.setattr(retrieval, "reranker", lambda: None)
     retrieval.search("a question", mode="vector", embedding=[0.3] * 384)
     assert seen["embeddings"] == [[0.3] * 384], "search() threads the shared embedding through"
+
+
+def test_embed_query_returns_plain_floats_not_numpy_scalars(monkeypatch):
+    """chromadb's normalize_embeddings rejects a list of np.float32. Guard the type at the source."""
+    monkeypatch.setattr(vectordb, "embedder",
+                        lambda: (lambda ts: np.asarray([[0.5] * 384], dtype="float32")))
+    v = vectordb.embed_query("q")
+    assert len(v) == 384
+    assert all(type(x) is float for x in v)
