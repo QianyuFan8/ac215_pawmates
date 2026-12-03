@@ -17,7 +17,7 @@ HITS = [
 
 def _client(monkeypatch, key):
     monkeypatch.setattr(app, "ensure_ready", lambda: None)
-    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None: [dict(h) for h in HITS])
+    monkeypatch.setattr(app, "retrieve", lambda q, species, topic, timings=None, **kw: [dict(h) for h in HITS])
     monkeypatch.setattr(app, "LLM_KEY", key)
     return TestClient(app.app)
 
@@ -76,7 +76,7 @@ def test_answer_reports_stage_timings(monkeypatch):
 def test_search_fills_stage_timings(monkeypatch):
     import retrieval
     import vectordb
-    monkeypatch.setattr(vectordb, "query", lambda q, k, where=None: [])
+    monkeypatch.setattr(vectordb, "query", lambda q, k, where=None, embedding=None: [])
     monkeypatch.setattr(retrieval, "bm25_search", lambda q, k, where=None: [])
     monkeypatch.setattr(retrieval, "reranker", lambda: None)
     tm = {}

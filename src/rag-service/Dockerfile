@@ -24,10 +24,15 @@ for src, sha in want.items():
 EOF
 COPY src/rag-service/*.py ./
 COPY src/rag-service/pipeline ./pipeline
+# The frozen scope classifier: the artifact, and the SAME inference module model-training uses, so the two
+# cannot drift. The build context is the repo root (docker-compose.yml and deploy_cloudrun.sh both build
+# from there), and .dockerignore does not exclude src/model-training, so both are already in the context.
+COPY src/model-training/scope_model.py ./scope_model.py
+COPY src/model-training/trained/scope_model.json /srv/scope/scope_model.json
 COPY knowledge_base/eval /srv/kb/eval
 ARG GIT_SHA=dev
 LABEL org.opencontainers.image.source="betterpaws" org.opencontainers.image.revision=$GIT_SHA
-ENV PORT=8002 KB_EVAL=/srv/kb/eval/retrieval_gold.jsonl SCOPE_EVAL=/srv/kb/eval/scope_gold.jsonl RERANK_MODEL_DIR=/srv/models/rerank \
+ENV PORT=8002 KB_EVAL=/srv/kb/eval/retrieval_gold.jsonl SCOPE_EVAL=/srv/kb/eval/scope_gold.jsonl RERANK_MODEL_DIR=/srv/models/rerank SCOPE_MODEL_PATH=/srv/scope/scope_model.json \
     ARTIFACTS_DIR=/artifacts GIT_SHA=$GIT_SHA
 EXPOSE 8002
 HEALTHCHECK --interval=10s --timeout=3s --retries=20 CMD python -c "import urllib.request,os;urllib.request.urlopen(f'http://localhost:{os.environ[\"PORT\"]}/health')"

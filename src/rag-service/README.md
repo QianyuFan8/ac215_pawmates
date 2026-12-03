@@ -14,6 +14,11 @@ it never writes it. One image (`betterpaws-rag`), three entrypoints:
 * `retrieval.py`: dense top-20 + BM25 top-20 → Reciprocal Rank Fusion (k=60) → ONNX cross-encoder
   `ms-marco-MiniLM-L6-v2` rerank (baked in, pinned commit + sha256; no PyTorch)
 * `vectordb.py`: ChromaDB client + the same all-MiniLM-L6-v2 embedding as data-processor (for queries)
+* `scope_classifier.py`: the frozen Milestone 3 classifier over the embedding `vectordb` already computes.
+  Hybrid policy — the rules are a floor, the model may only add a refusal. `SCOPE_MODE=rules|hybrid`
+  (default `rules`; compose and Cloud Run set `hybrid`). A broken artifact degrades to the rules and is
+  reported in `/health` and `/stats`; it never yields an unguarded answer.
+  Architecture, metrics and failure behaviour: [docs/DESIGN.md §7a](../../docs/DESIGN.md#7a-scope-classifier-at-runtime)
 * `app.py`: scope check (no dosing/diagnosis), hybrid retrieval, cosine ≥ 0.35 sufficiency gate, cited answer,
   dietary note appended to answers about food
   (LLM or extractive); returns 503 if the collection is empty or was embedded with another model

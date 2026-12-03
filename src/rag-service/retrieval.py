@@ -135,7 +135,7 @@ def reranker() -> Reranker | None:
 
 
 def search(query: str, where: dict | None = None, mode: str = "rerank", k: int = CANDIDATES,
-           timings: dict | None = None) -> list[dict]:
+           timings: dict | None = None, embedding=None) -> list[dict]:
     """Ranked hits, best first. Each hit: id, text, metadata, score (cosine) and, where computed,
     vector_rank, bm25_rank, rrf, rerank. Pass a dict as `timings` to get the milliseconds of each stage
     (vector_ms: embed + chromadb, bm25_ms: keyword search + cosine for keyword-only hits, rerank_ms)."""
@@ -149,7 +149,7 @@ def search(query: str, where: dict | None = None, mode: str = "rerank", k: int =
         t = now
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
-    dense = vectordb.query(query, k=CANDIDATES, where=where) if mode != "bm25" else []
+    dense = vectordb.query(query, k=CANDIDATES, where=where, embedding=embedding) if mode != "bm25" else []
     lap("vector_ms")
     if mode == "vector":
         return [{**h, "vector_rank": i + 1} for i, h in enumerate(dense)][:k]
