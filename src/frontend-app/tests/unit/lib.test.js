@@ -130,3 +130,105 @@ describe("clampRange: the report's date range", () => {
     assert.deepEqual(BP.clampRange({ from: "", to: "2026-11-10", max }), { from: "", to: "2026-11-10" });
   });
 });
+
+describe("initials, ageText, humanize: profile and avatar text", () => {
+  test("initials take the first letter of up to two words", () => {
+    assert.equal(BP.initials("Rita Gomez"), "RG");
+    assert.equal(BP.initials("alex"), "A");
+    assert.equal(BP.initials("  "), "?");
+    assert.equal(BP.initials(null), "?");
+  });
+  test("age counts whole years and respects the birthday", () => {
+    const now = new Date(2026, 8, 21);                  // Sep 21 2026
+    assert.equal(BP.ageYears("2014-09-21", now), 12);   // birthday today
+    assert.equal(BP.ageYears("2014-09-22", now), 11);   // birthday tomorrow
+    assert.equal(BP.ageText("2014-03-01", now), "12 years");
+    assert.equal(BP.ageText("2025-03-01", now), "1 year");
+    assert.equal(BP.ageText("2026-03-01", now), "under 1 year");
+    assert.equal(BP.ageText(null, now), null);
+    assert.equal(BP.ageText("2030-01-01", now), null);   // a future birth date is not an age
+  });
+  test("humanize turns codes into labels", () => {
+    assert.equal(BP.humanize("sub_q_fluids"), "Sub q fluids");
+    assert.equal(BP.humanize("owner"), "Owner");
+    assert.equal(BP.humanize(""), "");
+  });
+});
+
+describe("whyLabel: one short reason for a recommended group", () => {
+  test("condition, life stage and support tags", () => {
+    assert.equal(BP.whyLabel(["ckd", "senior"]), "Condition match");
+    assert.equal(BP.whyLabel(["senior"]), "Life-stage interest");
+    assert.equal(BP.whyLabel(["caregiver"]), "Support preference");
+  });
+  test("unknown tags and no tags still give a caption", () => {
+    assert.equal(BP.whyLabel(["hiking"]), "Interest: Hiking");
+    assert.equal(BP.whyLabel([]), "Suggested for you");
+  });
+});
+
+describe("parseReport: the report Markdown read back into sections", () => {
+  const md = [
+    "# Visit report: Mimi",
+    "Sep 21 - Oct 1, 2026 - generated 2026-10-20 21:53",
+    "",
+    "## Summary",
+    "Mimi had 2 vomiting episodes logged over 11 days (Sep 21 – Oct 1). See itemized evidence below.",
+    "",
+    "### Confirmed observations",
+    "**Vomiting** (2)",
+    "- Mon Sep 21, ~8 PM: undigested food; white foam [m01][m03] _(revised 2x)_",
+    "- Tue Sep 22: clear liquid, amount small [m05]",
+    "**Weight** (1)",
+    "- Sun Sep 27, ~8 AM: 9.1 pounds; -0.5 lb vs 9.6 lb on 2026-08-28 [m07]",
+    "",
+    "### Uncertainties",
+    "- Water intake on Sep 29: amount bowls is uncertain (conflicting reports). [m09][m10]",
+    "- Exact time of vomiting on Sep 22 is not known (caregiver said \"Tuesday morning\"). [m05]",
+    "- Unresolved: Which meal was it? [m11]",
+    "",
+    "_Caregiver-reported observations; not a diagnosis._",
+  ].join("\n");
+  const r = BP.parseReport(md);
+  test("title, period and summary", () => {
+    assert.equal(r.title, "Visit report: Mimi");
+    assert.equal(r.period, "Sep 21 - Oct 1, 2026");
+    assert.match(r.summary, /2 vomiting episodes/);
+    assert.equal(r.footer, "Caregiver-reported observations; not a diagnosis.");
+  });
+  test("observations grouped by section, with their cited notes", () => {
+    assert.deepEqual(r.groups.map((g) => [g.section, g.count, g.items.length]), [["Vomiting", 2, 2], ["Weight", 1, 1]]);
+    const first = r.groups[0].items[0];
+    assert.equal(first.when, "Mon Sep 21, ~8 PM");
+    assert.equal(first.text, "undigested food; white foam");
+    assert.deepEqual(first.mids, ["m01", "m03"]);
+    assert.deepEqual(first.notes, ["revised 2x"]);
+  });
+  test("uncertainties get a title and keep their sources", () => {
+    assert.deepEqual(r.uncertainties.map((u) => u.title), ["Conflicting reports", "Exact time unknown", "Waiting for an answer"]);
+    assert.deepEqual(r.uncertainties[0].mids, ["m09", "m10"]);
+    assert.equal(r.uncertainties[2].text, "Which meal was it?");
+  });
+  test("'None recorded.' is not an uncertainty; empty input gives empty sections", () => {
+    assert.deepEqual(BP.parseReport("### Uncertainties\n- None recorded.").uncertainties, []);
+    assert.deepEqual(BP.parseReport("").groups, []);
+  });
+});
+
+describe("whenLabel and shortDate: report and news dates", () => {
+  test("a time becomes a part of the day", () => {
+    assert.equal(BP.whenLabel("Mon Sep 21, ~8 PM"), "Sep 21 · Evening");
+    assert.equal(BP.whenLabel("Tue Sep 22, ~7 AM"), "Sep 22 · Morning");
+    assert.equal(BP.whenLabel("Tue Sep 22, 1:30-3 PM"), "Sep 22 · Afternoon");
+    assert.equal(BP.whenLabel("Wed Sep 23, ~12 AM"), "Sep 23 · Night");
+  });
+  test("a day without a time keeps just the date; unknown text is kept", () => {
+    assert.equal(BP.whenLabel("Tue Sep 29"), "Sep 29");
+    assert.equal(BP.whenLabel("sometime"), "sometime");
+  });
+  test("RSS dates are shortened, bad ones dropped", () => {
+    assert.equal(BP.shortDate("Mon, 28 Sep 2026 14:00:00 GMT"), "Sep 28");
+    assert.equal(BP.shortDate(""), "");
+    assert.equal(BP.shortDate("not a date"), "");
+  });
+});

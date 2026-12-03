@@ -10,10 +10,27 @@ test.beforeEach(async ({ page }) => {
 
 const openTab = (page, name) => page.locator(`nav button[data-tab="${name}"]`).click();
 
-test("home shows the pet, its caregivers and the seeded timeline", async ({ page }) => {
+test("home shows the pet and its care team; settings has the demo caregiver switcher", async ({ page }) => {
   await expect(page.locator("#profile")).toContainText(/chronic kidney disease/i);
-  await expect(page.locator("#timeline .ev").first()).toBeVisible();
+  await expect(page.locator("#profile")).toContainText("Signed in as");
+  await expect(page.locator("#carers .li").first()).toBeVisible();
+  await page.click("#settingsbtn");
   await expect(page.locator("#usersel")).toBeVisible();                   // demo caregiver switcher
+});
+
+test("manage access sheet lists the caregivers and the role legend", async ({ page }) => {
+  await page.click("#accessbtn");
+  const sheet = page.locator("#accesssheet");
+  await expect(sheet).toContainText("Manage Access");
+  await expect(sheet.locator(".li").first()).toBeVisible();
+  await expect(sheet).toContainText("Viewer: read only");
+});
+
+test("saved records: the seeded timeline, grouped by day", async ({ page }) => {
+  await openTab(page, "record");
+  await page.click("#savedbtn");
+  await expect(page.locator("#timeline .ev").first()).toBeVisible();
+  await expect(page.locator("#timeline .daygroup").first()).toBeVisible();
 });
 
 test("record a typed note: the agent answers and the note is listed as waiting", async ({ page }) => {
@@ -37,6 +54,7 @@ test("ask a care question: cited answer with sources", async ({ page }) => {
   await expect(answer).not.toContainText("Searching the care library");
   await expect(answer).not.toContainText("Something went wrong");
   await expect(answer).toContainText("[1]");
+  await answer.locator(".sources summary").click();                      // the Sources chip expands
   await expect(answer.locator("a[href^='http']").first()).toBeVisible(); // the cited source
 });
 
@@ -52,16 +70,24 @@ test("visit report for the seeded period, with PDF export", async ({ page }) => 
   await page.click("#mkreport");
   const rep = page.locator("#reportout");
   await expect(rep).toContainText("Export PDF");
+  await expect(rep).toContainText("Confirmed observations");
+  await expect(rep).toContainText("Uncertainty");
   await expect(rep.locator("a.cite").first()).toBeVisible();              // lines cite caregiver notes
+  await rep.locator("a.cite").first().click();                           // Source opens the caregiver's note
+  await expect(page.locator("#evidence blockquote")).toBeVisible();
+  await page.locator("#evidence [data-close]").click();
   const href = await rep.locator("a[href$='.pdf']").getAttribute("href");
   const pdf = await page.request.get(href);
   expect(pdf.status()).toBe(200);
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
 });
 
-test("groups: recommended groups load", async ({ page }) => {
+test("groups: recommended groups load; the newsletter segment is in the URL", async ({ page }) => {
   await openTab(page, "groups");
-  await expect(page.locator("#grec .card").first()).toBeVisible();
+  await expect(page.locator("#grec .li").first()).toBeVisible();
+  await page.locator('.seg button[data-sub="news"]').click();
+  await expect(page).toHaveURL(/[?&]tab=newsletter/);
+  await expect(page.locator("#news")).toBeVisible();
 });
 
 test("error state: a failing Ask shows a readable error, not a frozen spinner", async ({ page }) => {
