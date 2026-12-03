@@ -18,5 +18,7 @@ server {
     proxy_set_header Host $proxy_host;
     proxy_read_timeout 180s;
   }
-  location / { root /usr/share/nginx/html; try_files $uri /index.html; }
+  # no-cache = the browser must revalidate (ETag) before reusing a file, so a new deployment is picked up on the
+  # next load instead of an old app.js running against a new index.html
+  location / { root /usr/share/nginx/html; try_files $uri /index.html; add_header Cache-Control "no-cache" always; }
 }

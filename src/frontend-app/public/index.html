@@ -2,21 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#138A8A">
 <title>BetterPaws</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><span class="logo">BetterPaws</span>
-  <span class="who">
-    <select id="petsel" aria-label="Pet" class="hidden"></select>
-    <select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select>
-    <button id="signout" class="ghost hidden">Sign out</button>
-  </span>
-</header>
+<div class="app">
 
 <!-- sign in (AUTH_MODE=google): shown instead of the app when there is no session -->
 <section id="login" class="hidden">
+  <div class="logo" data-icon="paw" data-label="BetterPaws"></div>
   <div class="card center">
     <h2>Sign in to BetterPaws</h2>
     <p class="muted small">One health record for your cat, shared with everyone who cares for them.</p>
@@ -26,87 +22,149 @@
   <div class="card hidden" id="demobox">
     <b>Or try the demo</b>
     <div class="small muted">Sign in as one of the sample caregivers. Demo data is shared: anyone can see and change it.</div>
-    <div id="demousers" class="row"></div>
+    <div id="demousers" class="row" style="margin-top:8px"></div>
   </div>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
 </section>
 
 <main>
-  <!-- 01 Home -->
-  <section id="home" class="tab active">
-    <div class="card" id="profile"></div>
-    <div class="card hidden" id="carers"></div>
-    <h3 id="tlhead">Recent timeline</h3>
-    <div id="timeline"></div>
-    <div class="card">
-      <details id="joinbox"><summary><b>Join a pet with a code</b></summary>
-        <div class="row"><input id="joincode" placeholder="ABCD-EFGH" autocomplete="off"><button id="joinbtn">Join</button></div>
-        <div class="small muted">The pet's owner creates the code under Caregivers.</div>
-      </details>
-      <details id="addbox"><summary><b>Add a pet</b></summary>
-        <div class="row"><input id="newname" placeholder="Name"><input id="newbreed" placeholder="Breed (optional)"></div>
-        <div class="row"><label class="small muted">Born <input type="date" id="newborn"></label></div>
-        <div id="newconds" class="conds small"></div>
-        <div class="row"><button id="addpet">Add pet</button></div>
-      </details>
+  <!-- 01 Home & Pet Profile -->
+  <section id="home" class="tab active" aria-label="Home">
+    <header class="hdr brand">
+      <span></span>
+      <div class="logo" data-icon="paw" data-label="BetterPaws"></div>
+      <button id="settingsbtn" class="iconbtn right" aria-label="Settings" data-icon="gear"></button>
+    </header>
+    <div class="card" id="profile"><div class="empty"><span class="spin"></span>Loading...</div></div>
+    <button id="accessbtn" class="rowbtn hidden"><span data-icon="people"></span><span class="grow center">Manage Access</span><span data-icon="chevR"></span></button>
+    <div id="teamwrap" class="hidden">
+      <h3 class="sect">Care team</h3>
+      <div class="card list" id="carers"></div>
     </div>
   </section>
 
   <!-- 02 Record & Confirm -->
-  <section id="record" class="tab">
-    <div class="card muted small hidden" id="readonly"></div>
-    <div class="card center" id="recorder">
-      <button id="mic" class="mic" title="Hold to record">●</button>
-      <div class="muted" id="micstate">Hold to record</div>
-      <div class="row"><input id="typed" placeholder="...or type a note"><button id="sendtext">Send</button></div>
+  <section id="record" class="tab" aria-label="Record and confirm">
+    <header class="hdr">
+      <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
+      <div class="title"><h1>Record &amp; Confirm</h1></div><span></span>
+    </header>
+    <div class="center"><select id="petsel2" class="petswitch hidden" aria-label="Pet"></select></div>
+    <div class="notice hidden" id="readonly"></div>
+    <div class="recorder" id="recorder">
+      <div class="halo" id="halo"><button id="mic" class="mic" aria-label="Hold to record" data-icon="mic"></button></div>
+      <div id="micstate">Hold to record</div>
+      <div id="mictimer" class="hidden" aria-live="polite">0:00</div>
+      <div class="row" style="justify-content:center;margin:10px 0">
+        <!-- TODO(api): no photo upload endpoint yet (the schema stores no images) -->
+        <button id="addphoto" class="soft" disabled title="Photos are not supported by the server yet"><span data-icon="image"></span>Add photo</button>
+      </div>
+      <div class="composer"><input id="typed" placeholder="...or type a note" aria-label="Type a note"><button id="sendtext" aria-label="Send note" data-icon="send"></button></div>
+      <div id="replyhint" class="replyhint hidden"></div>
     </div>
     <div id="agentout"></div>
-    <h3>Waiting for you</h3>
+    <div class="secthead"><h3>Waiting for confirmation</h3></div>
     <div id="pending"></div>
+    <button id="savedbtn" class="rowbtn white" style="margin-top:12px"><span data-icon="doc"></span><span class="grow">View saved records</span><span data-icon="chevR"></span></button>
   </section>
 
-  <!-- 03 Visit report -->
-  <section id="report" class="tab">
-    <div class="card row">
+  <!-- 03 Visit Report -->
+  <section id="report" class="tab" aria-label="Visit report">
+    <header class="hdr" style="grid-template-columns:44px 1fr 88px">
+      <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
+      <div class="title"><h1>Visit Report</h1><div class="sub" id="rrange"></div></div>
+      <button id="rpreview" class="soft sm right" disabled title="Generate a report first">Preview</button>
+    </header>
+    <div class="card daterow">
       <label>From <input type="date" id="rfrom" value="2026-09-21"></label>
       <label>To <input type="date" id="rto" value="2026-10-01"></label>
-      <button id="mkreport">Preview</button>
+      <button id="mkreport">Generate report</button>
     </div>
-    <div id="reportout" class="card md"></div>
+    <div id="reportout"><div class="card empty">Pick the dates of the visit period and generate the report. It lists the confirmed observations, with the caregiver notes behind each one, and what is still uncertain.</div></div>
   </section>
 
-  <!-- 04 Ask -->
-  <section id="ask" class="tab">
-    <div id="chat"></div>
-    <div class="row sticky"><input id="question" placeholder="Ask a care question"><button id="askbtn">Ask</button></div>
-    <p class="muted small">General information from curated veterinary resources. Not a diagnosis.</p>
+  <!-- 04 Ask BetterPaws -->
+  <section id="ask" class="tab" aria-label="Ask BetterPaws">
+    <header class="hdr">
+      <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
+      <div class="title"><h1>Ask BetterPaws</h1><div class="sub">General pet-care information</div></div><span></span>
+    </header>
+    <div id="chat" aria-live="polite"></div>
+    <div class="card info"><span data-icon="info"></span><div><b>Answers include care-resource citations.</b>
+      <span class="small muted">BetterPaws provides general information and references from trusted pet care resources. Not a diagnosis.</span></div></div>
+    <div class="dock"><div class="composer"><input id="question" placeholder="Ask a care question" aria-label="Ask a care question"><button id="askbtn" aria-label="Send question" data-icon="send"></button></div></div>
   </section>
 
-  <!-- 05 Groups / Newsletter -->
-  <section id="groups" class="tab">
-    <div class="seg"><button data-sub="grp" class="on">Group</button><button data-sub="news">Newsletter</button></div>
+  <!-- 05 Support Groups (Group | Newsletter) -->
+  <section id="groups" class="tab" aria-label="Support groups">
+    <header class="hdr">
+      <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
+      <div class="title"><h1>Support Groups</h1></div><span></span>
+    </header>
+    <div class="seg" role="tablist"><button data-sub="grp" class="on" role="tab">Group</button><button data-sub="news" role="tab">Newsletter</button></div>
     <div id="grp">
-      <input id="gsearch" placeholder="Search groups">
-      <h4>Recommended for you</h4><div id="grec"></div>
-      <h4>All groups</h4><div id="glist"></div>
-      <div id="gchat" class="card hidden"></div>
+      <div class="search"><span data-icon="search"></span><input id="gsearch" placeholder="Search groups" aria-label="Search groups"></div>
+      <h3 class="sect">Recommended for you</h3><div id="grec" class="card list"></div>
+      <h3 class="sect">Your groups</h3><div id="gmine" class="card list"></div>
+      <div id="gchat" class="card gchat hidden"></div>
+      <h3 class="sect">More groups</h3><div id="glist" class="card list"></div>
     </div>
     <div id="news" class="hidden">
-      <div class="row"><input id="zip" value="02115" size="6"><select id="radius"><option>5</option><option selected>10</option><option>25</option></select><button id="loadnews">Load</button></div>
-      <div id="newslist"></div>
+      <div class="ziprow">
+        <div class="search"><button id="loadnews" class="inside" aria-label="Search this ZIP code" data-icon="search"></button>
+          <input id="zip" value="02115" inputmode="numeric" maxlength="5" aria-label="ZIP code" placeholder="ZIP code"></div>
+        <!-- TODO(api): turning coordinates into a ZIP needs a reverse-geocoding endpoint; /api/newsletter takes a ZIP only -->
+        <button id="locbtn" class="iconbtn outline" aria-label="Use my location (not available yet)" title="Location lookup is not available yet: enter a ZIP code" disabled data-icon="pin"></button>
+      </div>
+      <div id="place" class="small muted" style="margin:6px 2px 0"></div>
+      <div class="within">Within <div class="chips" id="radius">
+        <button data-r="5">5 miles</button><button data-r="10" class="on">10 miles</button><button data-r="25">25 miles</button></div></div>
+      <div class="secthead"><h3>Local pet news &amp; events</h3><span id="samplebadge" class="pill hidden">Sample content</span></div>
+      <div id="newslist"><div class="card empty">Enter a ZIP code to see local pet news.</div></div>
+      <p class="foot">News and events from linked local sources.</p>
     </div>
   </section>
 </main>
+</div>
 
+<!-- sheets -->
+<dialog id="accesssheet" class="sheet" aria-label="Manage access"></dialog>
+<dialog id="savedsheet" class="sheet" aria-label="Saved records">
+  <div class="shead"><h2>Saved records</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+  <div id="timeline"></div>
+  <div class="center"><button id="moretl" class="ghost sm hidden">Load more</button></div>
+</dialog>
+<dialog id="settingssheet" class="sheet" aria-label="Settings">
+  <div class="shead"><h2>Settings</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+  <label class="field" for="usersel">Signed in as</label>
+  <div class="row"><select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select><span id="whoami" class="hidden"></span>
+    <button id="signout" class="ghost sm hidden">Sign out</button></div>
+  <label class="field" for="petsel">Pet</label>
+  <select id="petsel" aria-label="Pet" class="hidden"></select>
+  <details id="joinbox"><summary>Join a pet with a code</summary>
+    <div class="row"><input id="joincode" placeholder="ABCD-EFGH" autocomplete="off" style="flex:1;width:auto"><button id="joinbtn">Join</button></div>
+    <div class="small muted">The pet's owner creates the code under Manage Access.</div>
+  </details>
+  <details id="addbox"><summary>Add a pet</summary>
+    <label class="field" for="newname">Name</label><input id="newname" placeholder="Name">
+    <label class="field" for="newbreed">Breed (optional)</label><input id="newbreed" placeholder="Breed">
+    <label class="field" for="newborn">Born</label><input type="date" id="newborn">
+    <div id="newconds" class="conds small"></div>
+    <div class="row" style="margin-top:8px"><button id="addpet">Add pet</button></div>
+  </details>
+  <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
+</dialog>
 <!-- evidence: the caregiver message behind a citation -->
-<dialog id="evidence" class="card"></dialog>
+<dialog id="evidence" class="sheet" aria-label="Source"></dialog>
+<dialog id="previewdlg" class="full" aria-label="Report preview"></dialog>
+<dialog id="confirmdlg" class="modal"></dialog>
 
-<nav>
-  <button data-tab="home" class="on">Home</button>
-  <button data-tab="record">Record</button>
-  <button data-tab="report">Report</button>
-  <button data-tab="ask">Ask</button>
-  <button data-tab="groups">Groups</button>
+<nav class="tabbar" aria-label="Main">
+  <button data-tab="home" class="on"><span data-icon="home"></span>Home</button>
+  <button data-tab="record"><span data-icon="mic"></span>Record</button>
+  <button data-tab="report"><span data-icon="doc"></span>Report</button>
+  <button data-tab="ask"><span data-icon="chat"></span>Ask</button>
+  <button data-tab="groups"><span data-icon="people"></span>Groups</button>
 </nav>
 <script src="lib.js"></script>
 <script src="app.js"></script>

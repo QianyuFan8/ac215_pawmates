@@ -60,7 +60,105 @@ const BP = (() => {
     return { from, to };
   };
 
-  return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange };
+  // ---------- people and pets ----------
+  // "Rita Gomez" -> "RG", "alex" -> "A": the avatar shown when there is no photo (the API has none yet)
+  const initials = (name) => String(name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((w) => w[0].toUpperCase()).join("") || "?";
+
+  // whole years between a YYYY-MM-DD birth date and `now`; null when unknown
+  const ageYears = (birth, now = new Date()) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birth ?? ""));
+    if (!m) return null;
+    const [y, mo, d] = [+m[1], +m[2], +m[3]];
+    let age = now.getFullYear() - y;
+    if (now.getMonth() + 1 < mo || (now.getMonth() + 1 === mo && now.getDate() < d)) age -= 1;
+    return age >= 0 ? age : null;
+  };
+  const ageText = (birth, now) => {
+    const a = ageYears(birth, now);
+    return a === null ? null : a === 0 ? "under 1 year" : `${a} year${a === 1 ? "" : "s"}`;
+  };
+
+  // "sub_q_fluids" -> "Sub q fluids"
+  const humanize = (s) => { const t = String(s ?? "").replace(/[_.]+/g, " ").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
+
+  // ---------- groups ----------
+  // /api/groups/recommended explains a match with the shared tags; the mock shows one short reason
+  const WHY = [
+    [/^(ckd|kidney|renal_diet|subq_fluids|hyperthyroidism|diabetes|insulin|arthritis|medication|appetite|nutrition|weight)$/, "Condition match"],
+    [/^(senior|end_of_life)$/, "Life-stage interest"],
+    [/^(caregiver|support)$/, "Support preference"],
+  ];
+  const whyLabel = (tags) => {
+    for (const [re, label] of WHY) if ((tags || []).some((t) => re.test(t))) return label;
+    return (tags || []).length ? `Interest: ${humanize(tags[0])}` : "Suggested for you";
+  };
+
+  // ---------- visit report ----------
+  // The API returns the report as Markdown (report.py facts_markdown) plus the PDF. The screen shows the same
+  // facts as cards, so the Markdown is read back into sections here; anything unrecognised stays as plain text.
+  const CITE_RE = /\[(m[\w-]+)\]/g;
+  const citeIds = (s) => [...String(s ?? "").matchAll(CITE_RE)].map((m) => m[1]);
+  const stripCites = (s) => String(s ?? "").replace(CITE_RE, "").replace(/\s+([.,;])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  const notesOf = (s) => [...String(s ?? "").matchAll(/_\((.+?)\)_/g)].map((m) => m[1]);
+  const stripNotes = (s) => String(s ?? "").replace(/_\((.+?)\)_/g, "").trim();
+
+  const parseReport = (md) => {
+    const out = { title: "", period: "", summary: "", groups: [], uncertainties: [], footer: "" };
+    let sect = "head", group = null;
+    for (const raw of String(md ?? "").split("\n")) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line.startsWith("# ")) { out.title = line.slice(2); continue; }
+      if (/^## summary/i.test(line)) { sect = "summary"; continue; }
+      if (/^### confirmed/i.test(line)) { sect = "confirmed"; continue; }
+      if (/^### uncertaint/i.test(line)) { sect = "unc"; continue; }
+      if (/^_.*_$/.test(line) && !line.startsWith("_(")) { out.footer = line.replace(/^_|_$/g, ""); continue; }
+      if (sect === "head") { out.period = out.period || line.split(" - generated")[0]; continue; }
+      if (sect === "summary") { out.summary += (out.summary ? "\n\n" : "") + line; continue; }
+      if (sect === "confirmed") {
+        const g = /^\*\*(.+?)\*\*\s*(?:\((\d+)\))?$/.exec(line);
+        if (g) { group = { section: g[1], count: g[2] ? +g[2] : null, items: [] }; out.groups.push(group); continue; }
+        if (line.startsWith("- ")) {
+          const body = line.slice(2), i = body.indexOf(": ");
+          const when = i > 0 ? body.slice(0, i) : "", rest = i > 0 ? body.slice(i + 2) : body;
+          if (!group) { group = { section: "Observations", count: null, items: [] }; out.groups.push(group); }
+          group.items.push({ when, text: stripCites(stripNotes(rest)), mids: citeIds(rest), notes: notesOf(rest) });
+        }
+        continue;
+      }
+      if (sect === "unc" && line.startsWith("- ")) {
+        const body = line.slice(2);
+        if (/^none recorded\.?$/i.test(body)) continue;
+        const unresolved = /^unresolved:\s*/i.test(body);
+        const text = stripCites(body.replace(/^unresolved:\s*/i, ""));
+        const title = unresolved ? "Waiting for an answer" : /exact time/i.test(text) ? "Exact time unknown"
+          : /conflicting/i.test(text) ? "Conflicting reports" : "Uncertain detail";
+        out.uncertainties.push({ title, text, mids: citeIds(body) });
+      }
+    }
+    return out;
+  };
+
+  // "Mon Sep 21, ~8 PM" -> "Sep 21 · Evening"; "Tue Sep 22" -> "Sep 22" (report.py when_text formats)
+  const partOfDay = (h) => (h >= 5 && h < 12 ? "Morning" : h >= 12 && h < 17 ? "Afternoon" : h >= 17 && h < 22 ? "Evening" : "Night");
+  const whenLabel = (when) => {
+    const m = /^(?:[A-Z][a-z]{2} )?([A-Z][a-z]{2} \d{1,2})(.*)$/.exec(String(when ?? "").trim());
+    if (!m) return String(when ?? "");
+    const t = /(\d{1,2})(?::\d{2})?\s*(?:-\s*\d{1,2}(?::\d{2})?\s*)?(AM|PM)/.exec(m[2]);
+    if (!t) return m[1];
+    const h = (+t[1] % 12) + (t[2] === "PM" ? 12 : 0);
+    return `${m[1]} · ${partOfDay(h)}`;
+  };
+
+  // RSS pubDate "Sat, 28 Sep 2026 14:00:00 GMT" -> "Sep 28"; empty or unparseable -> ""
+  const shortDate = (s) => {
+    const d = new Date(s ?? "");
+    return !s || isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+
+  return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
+           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;
