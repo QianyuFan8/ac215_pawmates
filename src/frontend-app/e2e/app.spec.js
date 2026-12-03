@@ -67,6 +67,8 @@ test("ask an emergency question: referral instead of an answer", async ({ page }
 
 test("visit report for the seeded period, with PDF export", async ({ page }) => {
   await openTab(page, "report");
+  await page.fill("#rfrom", "2026-09-21");                               // the seeded visit period
+  await page.fill("#rto", "2026-10-01");
   await page.click("#mkreport");
   const rep = page.locator("#reportout");
   await expect(rep).toContainText("Export PDF");
