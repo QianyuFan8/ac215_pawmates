@@ -120,6 +120,17 @@ def embed_query(text: str) -> list[float]:
     return [float(x) for x in embedder()([text])[0]]
 
 
+def embed_batch(texts: list[str]) -> list[list[float]]:
+    """Several texts in ONE call to the embedding function.
+
+    Measured, not assumed: this does NOT make the work cheaper. One batch of 4 took 298 ms against 275 ms
+    for 4 separate calls on the same machine - the ONNX runtime here is already saturating the cores on a
+    single short text, so cost scales with the number of texts either way. The batch is kept because it is
+    one call site, one error path and one timing, not because it is faster.
+    """
+    return [[float(x) for x in row] for row in embedder()(list(texts))]
+
+
 def query(text: str, k: int = 5, where: dict | None = None, embedding=None) -> list[dict]:
     """`embedding`: a vector from embed_query() for this same text. Passing it skips re-embedding; the
     result is identical, because it is the vector query_texts would have produced."""
