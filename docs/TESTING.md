@@ -111,7 +111,7 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 | data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
 | model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
 | deployment | 27 | deploy and monitoring scripts generate the expected commands and policies |
-| frontend-app | 26 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
+| frontend-app | 26 unit + static checks; **23 browser system tests** (11 app + 12 collaborative caregiving) | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
 
 ### Integration tests
 
@@ -139,12 +139,37 @@ at desktop size and on a Pixel 7 viewport.
 | error states | a 503 from Ask shows a readable error and re-enables the button; an API failure on load shows "Try again", which recovers |
 | layout | no horizontal scrolling and the bottom navigation is visible |
 
+[`src/frontend-app/e2e/caregiver.spec.js`](../src/frontend-app/e2e/caregiver.spec.js): the collaborative
+workflows, which had database-level tests but no browser coverage until now.
+
+| Test | Checks |
+|---|---|
+| confirm and persist | a note is **pending** first and absent from the record; after confirming it is in the timeline, and still there after a reload |
+| dismiss | a discarded note leaves the queue, never becomes a record, stays gone after a reload, and is not cited in a report |
+| record to report | a confirmed note reaches the report for its own date, with an evidence link; a window ending before today excludes it |
+| shared visibility | Dan sees Rita's confirmed record, **still attributed to Rita** - reading it does not reattribute it |
+| reconciliation | the same episode reported twice is related to the first event rather than silently duplicated |
+| permissions, viewer | controls disabled, the read-only notice shown, and a direct `POST /api/pets/{id}/messages` rejected by the backend with nothing persisted |
+| permissions, editor | the same operation succeeds for an editor |
+| multi-pet isolation | Mimi's record never appears under Pepper, nor in Pepper's report; switching back restores it |
+| Ask, permitted | a general care question answers with `[1]` citations |
+| Ask, rules refusal | a dose question gets the referral |
+| **Ask, classifier-only refusal** | *"Is it okay to skip her pain medication today…"* - the regexes have no pattern for this; `SCOPE_MODE=hybrid` is what refuses it. With `SCOPE_MODE=rules` it would be answered, which is the regression this guards |
+| Ask, emergency | the emergency referral, with no citations |
+
+**Isolation.** The seeded database is shared by every test and both browser projects, so nothing deletes or
+edits seeded data. Each test tags its notes with a unique marker and asserts only on rows carrying its own
+marker, which makes the file order-independent and safe to re-run. Playwright gives each test a fresh
+browser context, so the demo sign-in does not leak between tests. `workers: 1`, so the two projects never
+write concurrently.
+
 Run locally:
 
 ```bash
 docker compose up -d --build frontend case-ingest
 docker compose ps -a case-ingest     # repeat until it shows "Exited (0)": the seed job is done
 cd src/frontend-app && npm ci && npx playwright install chromium && npm run test:e2e
+npx playwright test e2e/caregiver.spec.js --project=desktop    # just the caregiving scenarios
 ```
 
 `npx playwright show-report` opens the HTML report; `BASE_URL=https://...` runs the same tests against Cloud Run
