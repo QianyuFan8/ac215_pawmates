@@ -51,6 +51,17 @@ API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration/t
       demo windows, `min-instances=0` where latency allows, and sharing one ChromaDB instance across
       environments.
 
+- [ ] **Investigate clarification versus confirmation semantics.** When a free-text note is ambiguous the
+      agent raises a `clarify` pending item rather than an observation candidate, and resolving it files the
+      note under **Uncertainty** in the report rather than under **Confirmed observations**. It is not yet
+      established which behaviour is intended, so this is an open question and **not** classified as a
+      production defect. Settle it by deciding between the two readings:
+      (a) this is correct — a note that needed clarification is genuinely uncertain, and the unmerged tests
+      in [PR #36](https://github.com/QianyuFan8/ac215_pawmates/pull/36) assert the wrong path; or
+      (b) confirming a resolved `clarify` item should produce a confirmed record, and the gap is in the API.
+      Whichever holds, finish PR #36 against it. Background:
+      [TESTING.md](TESTING.md#written-but-not-merged-collaborative-caregiving-system-tests-pr-36).
+
 These three are deferred deliberately. Changing them now would mean recreating or migrating running
 infrastructure, which the Milestone 4 deployment set out not to do.
 
