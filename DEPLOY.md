@@ -384,6 +384,17 @@ classifier service and no Vertex AI inference endpoint, so the classifier adds n
 | Cloud SQL | `betterpaws-pg` RUNNABLE, `db-f1-micro`; automated daily backups at 08:00 UTC, latest SUCCESSFUL |
 | 5xx in the deploy window | none, across all three services |
 
+### Cloud Run after the deployment
+
+<img src="docs/screenshots/m4_09_cloudrun_revisions.png" width="760" alt="Cloud Run overview: four services and three jobs healthy">
+
+The Cloud Run overview for `ac215-project-509923`, taken about an hour after the Milestone 4 deployment of
+`63eaf67`. All four services and all three jobs report healthy. `bp-rag`, `bp-api` and `bp-frontend` show as
+updated that hour - those are revisions `bp-rag-00005-862`, `bp-api-00006-48x` and `bp-frontend-00005-cxt`.
+`bp-chromadb` still shows 13 Nov 2026, because this deployment deliberately left it alone, and the jobs
+(`betterpaws-migrate`, `betterpaws-migrate-check`, `betterpaws-seed`) are untouched from 12 Nov: no migration
+and no reseed were needed.
+
 ### Rollback
 
 Each service keeps its previous revision; traffic can be returned to it without rebuilding:

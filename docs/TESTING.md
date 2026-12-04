@@ -152,45 +152,48 @@ cd src/frontend-app && npm ci && npx playwright install chromium && npm run test
 
 ## Validated test counts
 
-Every number here is read from a CI run's own log, and each row says which run. Two runs are cited because
-the branch tip does not currently have a green `e2e` job:
+Every number here is read from one CI run's own log: **`94705e2`**, [run
+47249404622](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/47249404622), where all four jobs
+passed. Durations: `lint` 13s, `db-tests` 33s, `test` 1m, `e2e` 3m.
 
-* **`cb0bfe2`** (run 47246745718) — `lint`, `test` and `db-tests` passed; `e2e` failed. Unit, integration and
-  coverage figures come from here, because those three jobs passed.
-* **`63eaf67`** (run 47229711145) — all four jobs passed. This is the **deployed** commit and the source of
-  the browser-test figure.
+| Suite | Passed | Skipped |
+|---|---|---|
+| data-collector | 4 | — |
+| data-processor | 5 | — |
+| deployment | 27 | — |
+| model-training | 37 | — |
+| workflow | 46 | — |
+| api-service unit | 174 | 45 |
+| rag-service unit | 180 | — |
+| frontend unit (`node --test`) | 41 | — |
+| Postgres integration (`db-tests`) | 28 | 17 |
+| Live API against the compose stack | 16 | 1 |
+| Playwright browser tests | 24 | — |
+| **Total** | **582** | **63** |
 
-| Suite | Passed | Skipped | From |
-|---|---|---|---|
-| data-collector | 4 | — | `cb0bfe2` |
-| data-processor | 5 | — | `cb0bfe2` |
-| deployment | 27 | — | `cb0bfe2` |
-| model-training | 37 | — | `cb0bfe2` |
-| workflow | 46 | — | `cb0bfe2` |
-| api-service unit | 174 | 45 | `cb0bfe2` |
-| rag-service unit | 180 | — | `cb0bfe2` |
-| frontend unit (`node --test`) | 41 | — | `cb0bfe2` |
-| Postgres integration (`db-tests`) | 28 | 17 | `cb0bfe2` |
-| Live API against the compose stack | 16 | 1 | `cb0bfe2` |
-| Playwright browser tests | 22 | — | `63eaf67` |
-| **Total** | **580** | **63** | |
+Coverage from the same run: api-service **65.94%**, rag-service **73.96%**, against a 50% gate.
 
-Coverage, from the same `cb0bfe2` run: api-service **65.94%**, rag-service **73.96%**, against a 50% gate.
+| All four checks green | api-service coverage | rag-service coverage |
+|:---:|:---:|:---:|
+| <img src="screenshots/m4_10_ci_pass.png" width="300" alt="Four GitHub Actions checks passing"> | <img src="screenshots/m4_11a_api_coverage.png" width="300" alt="API coverage 65.94%"> | <img src="screenshots/m4_11b_rag_coverage.png" width="300" alt="RAG coverage 73.96%"> |
+| `lint`, `test`, `db-tests`, `e2e` on `94705e2` | 174 passed, 45 skipped, total 65.94% | 180 passed, total 73.96%; `scope_classifier.py` 99% (156 statements, 2 missed) |
 
-Separately, 17/17 live API tests pass against the deployed service
-([DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03)).
+All three are from that one run, so the figures in the table above and in the images agree line for line.
+
+Separately, 17/17 live API tests pass against the **deployed** service, which is the earlier commit
+`63eaf67` ([DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03)). The browser-test count rose
+from 22 on `63eaf67` to 24 here, because the conversation-history feature merged after the deployment added
+its own `ask conversations` test, which now passes.
 
 ### What these counts exclude
 
-* **PR #36, the collaborative caregiving system tests.** Eight scenarios, unmerged and not passing. They are
-  **not** in any figure above. See
+* **PR #36, the collaborative caregiving system tests.** Eight scenarios, still unmerged and still not
+  passing. They are **not** in any figure above, and no part of them runs in CI on `milestone4`. See
   [Written but not merged](#written-but-not-merged-collaborative-caregiving-system-tests-pr-36).
-* **The `ask conversations` browser test** added with the conversation-history feature. It fails on both
-  browser projects on `67d3ee1` and on the `cb0bfe2` tip, which is why the browser figure is cited from
-  `63eaf67` rather than from the tip. The other 22 browser tests pass on both.
 
-Neither exclusion affects the deployed application: production runs `63eaf67`, the commit whose CI was green
-on all four jobs.
+Nothing above is excluded for failing on the branch: `94705e2` is green on all four jobs. Note that it is
+**not** the deployed commit - production runs `63eaf67`, and the conversation-history feature counted here is
+merged but not deployed.
 
 ## Coverage
 
@@ -207,9 +210,9 @@ cd src/rag-service && uv run pytest --cov=. --cov-report=term-missing
 | api-service | 65.94% |
 | rag-service | 73.96% |
 
-Both figures are from the most recent CI run whose `test` job passed, on `cb0bfe2`; the 50% gate is met by
-both. See [Validated test counts](#validated-test-counts) for the full per-suite breakdown and for which run
-each number comes from.
+Both figures are from the CI run on `94705e2`, where all four jobs passed; the 50% gate is met by both. See
+[Validated test counts](#validated-test-counts) for the full per-suite breakdown, the run link and the
+screenshots of these two numbers.
 
 The XML reports are kept as the `coverage` artifact of each CI run. In api-service the lowest numbers are the
 one-shot scripts (`seed.py`, `migrate.py`, exercised by the e2e and db-tests jobs instead), the Google
