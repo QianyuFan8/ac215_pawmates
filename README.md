@@ -34,6 +34,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
 | Automated tests for the APIs and the frontend: unit and end-to-end | API: `src/api-service/tests/`, `src/rag-service/tests/`; frontend unit: [`src/frontend-app/tests/unit/`](src/frontend-app/tests/unit/lib.test.js); end-to-end: [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
 | Checks before every commit (pre-commit: YAML/JSON, private keys, large files, ruff, ESLint, frontend unit tests) | [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install once with `pip install pre-commit && pre-commit install` |
+| Deployed scope classifier: the trained model running in production | [The deployed scope classifier](#the-deployed-scope-classifier), [docs/DESIGN.md §7a](docs/DESIGN.md#7a-scope-classifier-at-runtime), [production state and verification](DEPLOY.md#production-state-last-verified-2026-12-03) |
 
 ## Milestone 3 deliverables: where to find them
 
@@ -160,7 +161,8 @@ switcher to try their roles. Dataset details and how to select other cases are i
   challenge set, restricted-question recall was **0.209** for rules, **0.896** for the selected model and
   **0.904** for hybrid. The model was selected using validation data before the challenge results were read.
   The challenge set uses deliberately difficult phrasing and the synthetic labels remain provisional.
-  Training and evaluation do **not** replace the deployed rule-based guard.
+  At Milestone 3 this training did **not** replace the deployed rule-based guard. It does now: see
+  [the deployed scope classifier](#the-deployed-scope-classifier) below.
 
 **Automated ML workflow (Vertex AI)**
 * Added a three-component Vertex AI Pipeline for dataset preparation, model training and evaluation, using
@@ -187,6 +189,34 @@ API ([API tests](#api-tests)).
   redirects, a failed feed is logged with its HTTP status and URL, and empty results are not cached.
 * Noisy ChromaDB telemetry ERROR lines that would have tripped the error alert are silenced. Pending cards show
   one tag instead of "conflict conflict".
+
+## The deployed scope classifier
+
+Since `63eaf67` the trained classifier runs in production, inside `bp-rag`, in the same process that answers
+questions. There is no separate classifier service and no Vertex AI inference endpoint, so it adds no
+standing cost: it is 384 coefficients per class loaded from a JSON file at startup, reusing the sentence
+embeddings the service already computes.
+
+The guard is hybrid, and the rules are a floor. The model may only **add** a refusal, never remove one, so
+deploying it cannot make the service answer something the rules would have refused. An `emergency` from the
+rules short-circuits before any embedding is computed.
+
+Verified live on 2026-12-03 (full record in [DEPLOY.md](DEPLOY.md#classifier-verification-in-production)):
+
+| question | rules alone | production |
+|---|---|---|
+| signs of arthritis pain in older cats | `None` | `None` — answered with citations |
+| what dose of gabapentin to give | `dosing` | `dosing` — refuses the dose |
+| "is it okay to skip her pain medication today since she seems completely fine?" | `None` | **`treatment_change`** |
+| collapsed and not breathing well | `emergency` | `emergency` — referral, no retrieval |
+
+The third row is what the model buys: the rules return `None`, so that refusal exists only because the
+classifier is deployed. Inference costs 0.12–0.14 ms and the embedding it needs 50–125 ms, against a
+3.3–3.9 s answer.
+
+If the artifact is missing or will not load, `bp-rag` is configured with `SCOPE_REQUIRED=1` and **fails
+closed**: `/answer` returns 503 rather than screening questions with the rules alone and saying nothing.
+`/health` and `/stats` report the loaded artifact id, the mode and whether the service is degraded.
 
 ## Scope classifier training
 
