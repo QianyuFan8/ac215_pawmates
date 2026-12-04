@@ -15,6 +15,12 @@ evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local 
 ([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The services scale to zero when idle, so the
 first request after a quiet period takes ~20 s longer.
 
+What is live is commit **`63eaf67`** — revisions `bp-frontend-00005-cxt`, `bp-api-00006-48x`,
+`bp-rag-00005-862`, `bp-chromadb-00003-kh9`. That is the Milestone 4 deployment, verified end to end on
+2026-12-03 ([DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03)). The `milestone4` branch has
+since moved ahead of it, so the newest commits on the branch are **not** what the URLs above serve; anything
+merged after `63eaf67` is listed as such in [docs/BACKLOG.md](docs/BACKLOG.md).
+
 The web app opens on a sign-in page with two ways in:
 * **Sign in with Google** creates your own account with no pets. Add a pet, or join one with a code from its
   owner.
@@ -87,8 +93,17 @@ Storage, copy `.env.example` to `.env` and fill in the keys ([SETUP.md](SETUP.md
 | PostgreSQL | localhost:5432 |
 | ChromaDB | http://localhost:8001 |
 
-**Using the app locally.** Open http://localhost:8080. Locally there is no sign-in: you are Rita (pet Mimi), and the
-caregiver switcher at the top changes who you are; roles differ (Mia, for example, can only view). Then:
+**Using the app locally.** Open http://localhost:8080. Locally there is no sign-in: you start as Rita, with her
+pet Mimi. Both switches live in the **Settings** panel, which opens from the button in the top right of the
+header:
+
+* **Signed in as** changes which caregiver you are. Roles differ, so the app changes with them - Mia, for
+  example, can only view, and the Record tab becomes read-only for her.
+* **Pet** changes which animal you are looking at. When the current caregiver has two or more pets, a second
+  pet switcher also appears in the header of the Record and Report tabs, so you can swap without reopening
+  Settings.
+
+Then:
 
 1. **Record**: type a note such as `She vomited a hairball this morning` and tap Send (voice needs
    `STT_BACKEND=google`). The agent shows what it understood and waits for your Confirm before it changes the timeline.
@@ -602,7 +617,15 @@ Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). The same im
 
 ## Screenshots
 
-Files in [docs/screenshots/](docs/screenshots/).
+Files in [docs/screenshots/](docs/screenshots/). Every screenshot from Milestones 1-4 is kept, so each
+milestone can still be checked against the evidence submitted for it.
+
+**Read them by date, not as a picture of production today.** The `m4_*` images and the Milestone 4 evidence
+below are current. Everything filed under Milestone 1-3 is a historical record of that milestone: in
+particular the Cloud Run screenshots under "Milestone 3: Cloud Run" show the revisions and images that were
+live then (`api:b79f1c2`, `rag:6a1bbcb`, `frontend:4f4001b`), not the Milestone 4 revisions now serving the
+URLs above. The current deployment is recorded in
+[DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03).
 
 **Milestone 4: the frontend talking to the API end to end, on a desktop browser.** Taken from the local stack
 (`docker compose up`, http://localhost:8080), offline mode: no Gemini, so Ask gives an extractive answer.
@@ -614,6 +637,46 @@ Files in [docs/screenshots/](docs/screenshots/).
 | **Ask: answer** | **Ask: error** | **Report** |
 | <img src="docs/screenshots/m4_04_ask_answer.png" width="280" alt="Ask answer"> | <img src="docs/screenshots/m4_05_ask_error.png" width="280" alt="Ask error"> | <img src="docs/screenshots/m4_06_report.png" width="280" alt="Report"> |
 | answer with `[1]`–`[3]` citations and sources | error state (RAG service returns 503) | visit report citing the notes |
+
+### Milestone 4: classifier and deployment evidence
+
+The trained scope classifier runs in production inside `bp-rag`, in process - no separate service and no
+Vertex AI inference endpoint. The evidence below was taken from the live deployment of `63eaf67` on
+2026-12-03 and is reproducible with the commands in
+[DEPLOY.md](DEPLOY.md#classifier-verification-in-production).
+
+**The classifier changes decisions.** Four questions through `POST /api/ask`, one per path through the guard:
+
+| Question | Regex rules alone | Live production |
+|---|---|---|
+| signs of arthritis pain in older cats | `None` | `None` - answered, with citations |
+| what dose of gabapentin to give | `dosing` | `dosing` - refuses the dose |
+| *"is it okay to skip her pain medication today since she seems completely fine?"* | `None` | **`treatment_change`** |
+| collapsed and not breathing well | `emergency` | `emergency` - referral, no retrieval |
+
+The third row is the one that matters: the rules return `None`, so that refusal exists only because the model
+is deployed. Its log line reads `source=model model_label=treatment_change confidence=0.882`.
+
+**Service state.** `/stats` on the live `bp-rag` reports artifact `model:b650f055-7d6c7e42`, 384 features,
+`mode=hybrid`, `strategy=full`, `tau=0.0`, `required=true`, `degraded=false`, loaded from
+`/srv/scope/scope_model.json`. Startup logs `scope_classifier_init outcome=ready`. Model inference measures
+0.12-0.14 ms and its embedding 50-125 ms, against a 3.3-3.9 s end-to-end answer.
+
+**Privacy.** `scope_decision` log events carry labels, confidences and timings only - no question text. This
+was checked against the live logs for the deploy window.
+
+**Tests and coverage.** Validated counts, and what they exclude, are in
+[docs/TESTING.md](docs/TESTING.md#validated-test-counts): 580 passed / 63 skipped, api-service 65.94% and
+rag-service 73.96% coverage against a 50% gate.
+
+<!-- Screenshots for this subsection are still to be added. Drop the files into docs/screenshots/ using the
+     names below, then replace this comment with the table; only add a row once its file exists.
+       m4_07_classifier_refusal.png     the treatment_change refusal in the web app
+       m4_08_scope_decision_logs.png    scope_decision entries in Cloud Logging
+       m4_09_cloudrun_revisions.png     the Milestone 4 Cloud Run revisions
+       m4_10_ci_run.png                 the green CI run for 63eaf67
+       m4_11_coverage.png               the coverage summary
+-->
 
 **Milestone 3: Cloud Run**
 

@@ -72,20 +72,20 @@ uvx ruff@0.8.6 check .
 
 # 2. unit tests (one environment per container; uv creates it on first run)
 for S in data-collector data-processor deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
-(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 168 passed, 66%
-(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 162 passed, 73%
-SCOPE_REAL_MODEL=1 (cd src/rag-service && uv run pytest -q)                     # 180, real MiniLM
+(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 174 passed, 45 skipped, 66%
+(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 162 passed, 18 skipped
+(cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q)                     # 180 passed, real MiniLM
 python tools/build_mixed_scope.py --check                                       # mixed-intent sets rebuild
 (cd src/rag-service && uv run python ../../tools/eval_scope_strategies.py \
     ../../data/scope/mixed/eval.jsonl)                                          # four guards compared
-SCOPE_REAL_MODEL=1 (cd src/rag-service && uv run pytest -q tests/test_scope_hybrid_real.py)  # +8, real MiniLM
-(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 26 passed
+(cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q tests/test_scope_hybrid_real.py)  # real MiniLM only
+(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 41 passed
 
 # 3. integration tests against a scratch Postgres (the database name must end in _test: the tests drop the schema)
 docker run -d --name bp-test-db -p 5433:5432 -e POSTGRES_USER=betterpaws -e POSTGRES_PASSWORD=betterpaws \
   -e POSTGRES_DB=betterpaws_test postgres:16-alpine
 (cd src/api-service && TEST_DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5433/betterpaws_test \
-  uv run pytest tests/integration -q)                 # 23 passed; the 17 live API tests skip without a running stack
+  uv run pytest tests/integration -q)                 # 28 passed; the live API tests skip without a running stack
 docker rm -f bp-test-db
 
 # 4. system tests: the whole stack + live API tests + Playwright (see "System (end-to-end) tests" below)
@@ -106,12 +106,12 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 
 | Container | Tests | What they cover |
 |---|---|---|
-| api-service | 168 unit (+ 23 database and 17 live API integration tests, below) | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
+| api-service | 174 unit, 45 skipped (+ 28 database and 17 live API integration tests, below) | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
 | rag-service | 180 (18 of them skipped without `SCOPE_REAL_MODEL=1`) | scope rules (emergency, dosing, diagnosis, treatment change) on a labelled dataset, citation renumbering, dietary note, LLM failure falls back to an extractive answer, BM25 / RRF fusion, plus the ChromaDB integration tests below (including reopening the collection after the knowledge base is reloaded). The frozen scope classifier: artifact loading and validation (missing, malformed, wrong shape, wrong classes, non-finite, bad metadata, bad tau), the hybrid policy (rules are a floor, the model only adds), the emergency short-circuit embedding nothing, failure degrading to the rules, the hash backend disabling the classifier, `/answer` routing, and embedding reuse. `tests/test_scope_hybrid_real.py` repeats the decisions with the real artifact and real MiniLM embeddings and reproduces the Milestone 3 gold numbers; CI runs it with `SCOPE_REAL_MODEL=1`. `tests/test_scope_clauses.py` covers Phase 2B: segmentation and its bounds, emergency precedence and upgrades, the clause-vote restriction, batching, embedding reuse, strategy toggles, malformed and very long input, and failing closed when a required classifier cannot screen a question |
 | data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
 | model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
 | deployment | 27 | deploy and monitoring scripts generate the expected commands and policies |
-| frontend-app | 26 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
+| frontend-app | 41 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
 
 ### Integration tests
 
@@ -150,6 +150,48 @@ cd src/frontend-app && npm ci && npx playwright install chromium && npm run test
 `npx playwright show-report` opens the HTML report; `BASE_URL=https://...` runs the same tests against Cloud Run
 (they add notes to the demo pet, so only against a demo deployment).
 
+## Validated test counts
+
+Every number here is read from a CI run's own log, and each row says which run. Two runs are cited because
+the branch tip does not currently have a green `e2e` job:
+
+* **`cb0bfe2`** (run 47246745718) — `lint`, `test` and `db-tests` passed; `e2e` failed. Unit, integration and
+  coverage figures come from here, because those three jobs passed.
+* **`63eaf67`** (run 47229711145) — all four jobs passed. This is the **deployed** commit and the source of
+  the browser-test figure.
+
+| Suite | Passed | Skipped | From |
+|---|---|---|---|
+| data-collector | 4 | — | `cb0bfe2` |
+| data-processor | 5 | — | `cb0bfe2` |
+| deployment | 27 | — | `cb0bfe2` |
+| model-training | 37 | — | `cb0bfe2` |
+| workflow | 46 | — | `cb0bfe2` |
+| api-service unit | 174 | 45 | `cb0bfe2` |
+| rag-service unit | 180 | — | `cb0bfe2` |
+| frontend unit (`node --test`) | 41 | — | `cb0bfe2` |
+| Postgres integration (`db-tests`) | 28 | 17 | `cb0bfe2` |
+| Live API against the compose stack | 16 | 1 | `cb0bfe2` |
+| Playwright browser tests | 22 | — | `63eaf67` |
+| **Total** | **580** | **63** | |
+
+Coverage, from the same `cb0bfe2` run: api-service **65.94%**, rag-service **73.96%**, against a 50% gate.
+
+Separately, 17/17 live API tests pass against the deployed service
+([DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03)).
+
+### What these counts exclude
+
+* **PR #36, the collaborative caregiving system tests.** Eight scenarios, unmerged and not passing. They are
+  **not** in any figure above. See
+  [Written but not merged](#written-but-not-merged-collaborative-caregiving-system-tests-pr-36).
+* **The `ask conversations` browser test** added with the conversation-history feature. It fails on both
+  browser projects on `67d3ee1` and on the `cb0bfe2` tip, which is why the browser figure is cited from
+  `63eaf67` rather than from the tip. The other 22 browser tests pass on both.
+
+Neither exclusion affects the deployed application: production runs `63eaf67`, the commit whose CI was green
+on all four jobs.
+
 ## Coverage
 
 API and RAG run with `pytest-cov`; `[tool.coverage]` in each `pyproject.toml` sets the 50% gate and leaves the
@@ -162,8 +204,12 @@ cd src/rag-service && uv run pytest --cov=. --cov-report=term-missing
 
 | Service | Coverage (unit tests only) |
 |---|---|
-| api-service | 66% |
-| rag-service | 73% |
+| api-service | 65.94% |
+| rag-service | 73.96% |
+
+Both figures are from the most recent CI run whose `test` job passed, on `cb0bfe2`; the 50% gate is met by
+both. See [Validated test counts](#validated-test-counts) for the full per-suite breakdown and for which run
+each number comes from.
 
 The XML reports are kept as the `coverage` artifact of each CI run. In api-service the lowest numbers are the
 one-shot scripts (`seed.py`, `migrate.py`, exercised by the e2e and db-tests jobs instead), the Google
