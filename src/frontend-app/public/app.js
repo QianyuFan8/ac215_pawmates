@@ -1065,9 +1065,11 @@ async function loadNews() {
   }
 }
 
-// Home first: it loads ME and PET, which every other tab needs
+// Home first: it loads ME and PET, which every other tab needs. The tab to restore is read before that, because
+// opening Home remembers "home" and would overwrite it.
+const savedTab = recall(TAB_KEY);
 openTab("home", { load: false });
 loadHome().then(() => {
   if (new URLSearchParams(location.search).get("tab") === "newsletter") { openTab("groups", { load: false }); setSub("news"); return; }
-  const t = recall(TAB_KEY); if (t && t !== "home") openTab(t);
+  if (savedTab && savedTab !== "home") openTab(savedTab);
 });

@@ -78,6 +78,7 @@ test("ask conversations: kept across a reload, a new one starts empty, switch an
   await expect(page.locator("#askempty")).toBeVisible();                 // a fresh browser starts a new conversation
   await ask(q1);
   await page.reload();                                                   // the Ask tab and its conversation come back
+  await expect(page.locator('nav button[data-tab="ask"]')).toHaveClass(/\bon\b/);
   await expect(page.locator("#chat .bubble.me")).toHaveText([q1]);
   await expect(page.locator("#chat .bubble.bot")).toContainText(["emergency"]);
 
