@@ -22,21 +22,46 @@ async function home(page) {
   await expect(page.locator("#profile b").first()).toBeVisible();
 }
 
-/** Switch demo caregiver and wait for the profile to re-render as that person. */
+/**
+ * Switch demo caregiver and wait for the profile to re-render as that person.
+ *
+ * The caregiver switcher lives in the settings dialog, and app.js answers its change event with
+ * location.reload() so the new identity reaches every request. The reload closes the dialog with the
+ * rest of the document, so this never clicks the sheet shut: it waits for the dialog to be gone, which
+ * is also the signal that the reload has happened and the page is the new caregiver's.
+ */
 async function signInAs(page, displayName) {
   await page.click("#settingsbtn");
   const sel = page.locator("#usersel");
   await expect(sel).toBeVisible();
   await sel.selectOption({ label: displayName });
+  await expect(page.locator("#settingssheet")).toBeHidden();
   await expect(page.locator("#profile")).toContainText(displayName);
-  const close = page.locator("#settingssheet [data-close]");
-  if (await close.count()) await close.first().click();
 }
 
-/** Switch pet by visible name and wait for the header to follow. */
+/**
+ * Switch pet by visible name and wait for the header to follow.
+ *
+ * Two controls carry the same options: #petsel2 in the header, which app.js shows only with two or more
+ * pets, and #petsel inside the settings dialog. Prefer the header one and fall back to opening settings.
+ * An option reads "Name" for a pet you own and "Name (role)" for one shared with you, so the exact label
+ * is read off the DOM - selectOption's label option takes a string, never a RegExp.
+ */
 async function selectPet(page, name) {
-  await page.locator("#petsel").selectOption({ label: new RegExp(`^${name}`) });
+  const header = page.locator("#petsel2");
+  const inSheet = !(await header.isVisible());
+  if (inSheet) await page.click("#settingsbtn");
+  const sel = inSheet ? page.locator("#petsel") : header;
+  await expect(sel).toBeVisible();
+  const labels = await sel.locator("option").allTextContents();
+  const label = labels.find((t) => t === name || t.startsWith(`${name} (`));
+  expect(label, `pet "${name}" is not in the switcher (saw: ${labels.join(", ")})`).toBeTruthy();
+  await sel.selectOption({ label });
   await expect(page.locator("#profile b").first()).toHaveText(name);
+  if (inSheet) {
+    await page.locator("#settingssheet [data-close]").first().click();
+    await expect(page.locator("#settingssheet")).toBeHidden();
+  }
 }
 
 /** Type a note, send it, and wait for the agent to answer. Returns nothing; assert on #pending. */
