@@ -666,17 +666,22 @@ is deployed. Its log line reads `source=model model_label=treatment_change confi
 was checked against the live logs for the deploy window.
 
 **Tests and coverage.** Validated counts, and what they exclude, are in
-[docs/TESTING.md](docs/TESTING.md#validated-test-counts): 580 passed / 63 skipped, api-service 65.94% and
+[docs/TESTING.md](docs/TESTING.md#validated-test-counts): 582 passed / 63 skipped, api-service 65.94% and
 rag-service 73.96% coverage against a 50% gate.
 
-<!-- Screenshots for this subsection are still to be added. Drop the files into docs/screenshots/ using the
-     names below, then replace this comment with the table; only add a row once its file exists.
-       m4_07_classifier_refusal.png     the treatment_change refusal in the web app
-       m4_08_scope_decision_logs.png    scope_decision entries in Cloud Logging
-       m4_09_cloudrun_revisions.png     the Milestone 4 Cloud Run revisions
-       m4_10_ci_run.png                 the green CI run for 63eaf67
-       m4_11_coverage.png               the coverage summary
--->
+| The refusal, in the deployed web app | The decision, in Cloud Logging |
+|:---:|:---:|
+| <img src="docs/screenshots/m4_07_scope_classifier.png" width="300" alt="Ask BetterPaws refusing to advise on skipping a dose"> | <img src="docs/screenshots/m4_08_scope_logs.png" width="430" alt="scope_decision log entry"> |
+| Production answering *"Is it okay to skip her pain medication today since she seems completely fine?"* - it declines to advise on changing treatment, then still gives the general information with a citation (`Sources (1)`). The regex rules return `None` for this question, so the refusal comes from the model alone. | The matching `scope_decision` event for a question of this kind: `scope=treatment_change`, `source=model`, `confidence=0.882`, `strategy=full`, `artifact=model:b650f055-7d6c7e42`, `infer_ms=0.334`, `embed_ms=40.97`, `segments=0`. The question text itself is not logged. |
+
+Those two images are from different moments, so their timings differ: the logged sample above measures
+`infer_ms=0.334`, while the four-question run recorded in
+[DEPLOY.md](DEPLOY.md#classifier-verification-in-production) measured 0.12-0.14 ms. Both are sub-millisecond
+and both are dwarfed by the embedding and the answer itself.
+
+Cloud Run evidence for the same deployment is in
+[DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03); CI and coverage evidence is in
+[docs/TESTING.md](docs/TESTING.md#validated-test-counts).
 
 **Milestone 3: Cloud Run**
 

@@ -7,7 +7,8 @@ Verified on 2026-12-03. Deployment configuration and commands:
 
 | Component | Status |
 |---|---|
-| Deployed images | API, RAG and frontend `63eaf67` (`milestone4`); ChromaDB `6a1bbcb`, unchanged |
+| Deployed images | API, RAG and frontend `63eaf67`; ChromaDB `6a1bbcb`, unchanged. The `milestone4` branch has moved on since, so the branch tip is **not** what is deployed |
+| Merged after the deployment, not live | Ask conversation history and its migration `006_conversations.sql` (`67d3ee1`), the tab-restore and conversation-switch fixes, documentation. Deploying these would need `006` applied to production first |
 | Scope classifier | Runs in process inside `bp-rag`: artifact `model:b650f055-7d6c7e42`, `mode=hybrid`, `required=true`, `degraded=false`. No separate service, no Vertex endpoint, no added standing cost |
 | Database | Migrations `001`–`004` applied and recorded in `schema_migrations` |
 | Readiness | `/health/ready` returns 200 with `schema: current`; checks Cloud SQL and migrations |
