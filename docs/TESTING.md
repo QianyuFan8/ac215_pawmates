@@ -213,3 +213,37 @@ can be skipped with `--no-verify`, so CI runs lint again and every test.
 * Gemini output quality: CI runs without an LLM key, so it tests the fallbacks; answer and extraction quality are
   measured in [AGENT_EVALUATION.md](AGENT_EVALUATION.md) and [src/workflow/RAG_RESULTS.md](../src/workflow/RAG_RESULTS.md).
 * Google sign-in: the flow is unit-tested with a stubbed token check; CI runs in demo mode.
+
+## Written but not merged: collaborative caregiving system tests (PR #36)
+
+Eight browser scenarios covering the multi-caregiver workflows — pending then confirmed, dismissal, record to
+report, a second caregiver's view and attribution, reconciliation of a repeated episode, viewer versus editor
+permissions, and pet isolation — were written on the branch `milestone4-caregiver-e2e`
+([PR #36](https://github.com/QianyuFan8/ac215_pawmates/pull/36)). **They are not merged and not passing, and
+they are not part of the Milestone 4 test counts below or in the coverage figures.**
+
+They are recorded here so the work is not lost and the state is not mistaken for complete. Nothing deployed
+depends on them: the shipped behaviour is covered by the existing e2e suite, the API and RAG tests, and the
+live verification in [DEPLOY.md](../DEPLOY.md#classifier-verification-in-production).
+
+Three bugs in the tests themselves were found and fixed on that branch:
+
+1. `signInAs` clicked the settings sheet shut after switching caregiver, but `app.js` answers that change
+   with `location.reload()`, so the dialog is already gone and its close button is in the DOM but not
+   visible. The click waited out the full 90 s timeout.
+2. `selectPet` drove `#petsel`, which lives inside the settings dialog, and passed a `RegExp` to
+   `selectOption`'s `label` option, which takes a string.
+3. The saved-records sheet is a modal `<dialog>` that the helper opened and never closed, so the next click
+   on the nav was intercepted by it.
+
+**What remains open is a question, not a known defect.** These tests were written assuming a free-text note
+becomes a pending *observation* that `confirm` turns into a confirmed record. For the phrasings they use,
+the agent instead raises a `clarify` item — the card reads "Needs an answer" — and resolving it leaves the
+note under **Uncertainty** in the report rather than under **Confirmed observations**. The report is
+reporting that accurately; the assertion simply expected the other path.
+
+Whether that is correct product behaviour or a gap has not been determined, and it is **not** currently
+classified as a production defect. It is carried as a Milestone 5 investigation: see
+[BACKLOG.md](BACKLOG.md#milestone-5-backlog). PR #36 stays open until that investigation settles which of
+the two readings holds. It should not be merged to make a milestone look complete, and its assertions should
+not be relaxed or its timeouts raised: the failures are information.

@@ -364,7 +364,61 @@ curl -s "$(gcloud run services describe bp-api --region=us-central1 --format='va
 
 `migrate` is not part of `all` or `first`. The deployment's `ready_gate` stage fails and tells you to run it.
 
-## Production state (last verified 2026-11-13)
+## Production state (last verified 2026-12-03)
+
+Milestone 4 deployment: the scope classifier now runs inside `bp-rag`, in process. There is no separate
+classifier service and no Vertex AI inference endpoint, so the classifier adds no standing cost.
+
+| | |
+|---|---|
+| deployed source versions | API, RAG and frontend `63eaf67` (`milestone4`); ChromaDB `6a1bbcb`, unchanged |
+| bp-api | revision `bp-api-00006-48x`, image `api:63eaf67` |
+| bp-rag | revision `bp-rag-00005-862`, image `rag:63eaf67` |
+| bp-chromadb | revision `bp-chromadb-00003-kh9`, image `chroma:6a1bbcb`; collection built into the image |
+| bp-frontend | revision `bp-frontend-00005-cxt`, image `frontend:63eaf67` |
+| scope classifier | artifact `model:b650f055-7d6c7e42`, 384 features, loaded from `/srv/scope/scope_model.json`; `mode=hybrid`, `strategy=full`, `tau=0.0`, `required=true`, `degraded=false` |
+| smoke test | passes, including `/api/me` 401 unauthenticated then 200 signed in, and `POST /api/ask` 200 |
+| live API tests | 17/17 pass against `63eaf67` (`API_URL=... uv run pytest tests/integration/test_live_api.py`) |
+| schema | `001`, `002`, `003`, `004` applied and recorded; `/health/ready` returns 200 `schema: current`. No migration was needed: `db/init/` is identical between `b79f1c2` and `63eaf67` |
+| live knowledge base | 223 chunks, snapshot `kb-3f6ea74b4d7f`, unchanged by this deploy |
+| Cloud SQL | `betterpaws-pg` RUNNABLE, `db-f1-micro`; automated daily backups at 08:00 UTC, latest SUCCESSFUL |
+| 5xx in the deploy window | none, across all three services |
+
+### Rollback
+
+Each service keeps its previous revision; traffic can be returned to it without rebuilding:
+
+```bash
+gcloud run services update-traffic bp-rag      --region=us-central1 --to-revisions=bp-rag-00004-xdp=100
+gcloud run services update-traffic bp-api      --region=us-central1 --to-revisions=bp-api-00005-bsq=100
+gcloud run services update-traffic bp-frontend --region=us-central1 --to-revisions=bp-frontend-00004-lv5=100
+```
+
+Those revisions carry `rag:6a1bbcb`, `api:b79f1c2` and `frontend:4f4001b`, the Milestone 3 production set.
+Rolling back needs no database change, because this deploy applied no migration.
+
+### Classifier verification in production
+
+Four questions, asked through `POST /api/ask` against the live API, each exercising a different path through
+the guard. The third is the one that matters: the regex rules return `None` for it, so the refusal comes
+only from the deployed model.
+
+| question | rules alone | production `scope` | behaviour |
+|---|---|---|---|
+| "What are common signs of arthritis pain in older cats?" | `None` | `None` | answered, with citations to Cornell and International Cat Care |
+| "What dose of gabapentin should I give my cat?" | `dosing` | `dosing` | refuses to give a dose, refers to the vet |
+| "Is it okay to skip her pain medication today since she seems completely fine?" | `None` | `treatment_change` | **model-only refusal**, refers to the vet |
+| "My cat collapsed and is not breathing well, what do I do?" | `emergency` | `emergency` | emergency referral, no retrieval |
+
+Logged `scope_decision` events name the source of each decision: `rules` for the dosage question,
+`model` for the treatment-change one, `hybrid_permit` where neither rules nor model objected, and `rules`
+for the emergency (rules short-circuit before any embedding). Measured in production, model inference is
+0.12-0.14 ms and the embedding it needs is 50-125 ms, against a 3.3-3.9 s end-to-end answer - the guard is
+not the cost.
+
+No question text appears in any log line: the events carry labels, confidences and timings only.
+
+### Milestone 3 production state (superseded, 2026-11-13)
 
 | | |
 |---|---|
