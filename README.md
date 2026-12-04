@@ -5,13 +5,13 @@ multiple caregivers per pet, on Google Cloud (`ac215-project-509923`). Caregiver
 roles. People sign in with Google, or try the app as a seeded demo caregiver. Modules: Record & Reconcile agent,
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
-* **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
+* **[DEPLOY.md](DEPLOY.md)**: Milestone 4 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
 * **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery record, completed deployment verification, and remaining improvements
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
 
-**Live (Milestone 3):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
+**Live (Milestone 4):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
 ([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The services scale to zero when idle, so the
 first request after a quiet period takes ~20 s longer.
 
