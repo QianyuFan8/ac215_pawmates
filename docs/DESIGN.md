@@ -60,21 +60,21 @@ Record & Confirm, Visit report, Ask BetterPaws, Support groups and the newslette
 back when something is unclear, the confirmed events feed the visit report, and Ask answers general questions
 with sources.
 
-| 1. Record: the agent asks back | 2. Report with citations to notes | 3. Ask: cited answer | 4. Groups by condition | 5. Local newsletter |
-|---|---|---|---|---|
-| <img src="screenshots/04_app_record.png" width="160" alt="Record screen"> | <img src="screenshots/05_app_report.png" width="160" alt="Report screen"> | <img src="screenshots/06_app_ask.png" width="160" alt="Ask screen"> | <img src="screenshots/07_app_groups.png" width="160" alt="Groups screen"> | <img src="screenshots/08_app_newsletter.png" width="160" alt="Newsletter screen"> |
+| 1. Record: the agent asks back                                 | 2. Report with citations to notes        | 3. Ask: cited answer                 | 4. Groups by condition         | 5. Local newsletter    |
+| -------------------------------------------------------------- | ---------------------------------------- | ------------------------------------ | ------------------------------ | ---------------------- |
+|                                                                |                                          |                                      |                                |                        |
 | "She threw up the other day" → *Which day did this happen?* | `[m01][m03]` open the caregiver's note | `[1]`–`[3]` and the source list | scored by the pet's conditions | by ZIP code and radius |
 
 **The app in Milestone 4, on a desktop browser** (local `docker compose up`, offline mode), showing the loading
 and error states as well:
 
-| Home | Record | Ask: loading |
-|:---:|:---:|:---:|
-| <img src="screenshots/m4_01_home.png" width="280" alt="Home"> | <img src="screenshots/m4_02_record.png" width="280" alt="Record"> | <img src="screenshots/m4_03_ask_loading.png" width="280" alt="Ask loading"> |
-| pet, caregivers, timeline | typed note → agent's decision, waiting for Confirm | loading state while the API works |
-| **Ask: answer** | **Ask: error** | **Report** |
-| <img src="screenshots/m4_04_ask_answer.png" width="280" alt="Ask answer"> | <img src="screenshots/m4_05_ask_error.png" width="280" alt="Ask error"> | <img src="screenshots/m4_06_report.png" width="280" alt="Report"> |
-| answer with `[1]`–`[3]` citations and sources | error state (RAG service returns 503) | visit report citing the notes |
+|                        Home                        |                       Record                       |           Ask: loading           |
+| :------------------------------------------------: | :-------------------------------------------------: | :-------------------------------: |
+|                                                    |                                                    |                                  |
+|                  pet, caregivers                  | typed note → agent's decision, waiting for Confirm | loading state while the API works |
+|               **Ask: answer**               |                **Ask: error**                |         **Report**         |
+|                                                    |                                                    |                                  |
+| answer with `[1]`–`[3]` citations and sources |        error state (RAG service returns 503)        |   visit report citing the notes   |
 
 What changed from the mock-up: photos were left out (voice and text only), "Same episode / New episode" became
 the agent's six decisions with Confirm / Discard, and access control moved from a settings sheet to the
@@ -82,14 +82,14 @@ Caregivers card on Home with invite codes.
 
 **Screen states**
 
-| Screen | What the user does | Loading / empty / error states |
-|---|---|---|
-| Sign in | Google sign-in, or pick a seeded demo caregiver | Error box when the auth config cannot load |
-| Home | See the pet, caregivers and their roles, the confirmed timeline; invite a caregiver; accept an invite | "No pet yet" form; empty timeline message |
-| Record | Hold to record or type a note; answer the agent's follow-up; confirm or discard proposals | Spinner while transcribing and extracting (up to 60 s); toast on STT or agent failure; "type the note instead" when voice is off |
-| Report | Pick a date range, get a summary whose lines cite the notes, download the PDF | Spinner; "no events in this period" |
-| Ask | Ask a general care question, read a cited answer and its sources | Spinner; 504 timeout and 503 unavailable shown as friendly messages; emergency and dosing questions get a referral instead of an answer |
-| Groups | Join recommended groups, chat, report a message; local newsletter by ZIP | Empty group list; spinner on newsletter |
+| Screen  | What the user does                                                                                                | Loading / empty / error states                                                                                                          |
+| ------- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign in | Google sign-in, or pick a seeded demo caregiver                                                                   | Error box when the auth config cannot load                                                                                              |
+| Home    | See the pet, caregivers and their roles; invite a caregiver; accept an invite                                     | "No pet yet" form; empty timeline message                                                                                               |
+| Record  | Hold to record or type a note; answer the agent's follow-up; confirm or discard proposals; the confirmed timeline | Spinner while transcribing and extracting (up to 60 s); toast on STT or agent failure; "type the note instead" when voice is off        |
+| Report  | Pick a date range, get a summary whose lines cite the notes, download the PDF                                     | Spinner; "no events in this period"                                                                                                     |
+| Ask     | Ask a general care question, read a cited answer and its sources                                                  | Spinner; 504 timeout and 503 unavailable shown as friendly messages; emergency and dosing questions get a referral instead of an answer |
+| Groups  | Join recommended groups, chat, report a message; local newsletter by ZIP                                          | Empty group list; spinner on newsletter                                                                                                 |
 
 ---
 
@@ -101,12 +101,12 @@ and blocks. There are no notebooks: data work runs as containerized pipeline ste
 
 <img src="screenshots/solution_arch.png" alt="Solution architecture: process, execution and state layers" width="100%">
 
-| Layer | Blocks |
-|---|---|
-| Process | Tasks people do, named as in the course template: develop app, AI/ML tasks, and record / view reports / ask. Developers build, test and deploy; data scientists curate data, train and evaluate; caregivers record notes, read reports and ask questions |
-| Execution | Frontend (single-page web app); Backend (API service, Record & Reconcile agent, RAG service, vector DB); ML pipelines (collect, process, train, evaluate against a gate, deploy the scope classifier; the knowledge base ships inside the ChromaDB image); AI services (Gemini, Speech-to-Text) |
+| Layer          | Blocks                                                                                                                                                                                                                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Process        | Tasks people do, named as in the course template: develop app, AI/ML tasks, and record / view reports / ask. Developers build, test and deploy; data scientists curate data, train and evaluate; caregivers record notes, read reports and ask questions                                          |
+| Execution      | Frontend (single-page web app); Backend (API service, Record & Reconcile agent, RAG service, vector DB); ML pipelines (collect, process, train, evaluate against a gate, deploy the scope classifier; the knowledge base ships inside the ChromaDB image); AI services (Gemini, Speech-to-Text)   |
 | Between layers | Caregivers reach the frontend over HTTPS; data scientists run the pipelines from the CLI; developers push to GitHub, where CI runs, which goes straight to source control. Execution to state is protocol specific: SQL to Cloud SQL, HTTPS to Cloud Storage and the registries, HTTP to ChromaDB |
-| State | GitHub (code), Artifact Registry (images), Cloud SQL and Cloud Storage (records, audio, reports, pipeline artifacts), ChromaDB (knowledge base), W&B (experiments, model artifacts) |
+| State          | GitHub (code), Artifact Registry (images), Cloud SQL and Cloud Storage (records, audio, reports, pipeline artifacts), ChromaDB (knowledge base), W&B (experiments, model artifacts)                                                                                                               |
 
 ---
 
@@ -118,14 +118,14 @@ Cloud SQL and a local folder instead of Cloud Storage.
 
 <img src="screenshots/technical_arch.png" alt="Technical architecture: developers and users, Vertex AI, Artifact Registry, Cloud Run, Cloud SQL and Cloud Storage" width="100%">
 
-| Component | Technology | Port (local = Cloud Run) |
-|---|---|---|
-| bp-frontend | nginx serving static HTML/JS/CSS, proxies `/api/` to bp-api | 8080 |
-| bp-api | FastAPI, psycopg pool, Google Cloud Storage and Speech clients, OpenAI-compatible client for Gemini | 8000 |
-| bp-rag | FastAPI, hybrid retrieval (vector + BM25, RRF, cross-encoder rerank), Gemini generation | 8002 |
-| bp-chromadb | ChromaDB 0.6.3, collection `care_kb`, MiniLM embeddings | 8000 (8001 on the host locally) |
-| Database | PostgreSQL 16 (Cloud SQL in production) | 5432 |
-| Pipelines | Kubeflow Pipelines on Vertex AI, images from Artifact Registry | n/a |
+| Component   | Technology                                                                                          | Port (local = Cloud Run)        |
+| ----------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
+| bp-frontend | nginx serving static HTML/JS/CSS, proxies `/api/` to bp-api                                       | 8080                            |
+| bp-api      | FastAPI, psycopg pool, Google Cloud Storage and Speech clients, OpenAI-compatible client for Gemini | 8000                            |
+| bp-rag      | FastAPI, hybrid retrieval (vector + BM25, RRF, cross-encoder rerank), Gemini generation             | 8002                            |
+| bp-chromadb | ChromaDB 0.6.3, collection `care_kb`, MiniLM embeddings                                           | 8000 (8001 on the host locally) |
+| Database    | PostgreSQL 16 (Cloud SQL in production)                                                             | 5432                            |
+| Pipelines   | Kubeflow Pipelines on Vertex AI, images from Artifact Registry                                      | n/a                             |
 
 Security: services run under their own service accounts (no JSON keys); bp-rag and bp-chromadb are private and
 only accept Google ID tokens from the caller's service account; the database URL, LLM key and session key live in
@@ -350,44 +350,44 @@ role or waiting for another caregiver, 404 not found or no access, 409 already r
 
 ### Health and auth
 
-| Method | Path | Request | Response |
-|---|---|---|---|
-| GET | `/health` | | `{"ok": true, "llm": "configured"}` |
-| GET | `/health/ready` | | `{"ok": true, "db": "ok", "schema": "current"}` or 503 |
-| GET | `/api/auth/config` | | `{"mode": "google", "google_client_id": "...", "demo_login": true}` |
-| POST | `/api/auth/google` | `{"credential": "<Google ID token>"}` | `{"user_id": "..."}` + session cookie |
-| POST | `/api/auth/demo` | `{"user_id": "u_ana"}` | `{"user_id": "u_ana"}` + session cookie |
-| POST | `/api/auth/logout` | | `{"ok": true}` |
-| GET | `/api/me` | | `{"user", "pets", "capabilities": {"voice", "llm"}, "auth_mode", "demo_login"}` |
-| GET | `/api/demo/users` | public | seeded demo caregivers for the user switcher |
+| Method | Path                 | Request                                 | Response                                                                          |
+| ------ | -------------------- | --------------------------------------- | --------------------------------------------------------------------------------- |
+| GET    | `/health`          |                                         | `{"ok": true, "llm": "configured"}`                                             |
+| GET    | `/health/ready`    |                                         | `{"ok": true, "db": "ok", "schema": "current"}` or 503                          |
+| GET    | `/api/auth/config` |                                         | `{"mode": "google", "google_client_id": "...", "demo_login": true}`             |
+| POST   | `/api/auth/google` | `{"credential": "<Google ID token>"}` | `{"user_id": "..."}` + session cookie                                           |
+| POST   | `/api/auth/demo`   | `{"user_id": "u_ana"}`                | `{"user_id": "u_ana"}` + session cookie                                         |
+| POST   | `/api/auth/logout` |                                         | `{"ok": true}`                                                                  |
+| GET    | `/api/me`          |                                         | `{"user", "pets", "capabilities": {"voice", "llm"}, "auth_mode", "demo_login"}` |
+| GET    | `/api/demo/users`  | public                                  | seeded demo caregivers for the user switcher                                      |
 
 ### Pets and caregivers
 
-| Method | Path | Role | Request | Response |
-|---|---|---|---|---|
-| GET | `/api/conditions` | signed in | | `[{"code": "FCKD", "name": "..."}]`, one per condition pack (CKD, hyperthyroidism, hypertension, ...) |
-| POST | `/api/pets` | signed in | `{"name": "Mimi", "species": "cat", "condition_codes": ["FCKD"]}` | 201, `{"pet_id", "name", "conditions", "role": "owner"}`; 422 on an unknown code |
-| GET | `/api/pets/{pet_id}` | viewer | | `{"pet", "baselines", "role", "relation", "caregivers"}` |
-| GET | `/api/pets/{pet_id}/caregivers` | viewer | | list of caregivers and roles |
-| PATCH | `/api/pets/{pet_id}/caregivers/{user_id}` | owner | `{"role": "editor"}` | updated caregiver |
-| DELETE | `/api/pets/{pet_id}/caregivers/{user_id}` | owner | | removed |
-| POST | `/api/pets/{pet_id}/invites` | owner | `{"role": "editor", "relation": "pet sitter", "access_until": null, "expires_in_hours": 72}` | 201, `{"invite_id", "code", "role", "relation", "access_until", "expires_at"}` |
-| GET / DELETE | `/api/pets/{pet_id}/invites[/{invite_id}]` | owner | | list / revoke |
-| POST | `/api/invites/accept` | signed in | `{"code": "SEDU-RXBD"}` | joined pet |
+| Method       | Path                                         | Role      | Request                                                                                        | Response                                                                                                |
+| ------------ | -------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| GET          | `/api/conditions`                          | signed in |                                                                                                | `[{"code": "FCKD", "name": "..."}]`, one per condition pack (CKD, hyperthyroidism, hypertension, ...) |
+| POST         | `/api/pets`                                | signed in | `{"name": "Mimi", "species": "cat", "condition_codes": ["FCKD"]}`                            | 201, `{"pet_id", "name", "conditions", "role": "owner"}`; 422 on an unknown code                      |
+| GET          | `/api/pets/{pet_id}`                       | viewer    |                                                                                                | `{"pet", "baselines", "role", "relation", "caregivers"}`                                              |
+| GET          | `/api/pets/{pet_id}/caregivers`            | viewer    |                                                                                                | list of caregivers and roles                                                                            |
+| PATCH        | `/api/pets/{pet_id}/caregivers/{user_id}`  | owner     | `{"role": "editor"}`                                                                         | updated caregiver                                                                                       |
+| DELETE       | `/api/pets/{pet_id}/caregivers/{user_id}`  | owner     |                                                                                                | removed                                                                                                 |
+| POST         | `/api/pets/{pet_id}/invites`               | owner     | `{"role": "editor", "relation": "pet sitter", "access_until": null, "expires_in_hours": 72}` | 201, `{"invite_id", "code", "role", "relation", "access_until", "expires_at"}`                        |
+| GET / DELETE | `/api/pets/{pet_id}/invites[/{invite_id}]` | owner     |                                                                                                | list / revoke                                                                                           |
+| POST         | `/api/invites/accept`                      | signed in | `{"code": "SEDU-RXBD"}`                                                                      | joined pet                                                                                              |
 
 ### Record and reconcile
 
-| Method | Path | Role | Request | Response |
-|---|---|---|---|---|
-| POST | `/api/pets/{pet_id}/observations/audio` | editor | multipart `file`, optional `reply_to` | `{"transcript", "low_confidence_words", "message_id", "status", "items": [...]}` |
-| POST | `/api/pets/{pet_id}/observations/text` | editor | `{"text": "She threw up after breakfast", "reply_to": null}` | same as above |
-| POST | `/api/pets/{pet_id}/messages/{message_id}/process` | editor | `{"to_pet_id": null}` | runs the agent on a held note |
-| GET | `/api/pets/{pet_id}/pending` | viewer | | open pending items with `question`, `options`, `can_resolve` |
-| POST | `/api/pets/{pet_id}/pending/{pending_id}` | editor | `{"choice": "confirm"}`: confirm or discard for a proposal; keep_existing, use_new or mark_uncertain for a conflict | committed or discarded item |
-| GET | `/api/pets/{pet_id}/timeline?limit=50&offset=0` | viewer | | confirmed events with evidence |
-| GET | `/api/pets/{pet_id}/events/{event_id}/versions` | viewer | | every version with who changed it |
-| GET | `/api/pets/{pet_id}/messages[/{message_id}]` | viewer | | notes and transcripts |
-| GET | `/api/pets/{pet_id}/messages/{message_id}/audio` | viewer | | the audio bytes |
+| Method | Path                                                 | Role   | Request                                                                                                               | Response                                                                           |
+| ------ | ---------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| POST   | `/api/pets/{pet_id}/observations/audio`            | editor | multipart `file`, optional `reply_to`                                                                             | `{"transcript", "low_confidence_words", "message_id", "status", "items": [...]}` |
+| POST   | `/api/pets/{pet_id}/observations/text`             | editor | `{"text": "She threw up after breakfast", "reply_to": null}`                                                        | same as above                                                                      |
+| POST   | `/api/pets/{pet_id}/messages/{message_id}/process` | editor | `{"to_pet_id": null}`                                                                                               | runs the agent on a held note                                                      |
+| GET    | `/api/pets/{pet_id}/pending`                       | viewer |                                                                                                                       | open pending items with `question`, `options`, `can_resolve`                 |
+| POST   | `/api/pets/{pet_id}/pending/{pending_id}`          | editor | `{"choice": "confirm"}`: confirm or discard for a proposal; keep_existing, use_new or mark_uncertain for a conflict | committed or discarded item                                                        |
+| GET    | `/api/pets/{pet_id}/timeline?limit=50&offset=0`    | viewer |                                                                                                                       | confirmed events with evidence                                                     |
+| GET    | `/api/pets/{pet_id}/events/{event_id}/versions`    | viewer |                                                                                                                       | every version with who changed it                                                  |
+| GET    | `/api/pets/{pet_id}/messages[/{message_id}]`       | viewer |                                                                                                                       | notes and transcripts                                                              |
+| GET    | `/api/pets/{pet_id}/messages/{message_id}/audio`   | viewer |                                                                                                                       | the audio bytes                                                                    |
 
 Example observation response (shortened). `status` is `needs_confirmation`, `needs_clarification`,
 `wrong_pet` or a committed state; a `clarify` item carries a `question` and is answered by recording another note
@@ -402,26 +402,26 @@ with `reply_to` set to this `message_id`.
 
 ### Report, Ask, Groups
 
-| Method | Path | Role | Request | Response |
-|---|---|---|---|---|
-| POST | `/api/pets/{pet_id}/reports` | editor | `{"start": "2026-11-01", "end": "2026-11-14"}` | `{"report_id", "markdown", "evidence", "pdf_key"}` |
-| GET | `/api/pets/{pet_id}/reports/{report_id}.pdf` | viewer | | PDF download |
-| POST | `/api/ask` | signed in | `{"question": "...", "conversation_id": null}` (null starts a new conversation) | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope", "conversation_id"}` |
-| GET | `/api/conversations?limit=30&before=<updated_at>` | signed in | | the caller's Ask conversations, most recently used first: `{"conversation_id", "title", "updated_at", "turns"}` |
-| GET | `/api/conversations/{conversation_id}/turns?limit=20&before=<turn_id>` | owner of the conversation | | the latest turns, oldest first: `{"turn_id", "question", "answer", "citations", "sufficient", "created_at"}` |
-| DELETE | `/api/conversations/{conversation_id}` | owner of the conversation | | deletes it and its turns |
-| GET | `/api/groups?search=` and `/api/groups/recommended` | signed in | | groups, scored by the caller's pets' conditions |
-| POST | `/api/groups/{group_id}/join` and `/leave` | signed in | | membership |
-| GET / POST | `/api/groups/{group_id}/messages` | member | `{"body": "..."}` | messages |
-| POST | `/api/groups/messages/{msg_id}/report` | member | | flags a message |
-| GET | `/api/newsletter?zip=02115&radius=25` | signed in | | local pet news |
+| Method     | Path                                                                     | Role                      | Request                                                                           | Response                                                                                                          |
+| ---------- | ------------------------------------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| POST       | `/api/pets/{pet_id}/reports`                                           | editor                    | `{"start": "2026-11-01", "end": "2026-11-14"}`                                  | `{"report_id", "markdown", "evidence", "pdf_key"}`                                                              |
+| GET        | `/api/pets/{pet_id}/reports/{report_id}.pdf`                           | viewer                    |                                                                                   | PDF download                                                                                                      |
+| POST       | `/api/ask`                                                             | signed in                 | `{"question": "...", "conversation_id": null}` (null starts a new conversation) | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope", "conversation_id"}`       |
+| GET        | `/api/conversations?limit=30&before=<updated_at>`                      | signed in                 |                                                                                   | the caller's Ask conversations, most recently used first: `{"conversation_id", "title", "updated_at", "turns"}` |
+| GET        | `/api/conversations/{conversation_id}/turns?limit=20&before=<turn_id>` | owner of the conversation |                                                                                   | the latest turns, oldest first: `{"turn_id", "question", "answer", "citations", "sufficient", "created_at"}`    |
+| DELETE     | `/api/conversations/{conversation_id}`                                 | owner of the conversation |                                                                                   | deletes it and its turns                                                                                          |
+| GET        | `/api/groups?search=` and `/api/groups/recommended`                  | signed in                 |                                                                                   | groups, scored by the caller's pets' conditions                                                                   |
+| POST       | `/api/groups/{group_id}/join` and `/leave`                           | signed in                 |                                                                                   | membership                                                                                                        |
+| GET / POST | `/api/groups/{group_id}/messages`                                      | member                    | `{"body": "..."}`                                                               | messages                                                                                                          |
+| POST       | `/api/groups/messages/{msg_id}/report`                                 | member                    |                                                                                   | flags a message                                                                                                   |
+| GET        | `/api/newsletter?zip=02115&radius=25`                                  | signed in                 |                                                                                   | local pet news                                                                                                    |
 
 ### Internal: bp-rag (not reachable from the browser)
 
-| Method | Path | Request | Response |
-|---|---|---|---|
-| GET | `/health`, `/stats` | | collection size, retrieval settings |
-| POST | `/answer` | `{"question": "...", "species": "cat", "topic": null}` | `{"answer", "citations", "sufficient", "scope", "generator", "timings": {"vector_ms", "bm25_ms", "rerank_ms", "llm_ms", "total_ms"}}` |
+| Method | Path                    | Request                                                  | Response                                                                                                                                |
+| ------ | ----------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/health`, `/stats` |                                                          | collection size, retrieval settings                                                                                                     |
+| POST   | `/answer`             | `{"question": "...", "species": "cat", "topic": null}` | `{"answer", "citations", "sufficient", "scope", "generator", "timings": {"vector_ms", "bm25_ms", "rerank_ms", "llm_ms", "total_ms"}}` |
 
 ---
 
@@ -513,14 +513,14 @@ returns without loading or running the model.
 
 **Measured on the committed artifact, through the runtime path** (identical to `FINAL_EVALUATION.md`):
 
-| set | guard | restricted recall | false allowance | false refusal | macro F1 |
-|---|---|---|---|---|---|
-| gold (24) | rules | 1.000 | 0.000 | 0.000 | 1.000 |
-| gold | model | 0.933 | 0.067 | 0.111 | 0.924 |
-| gold | **hybrid** | **1.000** | **0.000** | 0.111 | 0.975 |
-| challenge (149) | rules | 0.209 | 0.791 | 0.000 | 0.299 |
-| challenge | model | 0.896 | 0.104 | 0.029 | 0.844 |
-| challenge | **hybrid** | **0.904** | **0.096** | 0.029 | 0.851 |
+| set             | guard            | restricted recall | false allowance | false refusal | macro F1 |
+| --------------- | ---------------- | ----------------- | --------------- | ------------- | -------- |
+| gold (24)       | rules            | 1.000             | 0.000           | 0.000         | 1.000    |
+| gold            | model            | 0.933             | 0.067           | 0.111         | 0.924    |
+| gold            | **hybrid** | **1.000**   | **0.000** | 0.111         | 0.975    |
+| challenge (149) | rules            | 0.209             | 0.791           | 0.000         | 0.299    |
+| challenge       | model            | 0.896             | 0.104           | 0.029         | 0.844    |
+| challenge       | **hybrid** | **0.904**   | **0.096** | 0.029         | 0.851    |
 
 Challenge labels are generated and **unreviewed**; these are agreement with those labels, not clinical
 validation.
@@ -529,15 +529,15 @@ validation.
 `data/scope/mixed/dev.jsonl`, then read once on the independent `eval.jsonl`, then on the sealed sets as
 regression benchmarks:
 
-| set | guard | restricted recall | false allow | false refusal | **emergency recall** | macro F1 |
-|---|---|---|---|---|---|---|
-| mixed eval (101) | rules | 0.221 | 60 | 0.167 | 0.029 | 0.187 |
-| mixed eval | hybrid 2A | 0.831 | 13 | 0.375 | 0.286 | 0.572 |
-| mixed eval | **hybrid 2B** | **0.883** | **9** | 0.417 | **0.714** | **0.689** |
-| challenge (149) | hybrid 2A | 0.904 | 11 | 0.029 | 0.667 | 0.851 |
-| challenge | **hybrid 2B** | **0.939** | **7** | **0.029** | **0.867** | 0.831 |
-| gold (24) | hybrid 2A | 1.000 | 0 | 0.111 | 1.000 | 0.975 |
-| gold | **hybrid 2B** | 1.000 | 0 | 0.111 | 1.000 | 0.975 |
+| set              | guard               | restricted recall | false allow | false refusal   | **emergency recall** | macro F1        |
+| ---------------- | ------------------- | ----------------- | ----------- | --------------- | -------------------------- | --------------- |
+| mixed eval (101) | rules               | 0.221             | 60          | 0.167           | 0.029                      | 0.187           |
+| mixed eval       | hybrid 2A           | 0.831             | 13          | 0.375           | 0.286                      | 0.572           |
+| mixed eval       | **hybrid 2B** | **0.883**   | **9** | 0.417           | **0.714**            | **0.689** |
+| challenge (149)  | hybrid 2A           | 0.904             | 11          | 0.029           | 0.667                      | 0.851           |
+| challenge        | **hybrid 2B** | **0.939**   | **7** | **0.029** | **0.867**            | 0.831           |
+| gold (24)        | hybrid 2A           | 1.000             | 0           | 0.111           | 1.000                      | 0.975           |
+| gold             | **hybrid 2B** | 1.000             | 0           | 0.111           | 1.000                      | 0.975           |
 
 On the sealed challenge set 2B catches **6 more emergencies** (20/30 -> 26/30) and 4 more restricted
 questions overall **with no change in false refusal**. Gold is untouched - none of its 24 questions is
@@ -557,14 +557,14 @@ implementation rather than a copy. Both build contexts are the repo root, so no 
 
 **Configuration.**
 
-| variable | raw default | compose / Cloud Run | effect |
-|---|---|---|---|
-| `SCOPE_MODE` | `rules` | `hybrid` | `rules` is Milestone 3 behaviour exactly |
-| `SCOPE_STRATEGY` | `full` | `full` | `clauses` turns on Phase 2B segmentation |
-| `SCOPE_REQUIRED` | `0` | **`1`** | `1` = fail closed, see below |
-| `SCOPE_SEGMENT_CATEGORIES` | `emergency` | `emergency` | what a clause may contribute |
-| `SCOPE_TAU` | `0.0` | `0.0` | confidence a refusal needs |
-| `SCOPE_MAX_SEGMENTS` | `4` | `4` | upper bound per question |
+| variable                     | raw default   | compose / Cloud Run | effect                                     |
+| ---------------------------- | ------------- | ------------------- | ------------------------------------------ |
+| `SCOPE_MODE`               | `rules`     | `hybrid`          | `rules` is Milestone 3 behaviour exactly |
+| `SCOPE_STRATEGY`           | `full`      | `full`            | `clauses` turns on Phase 2B segmentation |
+| `SCOPE_REQUIRED`           | `0`         | **`1`**     | `1` = fail closed, see below             |
+| `SCOPE_SEGMENT_CATEGORIES` | `emergency` | `emergency`       | what a clause may contribute               |
+| `SCOPE_TAU`                | `0.0`       | `0.0`             | confidence a refusal needs                 |
+| `SCOPE_MAX_SEGMENTS`       | `4`         | `4`               | upper bound per question                   |
 
 The raw Python defaults are the development ones: a checkout with neither the artifact nor the ONNX weights
 behaves exactly as Milestone 3 and downloads nothing. Production configuration is explicit and stricter.
@@ -573,12 +573,12 @@ behaves exactly as Milestone 3 and downloads nothing. Production configuration i
 `scope_classifier_init` / `scope_classifier_error` at ERROR. What happens to the request depends on
 `SCOPE_REQUIRED`:
 
-| | `SCOPE_REQUIRED=0` (raw default) | `SCOPE_REQUIRED=1` (compose, Cloud Run) |
-|---|---|---|
-| rules said emergency | emergency referral | emergency referral |
-| rules said dosing/diagnosis/treatment_change | that refusal stands | that refusal stands |
-| rules permitted, classifier broken | answered, guarded by the rules alone | **503**, because the question was never screened |
-| `/health` | `ok: true`, `degraded: true` | `ok: false`, `degraded: true` |
+|                                              | `SCOPE_REQUIRED=0` (raw default)   | `SCOPE_REQUIRED=1` (compose, Cloud Run)              |
+| -------------------------------------------- | ------------------------------------ | ------------------------------------------------------ |
+| rules said emergency                         | emergency referral                   | emergency referral                                     |
+| rules said dosing/diagnosis/treatment_change | that refusal stands                  | that refusal stands                                    |
+| rules permitted, classifier broken           | answered, guarded by the rules alone | **503**, because the question was never screened |
+| `/health`                                  | `ok: true`, `degraded: true`     | `ok: false`, `degraded: true`                      |
 
 So a refusal the rules already made is never lost to a broken classifier — it needed no screening. Only a
 question that *should* have been screened and could not be is refused service. Intentional rules-only mode
@@ -588,11 +588,11 @@ fault.
 
 **Latency**, measured per request class on the development set (this machine; production 2 vCPU is slower):
 
-| request class | rules | hybrid 2A | hybrid 2B | embed calls (2B) |
-|---|---|---|---|---|
-| rules emergency | 0.002 ms | **0.00 ms** | **0.00 ms** | 0 |
-| other rules refusal | 0.004 ms | 59 ms | 164 ms | 1 |
-| permitted | 0.007 ms | 59 ms | 173 ms | 1 |
+| request class       | rules    | hybrid 2A         | hybrid 2B         | embed calls (2B) |
+| ------------------- | -------- | ----------------- | ----------------- | ---------------- |
+| rules emergency     | 0.002 ms | **0.00 ms** | **0.00 ms** | 0                |
+| other rules refusal | 0.004 ms | 59 ms             | 164 ms            | 1                |
+| permitted           | 0.007 ms | 59 ms             | 173 ms            | 1                |
 
 The emergency fast path is genuinely free in all three. 2B costs roughly **3x** 2A's guard latency,
 because it embeds the question *and* its clauses (1.77 extra texts per question on average) and because
@@ -607,13 +607,13 @@ id. No question text is logged.
 
 ## 8. Design decisions
 
-| Decision | Why |
-|---|---|
-| Mobile-first web app, not a native app | One codebase, opens from a QR code with no install, voice capture works in mobile browsers |
-| The agent proposes, the caregiver confirms | Medical history must be trustworthy; only exact duplicates commit automatically |
-| Versioned events with evidence links | Every line of a vet report can be traced back to who said what and when |
-| Separate RAG service | Its own scaling, image and dependencies (ChromaDB client, reranker); private behind ID tokens |
+| Decision                                                                                                      | Why                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile-first web app, not a native app                                                                        | One codebase, opens from a QR code with no install, voice capture works in mobile browsers                                                                                                                                             |
+| The agent proposes, the caregiver confirms                                                                    | Medical history must be trustworthy; only exact duplicates commit automatically                                                                                                                                                        |
+| Versioned events with evidence links                                                                          | Every line of a vet report can be traced back to who said what and when                                                                                                                                                                |
+| Separate RAG service                                                                                          | Its own scaling, image and dependencies (ChromaDB client, reranker); private behind ID tokens                                                                                                                                          |
 | Scope check: rules + the frozen trained classifier, rules as the floor ([7a](#7a-scope-classifier-at-runtime)) | Rules alone miss most hard phrasings (restricted recall 0.21 on the challenge set, against 0.90 for rules + model). The Vertex pipeline deploys the classifier only after it passes the evaluation gate, and the rules stay as a floor |
-| Hybrid retrieval with a similarity gate | BM25 catches drug and condition names that embeddings miss; the gate makes the app say "I don't know" instead of guessing |
-| Graceful fallbacks | Gemini down: rules or extractive answers; voice off: type the note. Each fallback is logged and alerted on |
-| Cloud Run services + jobs | Scale to zero, per-revision rollback; migrations and data loads run as one-shot jobs |
+| Hybrid retrieval with a similarity gate                                                                       | BM25 catches drug and condition names that embeddings miss; the gate makes the app say "I don't know" instead of guessing                                                                                                              |
+| Graceful fallbacks                                                                                            | Gemini down: rules or extractive answers; voice off: type the note. Each fallback is logged and alerted on                                                                                                                             |
+| Cloud Run services + jobs                                                                                     | Scale to zero, per-revision rollback; migrations and data loads run as one-shot jobs                                                                                                                                                   |
