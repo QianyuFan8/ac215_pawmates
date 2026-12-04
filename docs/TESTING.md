@@ -238,3 +238,38 @@ can be skipped with `--no-verify`, so CI runs lint again and every test.
 * Gemini output quality: CI runs without an LLM key, so it tests the fallbacks; answer and extraction quality are
   measured in [AGENT_EVALUATION.md](AGENT_EVALUATION.md) and [src/workflow/RAG_RESULTS.md](../src/workflow/RAG_RESULTS.md).
 * Google sign-in: the flow is unit-tested with a stubbed token check; CI runs in demo mode.
+
+## Collaborative caregiving system tests: outstanding work (PR #36)
+
+These eight scenarios in [`src/frontend-app/e2e/caregiver.spec.js`](../src/frontend-app/e2e/caregiver.spec.js)
+are **not merged and not passing**. They are recorded here so the remaining work is not lost. Nothing in the
+Milestone 4 deployment depends on them: the deployed behaviour is covered by the existing e2e suite, the API
+tests and the live verification in [DEPLOY.md](../DEPLOY.md).
+
+Three bugs were found and fixed in the tests themselves:
+
+1. `signInAs` clicked the settings sheet shut after switching caregiver, but `app.js` answers that change
+   with `location.reload()`, so the dialog is already gone and its close button is in the DOM but invisible.
+   The click then waited out the full 90 s timeout.
+2. `selectPet` drove `#petsel`, which lives inside the settings dialog, and passed a `RegExp` to
+   `selectOption`'s `label` option, which takes a string.
+3. The saved-records sheet is a modal `<dialog>` that the helper opened and never closed, so the next click
+   on the nav was intercepted by it.
+
+**What is still unresolved**, and why this is left open rather than forced green: the tests assume that a
+free-text note becomes a pending *observation* which `confirm` turns into a confirmed record. For the
+phrasings these tests use, the agent instead raises a `clarify` item - the card reads "Needs an answer" -
+and resolving it leaves the note under **Uncertainty** in the report rather than under **Confirmed
+observations**. So the report assertion sees "No confirmed observations in this period" and the timeline
+assertion finds zero matching events.
+
+That is a question about the product's pending semantics, not something to paper over in a test. Settling it
+means deciding which it is:
+
+- the tests should use phrasings that yield a confirmable observation candidate, or answer the clarify
+  question first, and the assertions should be written against the uncertainty path where that is what the
+  agent produces; or
+- confirming a resolved clarify item *should* produce a confirmed record, and the gap is in the API.
+
+Until that is decided, PR #36 stays open. Do not merge it to make a milestone look complete, and do not
+relax the assertions or raise the timeouts: the current failures are information.

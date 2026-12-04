@@ -11,7 +11,24 @@
 // gives each test a fresh browser context, so the demo sign-in does not leak between tests.
 import { expect, test } from "@playwright/test";
 
-const openTab = (page, name) => page.locator(`nav button[data-tab="${name}"]`).click();
+/**
+ * Close any sheet that is still open. The sheets are modal <dialog>s, so one left open sits over the
+ * nav and swallows the click - Playwright reports it as "<dialog> subtree intercepts pointer events".
+ * A person closes the sheet before moving to another tab; so does this.
+ */
+async function closeSheets(page) {
+  for (const id of ["#savedsheet", "#settingssheet", "#accesssheet", "#evidence"]) {
+    const sheet = page.locator(id);
+    if (!(await sheet.isVisible())) continue;
+    await sheet.locator("[data-close]").first().click();
+    await expect(sheet).toBeHidden();
+  }
+}
+
+const openTab = async (page, name) => {
+  await closeSheets(page);
+  await page.locator(`nav button[data-tab="${name}"]`).click();
+};
 
 // A marker no other test run can collide with. Short enough to survive the agent's quote rendering.
 let n = 0;
