@@ -1,12 +1,13 @@
 """User-level features (not tied to one pet): Ask (RAG proxy), support groups, newsletter."""
 import logging
+import secrets
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from .. import conditions, config, obs
@@ -19,12 +20,24 @@ Me = Depends(current_user)
 
 
 # ---------------- Ask BetterPaws (RAG) ----------------
+# Turns are grouped into conversations so the app can list past chats and reopen one. Each question is still
+# answered on its own by bp-rag: the conversation is for the user, not context for the model.
 class AskIn(BaseModel):
     question: str
+    conversation_id: str | None = None      # None starts a new conversation with this question
+
+
+def _own_conversation(conversation_id: str, user: dict) -> None:
+    """404 for a conversation that does not exist or is someone else's (the same answer, so ids cannot be probed)."""
+    if not q("SELECT 1 FROM conversations WHERE conversation_id=%s AND user_id=%s",
+             (conversation_id, user["user_id"]), one=True):
+        raise HTTPException(404, "Conversation not found.")
 
 
 @router.post("/ask", tags=["ask"])
 def ask(body: AskIn, user: dict = Me):
+    if body.conversation_id:
+        _own_conversation(body.conversation_id, user)      # before bp-rag, so a bad id costs nothing
     t0 = time.time()
     try:
         r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
@@ -42,10 +55,50 @@ def ask(body: AskIn, user: dict = Me):
     obs.event("ask", outcome="ok" if a.get("sufficient") else "not_found", latency_ms=int((time.time() - t0) * 1000),
               rag_ms=(a.get("timings") or {}).get("total_ms"), generator=a.get("generator"),
               citations=len(a.get("citations", [])), scope=a.get("scope"))
-    q("""INSERT INTO chat_turns(user_id, question, answer, citations, sufficient, latency_ms)
-         VALUES (%s,%s,%s,%s,%s,%s)""", (user["user_id"], body.question, a["answer"], J(a.get("citations", [])),
-                                         a.get("sufficient"), int((time.time() - t0) * 1000)))
-    return a
+    # One statement, so it is atomic: create the conversation (or bump the existing one) and log the turn in it.
+    # Written only after a successful answer, so a failed question never leaves an empty conversation behind.
+    cid = body.conversation_id or "c_" + secrets.token_hex(8)
+    q("""WITH c AS (
+             INSERT INTO conversations(conversation_id, user_id, title) VALUES (%s,%s,%s)
+             ON CONFLICT (conversation_id) DO UPDATE SET updated_at=now()
+             WHERE conversations.user_id=EXCLUDED.user_id
+             RETURNING conversation_id)
+         INSERT INTO chat_turns(conversation_id, user_id, question, answer, citations, sufficient, latency_ms)
+         SELECT conversation_id, %s,%s,%s,%s,%s,%s FROM c""",
+      (cid, user["user_id"], body.question.strip()[:60] or "Question",
+       user["user_id"], body.question, a["answer"], J(a.get("citations", [])), a.get("sufficient"),
+       int((time.time() - t0) * 1000)))
+    return {**a, "conversation_id": cid}
+
+
+@router.get("/conversations", tags=["ask"])
+def conversations(limit: int = Query(30, ge=1, le=100), before: datetime | None = None, user: dict = Me):
+    """The caller's conversations, most recently used first. Page with `before` = the last row's updated_at."""
+    return q("""SELECT c.conversation_id, c.title, c.created_at, c.updated_at,
+                (SELECT count(*) FROM chat_turns t WHERE t.conversation_id=c.conversation_id) AS turns
+                FROM conversations c
+                WHERE c.user_id=%s AND (%s::timestamptz IS NULL OR c.updated_at < %s)
+                ORDER BY c.updated_at DESC LIMIT %s""", (user["user_id"], before, before, limit))
+
+
+@router.get("/conversations/{conversation_id}/turns", tags=["ask"])
+def conversation_turns(conversation_id: str, limit: int = Query(20, ge=1, le=100), before: int | None = None,
+                       user: dict = Me):
+    """The latest `limit` turns, oldest first, ready to render top to bottom. Older ones: `before` = the first turn_id."""
+    _own_conversation(conversation_id, user)
+    rows = q("""SELECT turn_id, question, answer, citations, sufficient, created_at FROM chat_turns
+                WHERE conversation_id=%s AND (%s::bigint IS NULL OR turn_id < %s)
+                ORDER BY turn_id DESC LIMIT %s""", (conversation_id, before, before, limit))
+    return list(reversed(rows))
+
+
+@router.delete("/conversations/{conversation_id}", tags=["ask"])
+def delete_conversation(conversation_id: str, user: dict = Me):
+    """Deletes the conversation and, by cascade, its turns."""
+    if not q("DELETE FROM conversations WHERE conversation_id=%s AND user_id=%s RETURNING conversation_id",
+             (conversation_id, user["user_id"]), one=True):
+        raise HTTPException(404, "Conversation not found.")
+    return {"deleted": conversation_id}
 
 
 # ---------------- groups ----------------

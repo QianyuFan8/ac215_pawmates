@@ -57,7 +57,9 @@ def test_openapi_documents_every_public_endpoint(client):
               "/api/pets/{pet_id}/invites", "/api/invites/accept",
               "/api/pets/{pet_id}/observations/text", "/api/pets/{pet_id}/observations/audio", "/api/pets/{pet_id}/pending",
               "/api/pets/{pet_id}/pending/{pending_id}", "/api/pets/{pet_id}/timeline", "/api/pets/{pet_id}/reports",
-              "/api/pets/{pet_id}/reports/{report_id}.pdf", "/api/groups", "/api/newsletter"):
+              "/api/pets/{pet_id}/reports/{report_id}.pdf", "/api/groups", "/api/newsletter",
+              "/api/conversations", "/api/conversations/{conversation_id}",
+              "/api/conversations/{conversation_id}/turns"):
         assert p in paths, p
     assert client.get("/docs").status_code == 200
 
@@ -93,6 +95,51 @@ def test_ask_waits_long_enough_for_a_cold_rag(client, monkeypatch):
                         or httpx.Response(200, json=RAG_ANSWER, request=httpx.Request("POST", url)))
     client.post("/api/ask", json={"question": "water?"})
     assert seen["t"] >= 30          # a cold bp-rag on Cloud Run needs ~20 s before it answers
+
+
+def test_ask_without_conversation_starts_one_in_the_same_write(client, monkeypatch):
+    _rag(monkeypatch, RAG_ANSWER)
+    r = client.post("/api/ask", json={"question": "How can I get my cat to drink more water?"})
+    cid = r.json()["conversation_id"]
+    assert r.status_code == 200 and cid.startswith("c_")
+    sql, params = next((s, p) for s, p in client.writes if "INSERT INTO chat_turns" in s)
+    assert "INSERT INTO conversations" in sql                       # one atomic statement
+    assert params[0] == cid and params[1] == "u_rita" and params[2] == "How can I get my cat to drink more water?"
+
+
+def test_ask_continues_an_owned_conversation(client, monkeypatch):
+    _rag(monkeypatch, RAG_ANSWER)
+    real = misc.q
+    monkeypatch.setattr(misc, "q", lambda sql, params=(), one=False: {"?column?": 1}
+                        if "SELECT 1 FROM conversations" in sql else real(sql, params, one))
+    r = client.post("/api/ask", json={"question": "water?", "conversation_id": "c_mine"})
+    assert r.status_code == 200 and r.json()["conversation_id"] == "c_mine"
+    assert next(p for s, p in client.writes if "INSERT INTO chat_turns" in s)[0] == "c_mine"
+
+
+def test_ask_in_someone_elses_conversation_is_404_and_skips_rag(client, monkeypatch):
+    called = []
+    monkeypatch.setattr(misc.httpx, "post", lambda *a, **k: called.append(1))
+    r = client.post("/api/ask", json={"question": "water?", "conversation_id": "c_not_mine"})   # fake q: no row
+    assert r.status_code == 404 and not called
+    assert not any("INSERT" in sql for sql, _ in client.writes)
+
+
+def test_failed_ask_writes_no_conversation(client, monkeypatch):
+    _rag(monkeypatch, httpx.ConnectError("refused"))
+    client.post("/api/ask", json={"question": "water?"})
+    assert not any("INSERT" in sql for sql, _ in client.writes)
+
+
+def test_turns_of_an_unknown_conversation_is_404(client):
+    assert client.get("/api/conversations/c_nope/turns").status_code == 404
+    assert client.delete("/api/conversations/c_nope").status_code == 404
+
+
+def test_turns_come_back_oldest_first(client, monkeypatch):
+    rows = [{"turn_id": 9}, {"turn_id": 8}]                          # the query reads newest first
+    monkeypatch.setattr(misc, "q", lambda sql, params=(), one=False: {"?column?": 1} if one else rows)
+    assert [t["turn_id"] for t in client.get("/api/conversations/c_mine/turns").json()] == [8, 9]
 
 
 def test_ask_without_question_is_422(client):

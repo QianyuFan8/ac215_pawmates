@@ -274,7 +274,7 @@ sequenceDiagram
             RAG-->>API: answer, citations, timings
         end
     end
-    API->>DB: INSERT chat_turns
+    API->>DB: INSERT conversations (new or bump) + chat_turns, one statement
     API-->>FE: answer + citations
     FE-->>CG: Answer with numbered sources
 ```
@@ -389,7 +389,10 @@ with `reply_to` set to this `message_id`.
 |---|---|---|---|---|
 | POST | `/api/pets/{pet_id}/reports` | editor | `{"start": "2026-11-01", "end": "2026-11-14"}` | `{"report_id", "markdown", "evidence", "pdf_key"}` |
 | GET | `/api/pets/{pet_id}/reports/{report_id}.pdf` | viewer | | PDF download |
-| POST | `/api/ask` | signed in | `{"question": "..."}` | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope"}` |
+| POST | `/api/ask` | signed in | `{"question": "...", "conversation_id": null}` (null starts a new conversation) | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope", "conversation_id"}` |
+| GET | `/api/conversations?limit=30&before=<updated_at>` | signed in | | the caller's Ask conversations, most recently used first: `{"conversation_id", "title", "updated_at", "turns"}` |
+| GET | `/api/conversations/{conversation_id}/turns?limit=20&before=<turn_id>` | owner of the conversation | | the latest turns, oldest first: `{"turn_id", "question", "answer", "citations", "sufficient", "created_at"}` |
+| DELETE | `/api/conversations/{conversation_id}` | owner of the conversation | | deletes it and its turns |
 | GET | `/api/groups?search=` and `/api/groups/recommended` | signed in | | groups, scored by the caller's pets' conditions |
 | POST | `/api/groups/{group_id}/join` and `/leave` | signed in | | membership |
 | GET / POST | `/api/groups/{group_id}/messages` | member | `{"body": "..."}` | messages |

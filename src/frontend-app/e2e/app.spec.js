@@ -65,6 +65,43 @@ test("ask an emergency question: referral instead of an answer", async ({ page }
   await expect(page.locator("#chat .bubble.bot").last()).toContainText("emergency");
 });
 
+test("ask conversations: kept across a reload, a new one starts empty, switch and delete", async ({ page }) => {
+  const tag = Date.now();                                                // Rita's list also holds earlier runs
+  const q1 = `My cat collapsed and had a seizure, what do I do? ${tag}`;    // emergency questions: fast, no retrieval
+  const q2 = `My cat is not breathing, help ${tag}`;
+  const ask = async (q) => {
+    await page.fill("#question", q);
+    await page.click("#askbtn");
+    await expect(page.locator("#chat .bubble.bot").last()).toContainText("emergency");
+  };
+  await openTab(page, "ask");
+  await expect(page.locator("#askempty")).toBeVisible();                 // a fresh browser starts a new conversation
+  await ask(q1);
+  await page.reload();                                                   // the Ask tab and its conversation come back
+  await expect(page.locator("#chat .bubble.me")).toHaveText([q1]);
+  await expect(page.locator("#chat .bubble.bot")).toContainText(["emergency"]);
+
+  await page.click("#convbtn");
+  await page.click("#newchat");
+  await expect(page.locator("#askempty")).toBeVisible();
+  await ask(q2);
+
+  await page.click("#convbtn");
+  const row = (q) => page.locator("#convlist .conv", { hasText: q.slice(0, 60) });
+  await expect(row(q2)).toHaveClass(/\bon\b/);                          // the open one is marked
+  await row(q1).locator("[data-open]").click();
+  await expect(page.locator("#chat .bubble.me")).toHaveText([q1]);
+
+  for (const q of [q1, q2]) {                                            // clean up, and check delete works
+    await page.click("#convbtn");
+    await row(q).locator("[data-delconv]").click();
+    await page.locator("#confirmdlg button[value=yes]").click();
+    await expect(row(q)).toHaveCount(0);
+    await page.locator("#convsheet [data-close]").click();
+  }
+  await expect(page.locator("#askempty")).toBeVisible();                 // the open conversation was deleted
+});
+
 test("visit report for the seeded period, with PDF export", async ({ page }) => {
   await openTab(page, "report");
   await page.fill("#rfrom", "2026-09-21");                               // the seeded visit period

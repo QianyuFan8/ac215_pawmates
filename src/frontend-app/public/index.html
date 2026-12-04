@@ -87,8 +87,10 @@
   <section id="ask" class="tab" aria-label="Ask BetterPaws">
     <header class="hdr">
       <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
-      <div class="title"><h1>Ask BetterPaws</h1><div class="sub">General pet-care information</div></div><span></span>
+      <div class="title"><h1>Ask BetterPaws</h1><div class="sub">General pet-care information</div></div>
+      <button id="convbtn" class="iconbtn right" aria-label="Conversations" title="Conversations" data-icon="clock"></button>
     </header>
+    <div class="center"><button id="earlier" class="ghost sm hidden">Show earlier questions</button></div>
     <div id="chat" aria-live="polite"></div>
     <div class="card info"><span data-icon="info"></span><div><b>Answers include care-resource citations.</b>
       <span class="small muted">BetterPaws provides general information and references from trusted pet care resources. Not a diagnosis.</span></div></div>
@@ -133,6 +135,12 @@
   <div class="shead"><h2>Saved records</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
   <div id="timeline"></div>
   <div class="center"><button id="moretl" class="ghost sm hidden">Load more</button></div>
+</dialog>
+<dialog id="convsheet" class="sheet" aria-label="Conversations">
+  <div class="shead"><h2>Conversations</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+  <button id="newchat" class="rowbtn" data-icon="plus" data-label="New conversation"></button>
+  <div id="convlist"></div>
+  <div class="center"><button id="moreconv" class="ghost sm hidden">Load more</button></div>
 </dialog>
 <dialog id="settingssheet" class="sheet" aria-label="Settings">
   <div class="shead"><h2>Settings</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>

@@ -232,3 +232,22 @@ describe("whenLabel and shortDate: report and news dates", () => {
     assert.equal(BP.shortDate("not a date"), "");
   });
 });
+
+describe("relTime: when a conversation was last used", () => {
+  const now = new Date(2026, 11, 4, 15, 0);          // local time, Dec 4 2026 3 PM
+  const ago = (ms) => new Date(now - ms).toISOString();
+  test("minutes and hours today", () => {
+    assert.equal(BP.relTime(ago(20 * 1000), now), "just now");
+    assert.equal(BP.relTime(ago(5 * 60000), now), "5 min ago");
+    assert.equal(BP.relTime(ago(3 * 3600000), now), "3 h ago");
+  });
+  test("yesterday, then a date, with the year only when it differs", () => {
+    assert.equal(BP.relTime(new Date(2026, 11, 3, 23, 0).toISOString(), now), "Yesterday");
+    assert.equal(BP.relTime(new Date(2026, 8, 21, 9, 0).toISOString(), now), "Sep 21");
+    assert.equal(BP.relTime(new Date(2025, 8, 21, 9, 0).toISOString(), now), "Sep 21, 2025");
+  });
+  test("missing or bad timestamps give an empty string", () => {
+    assert.equal(BP.relTime(null, now), "");
+    assert.equal(BP.relTime("nope", now), "");
+  });
+});

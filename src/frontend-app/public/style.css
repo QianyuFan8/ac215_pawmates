@@ -216,6 +216,11 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 .info svg { color:var(--primary); }
 .info b { display:block; }
 #chat { min-height:40px; }
+#newchat { margin:8px 0 4px; }
+.conv { display:flex; align-items:center; gap:4px; margin-top:8px; }
+.conv .rowbtn { flex:1; min-width:0; flex-direction:column; align-items:flex-start; gap:2px; font-weight:400; padding:8px 14px; }
+.conv .rowbtn b { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.conv.on .rowbtn { border-color:var(--primary); }
 .sources summary { display:inline-flex; min-height:36px; padding:4px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; gap:6px; align-items:center; margin-top:8px; list-style:none; }
 .sources summary::-webkit-details-marker { display:none; }
 .sources summary svg { width:18px; height:18px; color:var(--primary); }

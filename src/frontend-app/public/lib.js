@@ -157,8 +157,24 @@ const BP = (() => {
     return !s || isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
+  // ---------- ask conversations ----------
+  // "just now", "5 min ago", "3 h ago", "Yesterday", then "Sep 21" (with the year once it is not this year)
+  const relTime = (iso, now = new Date()) => {
+    const d = new Date(iso ?? "");
+    if (!iso || isNaN(d)) return "";
+    const min = Math.floor((now - d) / 60000);
+    if (min < 1) return "just now";
+    if (min < 60) return `${min} min ago`;
+    const startOfDay = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
+    if (days === 0) return `${Math.floor(min / 60)} h ago`;
+    if (days === 1) return "Yesterday";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric",
+      ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+  };
+
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
-           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate };
+           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;

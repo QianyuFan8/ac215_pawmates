@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 // pure helpers live in lib.js (loaded first) so the Node unit tests can run them
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
-        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate } = BP;
+        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -28,6 +28,9 @@ const ICON_PATHS = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   news: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M8 8h5M8 12h5M8 16h3"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 function paintIcons(root = document) {
@@ -136,7 +139,7 @@ function openTab(name, { load = true } = {}) {
   remember(TAB_KEY, name);
   if (name !== "groups") setUrlTab(null);
   else if (!$("#news").classList.contains("hidden")) setUrlTab("newsletter");
-  if (load) ({ home: loadHome, record: loadPending, groups: loadGroupsTab })[name]?.();
+  if (load) ({ home: loadHome, record: loadPending, ask: loadAsk, groups: loadGroupsTab })[name]?.();
   applyRole();
   window.scrollTo(0, 0);
 }
@@ -807,21 +810,123 @@ function typeOut(el, html) {
   });
 }
 
+// ---------- conversations ----------
+// Every question belongs to a conversation (the server creates one with the first question). The open one is
+// remembered so a refresh shows it again; one that no longer exists (deleted, or another demo user's) answers 404
+// and the tab simply starts fresh.
+const CONV_KEY = "betterpaws.conv";
+const TURN_PAGE = 20, CONV_PAGE = 30;
+let CONV = recall(CONV_KEY) || "";
+let shownConv = null;          // the conversation #chat currently shows ("" = a new, empty one; null = not loaded)
+let oldestTurn = null;         // turn_id of the first turn on screen, for "Show earlier questions"
+let asking = false;            // a question is in flight: do not repaint #chat under it
+const setConv = (id) => { CONV = id || ""; remember(CONV_KEY, CONV); };
+const turnHtml = (t) => userBubble(t.question) + botBubble(answerHtml(t.answer) + sourcesChip(t.citations));
+const askEmpty = () => `<div id="askempty" class="empty">Ask anything about caring for your cat. Your questions are saved here.</div>`;
+const turnsUrl = (before) => `/api/conversations/${encodeURIComponent(CONV)}/turns?limit=${TURN_PAGE}${before ? `&before=${before}` : ""}`;
+
+async function loadAsk(force = false) {
+  if (asking || (!force && shownConv === CONV)) return;
+  const want = CONV;
+  shownConv = want;
+  oldestTurn = null;
+  $("#earlier").classList.add("hidden");
+  if (!want) { $("#chat").innerHTML = askEmpty(); return; }
+  $("#chat").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
+  try {
+    const turns = await api(turnsUrl());
+    if (CONV !== want) return;                     // switched conversation while this was loading
+    $("#chat").innerHTML = turns.map(turnHtml).join("") || askEmpty();
+    oldestTurn = turns[0]?.turn_id ?? null;
+    $("#earlier").classList.toggle("hidden", turns.length < TURN_PAGE);
+    $("#chat").lastElementChild?.scrollIntoView({ block: "end" });
+  } catch (e) {
+    if (CONV !== want) return;
+    if (e.status === 404) { setConv(""); shownConv = ""; $("#chat").innerHTML = askEmpty(); return; }
+    shownConv = null;
+    $("#chat").innerHTML = errBox(e, "retryask");
+    $("#retryask").onclick = () => loadAsk(true);
+  }
+}
+
+// older turns go on top; the page is shifted by what was added so the turn being read stays put
+$("#earlier").onclick = () => busy($("#earlier"), "Loading", async () => {
+  try {
+    const turns = await api(turnsUrl(oldestTurn));
+    const h = document.documentElement.scrollHeight;
+    $("#chat").insertAdjacentHTML("afterbegin", turns.map(turnHtml).join(""));
+    window.scrollBy(0, document.documentElement.scrollHeight - h);
+    if (turns.length) oldestTurn = turns[0].turn_id;
+    $("#earlier").classList.toggle("hidden", turns.length < TURN_PAGE);
+  } catch (e) { toast(e.message); }
+});
+
+function openConv(id) {
+  $("#convsheet").close();
+  setConv(id);
+  loadAsk(true);
+  if (!id) $("#question").focus();
+}
+
+let convBefore = null;
+async function loadConvs(more = false) {
+  if (!more) { convBefore = null; $("#convlist").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`; }
+  try {
+    const cs = await api(`/api/conversations?limit=${CONV_PAGE}${convBefore ? `&before=${encodeURIComponent(convBefore)}` : ""}`);
+    const html = cs.map((c) => `<div class="conv ${c.conversation_id === CONV ? "on" : ""}">
+      <button class="rowbtn white" data-open="${esc(c.conversation_id)}"><b>${esc(c.title)}</b>
+        <span class="small muted">${esc(relTime(c.updated_at))} · ${c.turns} question${c.turns === 1 ? "" : "s"}</span></button>
+      <button class="iconbtn" data-delconv="${esc(c.conversation_id)}" aria-label="Delete ${esc(c.title)}">${icon("trash")}</button></div>`).join("");
+    if (more) $("#convlist").insertAdjacentHTML("beforeend", html);
+    else $("#convlist").innerHTML = html || `<div class="empty">No conversations yet.</div>`;
+    if (cs.length) convBefore = cs[cs.length - 1].updated_at;
+    $("#moreconv").classList.toggle("hidden", cs.length < CONV_PAGE);
+  } catch (e) {
+    if (more) { toast(e.message); return; }
+    $("#convlist").innerHTML = errBox(e, "retryconv");
+    $("#retryconv").onclick = () => loadConvs();
+  }
+}
+$("#convbtn").onclick = () => { $("#convsheet").showModal(); loadConvs(); };
+$("#moreconv").onclick = () => busy($("#moreconv"), "Loading", () => loadConvs(true));
+$("#newchat").onclick = () => openConv("");
+$("#convlist").addEventListener("click", async (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open) { openConv(open.dataset.open); return; }
+  const del = e.target.closest("[data-delconv]");
+  if (!del) return;
+  if (!(await askConfirm("Delete this conversation?", "Its questions and answers are removed for good.", "Delete", true))) return;
+  try {
+    await api(`/api/conversations/${encodeURIComponent(del.dataset.delconv)}`, { method: "DELETE" });
+    del.closest(".conv").remove();
+    if (!$("#convlist .conv")) $("#convlist").innerHTML = `<div class="empty">No conversations yet.</div>`;
+    if (del.dataset.delconv === CONV) { setConv(""); loadAsk(true); }
+    toast("Conversation deleted.", "ok");
+  } catch (err) { toast(err.message); }
+});
+
 $("#askbtn").onclick = () => busy($("#askbtn"), "", async () => {
   const q = $("#question").value.trim(); if (!q) return;
   $("#question").value = "";
+  $("#askempty")?.remove();
   $("#chat").insertAdjacentHTML("beforeend", userBubble(q));
   // placeholder so the first question (reranker warm-up, ~3s) does not look frozen
   $("#chat").insertAdjacentHTML("beforeend", botBubble(`<span class="typing" aria-hidden="true"><span></span><span></span><span></span></span> Searching the care library...`, "thinking"));
   $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+  asking = true;
   try {
-    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }), timeout: 45000 });
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q, conversation_id: CONV || null }), timeout: 45000 });
+    setConv(a.conversation_id);
+    shownConv = CONV;
     const bubble = $("#thinking");
     bubble.removeAttribute("id");
     await typeOut(bubble, answerHtml(a.answer));
     bubble.insertAdjacentHTML("beforeend", sourcesChip(a.citations));   // the sources appear once the answer is complete
   } catch (e) {
+    if (e.status === 404) { setConv(""); shownConv = ""; }   // the conversation was deleted elsewhere: the next question starts a new one
     $("#thinking").outerHTML = `<div class="bubble bot">${errBox(e)}</div>`;
+  } finally {
+    asking = false;
   }
   $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
 });
