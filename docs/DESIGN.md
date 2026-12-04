@@ -24,8 +24,7 @@ The diagrams below are the same architecture in Mermaid, so they render on GitHu
 
 ## 1. User flow and wireframes
 
-The frontend is a mobile-first web app (one 640 px column, bottom navigation, dark mode). It works in any phone
-browser, so the QR code on the poster opens it directly; no app store install.
+The frontend is a web application designed around a mobile interface, with a maximum content width of 430 px and bottom navigation. It supports both desktop and mobile browsers without requiring an app store installation. The QR code on the poster opens the application directly.
 
 ```mermaid
 flowchart TD
