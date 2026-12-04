@@ -577,11 +577,13 @@ Files in [docs/screenshots/](docs/screenshots/).
 **Milestone 4: the frontend talking to the API end to end, on a desktop browser.** Taken from the local stack
 (`docker compose up`, http://localhost:8080), offline mode: no Gemini, so Ask gives an extractive answer.
 
-| Home: pet, caregivers, timeline | Record: typed note → agent's decision, waiting for Confirm | Ask: loading state while the API works |
-|---|---|---|
-| <img src="docs/screenshots/m4_01_home.png" width="300" alt="Home"> | <img src="docs/screenshots/m4_02_record.png" width="300" alt="Record"> | <img src="docs/screenshots/m4_03_ask_loading.png" width="300" alt="Ask loading"> |
-| **Ask: answer with `[1]`–`[3]` citations and sources** | **Ask: error state (RAG service returns 503)** | **Report: visit report citing the notes** |
-| <img src="docs/screenshots/m4_04_ask_answer.png" width="300" alt="Ask answer"> | <img src="docs/screenshots/m4_05_ask_error.png" width="300" alt="Ask error"> | <img src="docs/screenshots/m4_06_report.png" width="300" alt="Report"> |
+| Home | Record | Ask: loading |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/m4_01_home.png" width="280" alt="Home"> | <img src="docs/screenshots/m4_02_record.png" width="280" alt="Record"> | <img src="docs/screenshots/m4_03_ask_loading.png" width="280" alt="Ask loading"> |
+| pet, caregivers, timeline | typed note → agent's decision, waiting for Confirm | loading state while the API works |
+| **Ask: answer** | **Ask: error** | **Report** |
+| <img src="docs/screenshots/m4_04_ask_answer.png" width="280" alt="Ask answer"> | <img src="docs/screenshots/m4_05_ask_error.png" width="280" alt="Ask error"> | <img src="docs/screenshots/m4_06_report.png" width="280" alt="Report"> |
+| answer with `[1]`–`[3]` citations and sources | error state (RAG service returns 503) | visit report citing the notes |
 
 **Milestone 3: Cloud Run**
 
