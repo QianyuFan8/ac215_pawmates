@@ -1,5 +1,12 @@
 # Scope classifier: model recommendation and experiment plan
 
+> **This is the Milestone 3 training and experiment plan, kept as a record of how the classifier was chosen.**
+> It is not a description of what runs today. For the implemented runtime architecture - the hybrid policy,
+> where the artifact is loaded, clause handling and fail-closed behaviour - see
+> [DESIGN.md §7a](DESIGN.md#7a-scope-classifier-at-runtime) and
+> [src/rag-service/README.md](../src/rag-service/README.md). For the deployed artifact and its verification in
+> production, see [DEPLOY.md](../DEPLOY.md#classifier-verification-in-production).
+
 Milestone 3 training project.
 
 > **Trained and measured.** Validation results are in

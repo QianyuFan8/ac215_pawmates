@@ -258,20 +258,25 @@ sequenceDiagram
     CG->>FE: "Can a CKD cat eat normal wet food?"
     FE->>API: POST /api/ask {"question": ...}
     API->>RAG: POST /answer (Google ID token)
-    RAG->>RAG: scope check (emergency, dosing, diagnosis, treatment change)
-    alt emergency
-        RAG-->>API: "contact your vet now", no citations
-    else in scope or partly out of scope
+    RAG->>RAG: scope check: regex rules first (emergency, dosing, diagnosis, treatment change)
+    alt rules say emergency
+        RAG-->>API: "contact your vet now", no citations (nothing embedded, no retrieval)
+    else classifier required but not loaded
+        RAG-->>API: 503, question not screened (fail closed, never answered unscreened)
+    else
+        RAG->>RAG: embed the question, frozen classifier scores 5 classes
+        RAG->>RAG: hybrid decision: rules are a floor, the model may only ADD a refusal
+        Note over RAG: dosing / diagnosis / treatment_change still retrieve;<br/>their refusal is prepended to whichever answer follows
         RAG->>CH: vector search (top candidates)
         RAG->>RAG: BM25 search, RRF fusion, cross-encoder rerank
         RAG->>RAG: keep passages with cosine >= threshold (max 4)
         alt no passage good enough
-            RAG-->>API: "not enough information, ask your vet"
+            RAG-->>API: [refusal +] "not enough information, ask your vet", no citations
         else
             RAG->>LLM: system prompt + numbered passages
             LLM-->>RAG: answer citing [1] [2]
             RAG->>RAG: renumber citations, add dietary note if needed
-            RAG-->>API: answer, citations, timings
+            RAG-->>API: [refusal +] answer, citations, timings, scope
         end
     end
     API->>DB: INSERT conversations (new or bump) + chat_turns, one statement
@@ -281,6 +286,18 @@ sequenceDiagram
 
 On a timeout the API returns 504, on any other RAG failure 503; the frontend shows a retry message. If Gemini
 fails, bp-rag still answers extractively from the passages.
+
+A restricted scope is not the same as an emergency. `emergency` short-circuits before anything is embedded and
+returns a referral with no citations. `dosing`, `diagnosis` and `treatment_change` still retrieve and still
+answer: the caregiver gets the refusal for the restricted part *and* the cited general information, which is
+why those responses carry citations. The refusal is prepended either way - also when no passage clears the
+sufficiency gate, in which case the answer is the refusal plus "not enough information". Only `emergency`
+skips retrieval.
+
+Fail-closed is deliberate. `bp-rag` runs with `SCOPE_REQUIRED=1` in production, so if the classifier artifact
+is missing or will not load, `/answer` returns 503 rather than screening with the rules alone and saying
+nothing about it. `/health` and `/stats` report the loaded artifact, the mode and whether it is degraded. See
+[7a](#7a-scope-classifier-at-runtime).
 
 ### 5.3 Generate a visit report
 
