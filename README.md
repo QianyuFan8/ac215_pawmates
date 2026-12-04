@@ -12,8 +12,7 @@ evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local 
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
 
 **Live (Milestone 4):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
-([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The services scale to zero when idle, so the
-first request after a quiet period takes ~20 s longer.
+([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The frontend, API and RAG services scale to zero when idle, so the first request after a quiet period takes approximately 20 seconds longer. ChromaDB maintains a minimum of one running instance.
 
 What is live is commit **`63eaf67`** — revisions `bp-frontend-00005-cxt`, `bp-api-00006-48x`,
 `bp-rag-00005-862`, `bp-chromadb-00003-kh9`. That is the Milestone 4 deployment, verified end to end on
