@@ -46,6 +46,27 @@ test("record a typed note: the agent answers and the note is listed as waiting",
   await expect(page.locator("#pending")).not.toContainText("Something went wrong");
 });
 
+// an 8x6 JPEG: enough for the server to accept, re-encode and thumbnail
+const TINY_JPEG = Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAGAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCaiiivBPfP/9k=", "base64");
+
+test("attach a photo to a typed note: staged, sent with it, shown in the bubble and in saved records", async ({ page }) => {
+  await openTab(page, "record");
+  await page.setInputFiles("#photoin", { name: "rug.jpg", mimeType: "image/jpeg", buffer: TINY_JPEG });
+  await expect(page.locator("#staged .thumb img")).toHaveCount(1);                     // uploaded and staged
+  await page.fill("#typed", `Mimi vomited on the rug this morning (photo test ${Date.now()}).`);
+  await page.click("#sendtext");
+  await expect(page.locator("#agentout .bubble.me .thumb")).toHaveCount(1, { timeout: 30000 });
+  await expect(page.locator("#staged")).toBeHidden();                                  // cleared once sent
+  await page.locator("#agentout .bubble.me .thumb").click();
+  await expect(page.locator("#lightbox img")).toBeVisible();                           // full size
+});
+
+test("a pet without a profile photo gets a generated avatar; editors see the camera badge", async ({ page }) => {
+  const av = page.locator("#profile .av.pet").first();
+  await expect(av).toBeVisible();
+  await expect(page.locator("#petphotobtn .cam")).toBeVisible();                      // Rita owns Mimi
+});
+
 test("ask a care question: cited answer with sources", async ({ page }) => {
   await openTab(page, "ask");
   await page.fill("#question", "How can I get my cat with kidney disease to drink more water?");

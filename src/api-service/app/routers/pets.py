@@ -11,11 +11,11 @@ import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import conditions, config, llm, obs, report, storage
+from .. import conditions, config, llm, obs, photos, report, storage
 from ..access import PetAccess, active, current_user, pet_role
 from ..db import J, q, tx
 
@@ -27,7 +27,7 @@ Me = Depends(current_user)
 # ---------------- who am I, which pets ----------------
 @router.get("/me", tags=["profile"])
 def me(user: dict = Me):
-    pets = q(f"""SELECT p.pet_id, p.name, p.species, p.breed, p.sex, p.birth_date, p.conditions, c.role, c.relation,
+    pets = q(f"""SELECT p.pet_id, p.name, p.species, p.breed, p.sex, p.birth_date, p.conditions, p.photo_id, c.role, c.relation,
                         c.valid_until
                  FROM pet_caregivers c JOIN pets p USING (pet_id)
                  WHERE c.user_id=%s AND {active('c')}
@@ -94,6 +94,22 @@ def pet(acc: PetAccess = viewer):
     p = q("SELECT * FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True)
     b = q("SELECT * FROM baseline_measurements WHERE pet_id=%s ORDER BY measured_on", (acc.pet_id,))
     return {"pet": p, "baselines": b, "role": acc.role, "relation": acc.relation, "caregivers": _caregivers(acc.pet_id)}
+
+
+@router.post("/pets/{pet_id}/photo", tags=["pets"])
+async def set_pet_photo(file: UploadFile = File(...), acc: PetAccess = editor):
+    """The pet's profile photo (square-cropped). Uploading again replaces it; earlier ones stay stored."""
+    row = photos.store(acc.pet_id, acc.user_id, await file.read(), kind="profile")
+    q("UPDATE pets SET photo_id=%s WHERE pet_id=%s", (row["image_id"], acc.pet_id))
+    obs.event("photo_upload", kind="profile", has_capture_time=bool(row["captured_at"]))
+    return {"photo_id": row["image_id"]}
+
+
+@router.delete("/pets/{pet_id}/photo", tags=["pets"], status_code=204)
+def clear_pet_photo(acc: PetAccess = editor):
+    """Back to the generated avatar (the app draws it from the pet's name and species)."""
+    q("UPDATE pets SET photo_id=NULL WHERE pet_id=%s", (acc.pet_id,))
+    return Response(status_code=204)
 
 
 # ---------------- caregivers ----------------

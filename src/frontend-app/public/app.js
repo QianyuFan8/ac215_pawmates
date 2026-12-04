@@ -4,7 +4,8 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 // pure helpers live in lib.js (loaded first) so the Node unit tests can run them
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
-        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime } = BP;
+        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
+        petHue, petInitial, speciesIcon, photosFor, isPhotoNote } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -31,6 +32,9 @@ const ICON_PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
+  dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
 function paintIcons(root = document) {
@@ -43,6 +47,33 @@ function paintIcons(root = document) {
 paintIcons();
 const avatar = (name, cls = "") => `<span class="av ${cls}" aria-hidden="true">${esc(initials(name))}</span>`;
 const pawAvatar = (cls = "") => `<span class="av paw ${cls}" aria-hidden="true">${icon("paw")}</span>`;
+
+// ---------- photos ----------
+// Photos stream through the API (GET /api/pets/{pet}/photos/{id}); the browser caches them for a day.
+const photoUrl = (id, size = "thumb") => P(`/photos/${encodeURIComponent(id)}?size=${size}`);
+const thumbs = (ids, cls = "") => ids?.length ? `<div class="thumbs ${cls}">${ids.map((id) =>
+  `<button type="button" class="thumb" data-photo="${esc(id)}" aria-label="Open photo"><img src="${photoUrl(id)}" alt="" loading="lazy"></button>`).join("")}</div>` : "";
+// A pet's avatar: its profile photo, else one generated from its name and species (lib.js petHue/petInitial):
+// the first letter on a colour fixed by the pet id, with a small cat/dog/paw badge. No request, nothing stored.
+const genAvatar = (p, cls = "") => `<span class="av pet ${cls}" style="--hue:var(--pet-${petHue(p.pet_id)})" aria-hidden="true">${esc(petInitial(p.name))}<i class="sp">${icon(speciesIcon(p.species))}</i></span>`;
+const petAvatar = (p, cls = "") => p.photo_id
+  ? `<img class="av pet photo ${cls}" src="${photoUrl(p.photo_id)}" alt="" data-fallback="${esc(genAvatar(p, cls))}">`
+  : genAvatar(p, cls);
+// a profile photo that fails to load turns back into the generated avatar
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.dataset.fallback) { img.outerHTML = img.dataset.fallback; }
+}, true);
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-photo]");
+  if (!t) return;
+  e.preventDefault();
+  const lb = $("#lightbox");
+  lb.innerHTML = `<button class="iconbtn" data-close aria-label="Close photo">${icon("x")}</button>
+    <img src="${photoUrl(t.dataset.photo, "full")}" alt="Photo attached to a note">`;
+  lb.showModal();
+});
+$("#lightbox").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.tagName === "IMG") e.currentTarget.close(); });
 
 // ---------- network ----------
 // Every request has a timeout and every caller handles failure: a dead request must never
@@ -67,7 +98,7 @@ const api = async (path, { timeout = 25000, ...opts } = {}) => {
       err.status = r.status;
       throw err;
     }
-    return await r.json();
+    return r.status === 204 ? null : await r.json();      // DELETE answers 204 with no body
   } catch (e) {
     const msg = networkErrorMessage(e.name, timeout);
     throw msg ? new Error(msg) : e;
@@ -182,6 +213,7 @@ function switchPet(id) {
   PET = ME.pets.find((p) => p.pet_id === id) || PET;
   remember(PET_KEY, PET.pet_id);
   setReply(null);
+  clearStaged(true);
   $("#agentout").innerHTML = ""; $("#reportout").innerHTML = REPORT_HINT; $("#rpreview").disabled = true; REPORT = null;
   openTab(document.querySelector("nav button.on")?.dataset.tab ?? "home");
 }
@@ -255,7 +287,7 @@ function applyRole() {
   const edit = can("editor");
   $("#recorder").classList.toggle("off", !edit);
   $("#mic").disabled = !edit || !voiceOn;
-  $("#typed").disabled = $("#sendtext").disabled = !edit;
+  $("#typed").disabled = $("#sendtext").disabled = $("#addphoto").disabled = !edit;
   $("#readonly").classList.toggle("hidden", edit);
   $("#readonly").textContent = !PET ? "Add a pet or join one on Home first."
     : `You can see ${PET.name}'s record but not add to it (${PET.role}). Ask the owner for editor access.`;
@@ -266,6 +298,33 @@ function applyRole() {
 
 // ---------- 01 home & pet profile ----------
 let CARERS = [];
+// profile photo: tap the avatar. No photo yet -> straight to the file picker; otherwise change or remove.
+function petPhotoMenu(p) {
+  if (!p.photo_id) { $("#petphotoin").click(); return; }
+  const dlg = $("#confirmdlg");
+  dlg.innerHTML = `<div class="center">${petAvatar(p, "lg")}</div><p class="center"><b>${esc(p.name)}'s photo</b></p>
+    <div class="row" style="justify-content:center"><button id="pp_change">Change photo</button>
+    <button id="pp_remove" class="ghost">Remove</button><button id="pp_cancel" class="ghost">Cancel</button></div>`;
+  dlg.showModal();
+  $("#pp_cancel").onclick = () => dlg.close();
+  $("#pp_change").onclick = () => { dlg.close(); $("#petphotoin").click(); };
+  $("#pp_remove").onclick = () => busy($("#pp_remove"), "Removing", async () => {
+    try { await api(P("/photo"), { method: "DELETE" }); PET.photo_id = null; dlg.close(); loadHome(); }
+    catch (e) { toast(e.message); }
+  });
+}
+async function uploadPetPhoto(file, petId = PET.pet_id) {
+  const fd = new FormData(); fd.append("file", file, file.name);
+  return api(`/api/pets/${encodeURIComponent(petId)}/photo`, { method: "POST", body: fd, timeout: 60000 });
+}
+$("#petphotoin").onchange = async () => {
+  const f = $("#petphotoin").files[0]; $("#petphotoin").value = "";
+  if (!f || !PET) return;
+  $("#petphotobtn")?.classList.add("uploading");
+  try { const r = await uploadPetPhoto(f); PET.photo_id = r.photo_id; toast("Photo updated.", "ok"); }
+  catch (e) { toast(e.message); }
+  loadHome();
+};
 // retries while the stack is still coming up, so an early page load does not leave a blank app
 async function loadHome(attempt = 0) {
   try {
@@ -283,7 +342,11 @@ async function loadHome(attempt = 0) {
     const p = d.pet;
     const age = ageText(p.birth_date);
     const switcher = ME.pets.length > 1 ? `<select class="petswitch js-petsel" aria-label="Switch pet">${petOptions()}</select>` : "";
-    $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div style="flex:1;min-width:0">
+    const editPhoto = can("editor");
+    const av = editPhoto
+      ? `<button type="button" class="avbtn" id="petphotobtn" aria-label="${p.photo_id ? "Change or remove" : "Add"} ${esc(p.name)}'s photo">${petAvatar(p, "lg")}<span class="cam">${icon("camera")}</span></button>`
+      : petAvatar(p, "lg");
+    $("#profile").innerHTML = `<div class="profile">${av}<div style="flex:1;min-width:0">
         <div class="row" style="justify-content:space-between"><b class="pname">${esc(p.name)}</b>${switcher}</div>
         ${age ? `<div class="meta">Age: <b>${esc(age)}</b></div>` : ""}
         <div class="meta">Condition: <b>${p.conditions.map((c) => esc(c.name)).join(", ") || "none recorded"}</b></div>
@@ -292,6 +355,7 @@ async function loadHome(attempt = 0) {
       </div></div>
       <hr class="divider">
       <div class="signed">${icon("user")}<span class="grow">Signed in as <b>${esc(ME.user.display_name)}</b>${d.relation && d.relation !== d.role ? ` <span class="muted small">(${esc(d.relation)})</span>` : ""}</span>${rolePill(d.role)}</div>`;
+    if (editPhoto) $("#petphotobtn").onclick = () => petPhotoMenu(p);
     CARERS = d.caregivers;
     renderCarers();
     if ($("#accesssheet").open) renderAccess();
@@ -465,7 +529,9 @@ $("#addpet").onclick = () => busy($("#addpet"), "Adding", async () => {
     const r = await api("/api/pets", { method: "POST", body: JSON.stringify({
       name, breed: $("#newbreed").value.trim() || null, birth_date: $("#newborn").value || null,
       condition_codes: [...$$("#newconds input:checked")].map((x) => x.value) }) });
-    ["#newname", "#newbreed", "#newborn"].forEach((k) => { $(k).value = ""; });
+    const photo = $("#newphoto").files[0];
+    if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (e) { toast(`${r.name} was added, but the photo was not: ${e.message}`); } }
+    ["#newname", "#newbreed", "#newborn", "#newphoto"].forEach((k) => { $(k).value = ""; });
     $$("#newconds input").forEach((x) => { x.checked = false; });
     $("#addbox").open = false; $("#settingssheet").close();
     remember(PET_KEY, r.pet_id);
@@ -491,6 +557,7 @@ async function showEvidence(mid, relation) {
         <div class="tiny muted">${fmt(m.submitted_at)} · ${m.modality === "audio" ? "voice note" : "typed note"}${relation ? " · " + esc(relation) : ""} · ${esc(m.message_id)}</div></div></div>
       ${m.reply_to ? `<div class="small muted">answering ${esc(m.reply_to)}: "${esc(m.reply_to_transcript)}"</div>` : ""}
       <blockquote>${esc(m.transcript)}</blockquote>
+      ${thumbs(m.photos, "big")}
       ${m.has_audio ? `<button id="evplay" class="ghost">${icon("play")}Play voice note</button>` : ""}`);
   if (m?.has_audio) $("#evplay").onclick = () => {
     evAudio?.pause();
@@ -544,8 +611,9 @@ async function startRec() {
       const blob = new Blob(chunks, { type: rec.mimeType });
       const fd = new FormData(); fd.append("file", blob, "note." + (rec.mimeType.includes("ogg") ? "ogg" : "webm"));
       if (replyTo) fd.append("reply_to", replyTo);
+      if (staged.length) fd.append("photo_ids", staged.map((x) => x.image_id).join(","));
       $("#micstate").innerHTML = `<span class="spin"></span>Transcribing...`;
-      try { showAgent(await api(P("/observations/audio"), { method: "POST", body: fd, timeout: 60000 })); }
+      try { const r = await api(P("/observations/audio"), { method: "POST", body: fd, timeout: 60000 }); clearStaged(); showAgent(r); }
       catch (e) { $("#micstate").textContent = "Hold to record"; $("#agentout").innerHTML = errBox(e); }
     };
     rec.start(); recUi(true); $("#micstate").textContent = "Recording... release to send";
@@ -569,11 +637,54 @@ mic.addEventListener("contextmenu", (e) => e.preventDefault());   // long-press 
 $("#sendtext").onclick = () => busy($("#sendtext"), "", async () => {
   const text = $("#typed").value.trim(); if (!text || !can("editor")) return;
   $("#typed").value = "";
-  try { showAgent(await api(P("/observations/text"), { method: "POST", body: JSON.stringify({ text, reply_to: replyTo }), timeout: 60000 })); }
-  catch (e) { $("#typed").value = text; $("#agentout").innerHTML = errBox(e); }
+  try {
+    const r = await api(P("/observations/text"), { method: "POST", timeout: 60000,
+      body: JSON.stringify({ text, reply_to: replyTo, photo_ids: staged.map((x) => x.image_id) }) });
+    clearStaged(); showAgent(r);
+  } catch (e) { $("#typed").value = text; $("#agentout").innerHTML = errBox(e); }   // the photos stay staged too
 });
 onEnter($("#typed"), "#sendtext");
-$("#addphoto").onclick = () => toast("Photos are not supported yet.");
+
+// photos: each one is uploaded as soon as it is picked (so a slow upload is visible), then sent with the next note.
+// A photo needs a note: the note's words are what the agent records, the photo is evidence attached to it.
+const MAX_PHOTOS = 4;
+let staged = [];        // [{image_id}] or [{pending: true, key}] while uploading
+function renderStaged() {
+  $("#staged").classList.toggle("hidden", !staged.length);
+  $("#staged").innerHTML = staged.map((x) => x.pending
+    ? `<span class="thumb pending"><span class="spin"></span></span>`
+    : `<span class="thumb"><img src="${photoUrl(x.image_id)}" alt="Photo to send"><button class="unstage" data-unstage="${esc(x.image_id)}" aria-label="Remove photo">${icon("x")}</button></span>`).join("")
+    + (staged.length ? `<span class="tiny muted stagehint">Sent with your next note</span>` : "");
+}
+function clearStaged(discard = false) {
+  // discard: the photos were never sent (switched pet); remove them from the server too, best effort
+  if (discard) staged.filter((x) => x.image_id).forEach((x) => api(P(`/photos/${encodeURIComponent(x.image_id)}`), { method: "DELETE" }).catch(() => {}));
+  staged = []; renderStaged();
+}
+$("#addphoto").onclick = () => {
+  if (!can("editor")) return;
+  if (staged.length >= MAX_PHOTOS) { toast(`Up to ${MAX_PHOTOS} photos per note.`); return; }
+  $("#photoin").click();
+};
+$("#photoin").onchange = async () => {
+  const files = [...$("#photoin").files].slice(0, MAX_PHOTOS - staged.length);
+  $("#photoin").value = "";
+  await Promise.all(files.map(async (f) => {
+    const slot = { pending: true };
+    staged.push(slot); renderStaged();
+    const fd = new FormData(); fd.append("file", f, f.name);
+    try { Object.assign(slot, await api(P("/photos"), { method: "POST", body: fd, timeout: 60000 }), { pending: false }); }
+    catch (e) { staged = staged.filter((x) => x !== slot); toast(e.message); }
+    renderStaged();
+  }));
+};
+$("#staged").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-unstage]");
+  if (!b) return;
+  const id = b.dataset.unstage;
+  staged = staged.filter((x) => x.image_id !== id); renderStaged();
+  api(P(`/photos/${encodeURIComponent(id)}`), { method: "DELETE" }).catch(() => {});
+});
 
 const DECISION = { new: "Saved", duplicate: "Same episode", clarify: "Question", conflict: "Conflicts with a record",
                    update: "Updated", needs_confirmation: "Awaiting confirmation", discarded: "Discarded" };
@@ -599,7 +710,7 @@ function showAgent(r) {
     body += "</div>";
   }
   $("#agentout").innerHTML = `<div class="small muted" style="text-align:right;margin-top:12px">You said</div>
-    <div class="msg me"><div class="bubble me">${esc(r.transcript)}</div>${avatar(ME.user.display_name, "sm")}</div>
+    <div class="msg me"><div class="bubble me">${esc(r.transcript)}${thumbs(r.photos, "inbubble")}</div>${avatar(ME.user.display_name, "sm")}</div>
     ${body ? `<div class="card agent">${pawAvatar("sm")}<div class="grow">${body}</div></div>` : ""}`;
   if (clarify) setReply(r.message_id, `Answering: ${clarify}`);
   if (r.status === "wrong_pet") bindRoute(r);
@@ -682,7 +793,7 @@ async function loadTimeline(more = false) {
       if (d !== last) { html.push(`<div class="daygroup"><h4>${esc(d)}</h4></div>`); last = d; }
       html.push(`<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
         <b>${esc(humanize(e.event_type))}</b> <span class="muted small">${e.time_certainty === "day" ? "" : new Date(e.occurred_start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
-        ${attrs(e.attributes)} ${e.uncertain_fields.length ? '<span class="pill warn" style="padding:0 8px">uncertain: ' + esc(e.uncertain_fields.join(", ")) + "</span>" : ""}
+        ${attrs(e.attributes)} ${thumbs(e.photos)} ${e.uncertain_fields.length ? '<span class="pill warn" style="padding:0 8px">uncertain: ' + esc(e.uncertain_fields.join(", ")) + "</span>" : ""}
         <div class="chips" style="margin-top:6px">${e.evidence.map((x) => `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}</a>`).join("")}</div></div>`);
     }
     $("#timeline").dataset.last = last;
@@ -738,16 +849,18 @@ $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
     const r = await api(P("/reports"), { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }), timeout: 60000 });
     REPORT = r;
     const rep = parseReport(r.markdown);
+    const notesShown = (it) => it.notes.filter((n) => !isPhotoNote(n));   // the thumbnails say it
     const pdf = P(`/reports/${r.report_id}.pdf`);
     const obs = rep.groups.map((g) => `<div class="rgroup">${esc(g.section)}${g.count ? ` (${g.count})` : ""}</div>` + g.items.map((it) => `
         <div class="robs"><div class="when" title="${esc(it.when)}">${esc(whenLabel(it.when) || it.when)}</div>
           <div class="what">${esc(it.text)}</div>
-          ${it.notes.length ? `<div class="tiny muted">${it.notes.map(esc).join(" · ")}</div>` : ""}
+          ${notesShown(it).length ? `<div class="tiny muted">${notesShown(it).map(esc).join(" · ")}</div>` : ""}
+          ${thumbs(photosFor(it.mids, r.photos))}
           <div class="chips">${sourceChips(it.mids)}</div></div>`).join("")).join("");
     const unc = rep.uncertainties.map((u) => `<div class="ut">${esc(u.title)}</div><div class="ud">${esc(u.text)}</div>
         ${u.mids.length ? `<div class="chips" style="margin-top:6px">${sourceChips(u.mids)}</div>` : ""}`).join("");
     $("#reportout").innerHTML = rep.groups.length || rep.summary ? `
-      ${rep.summary ? `<div class="card"><div class="rsect">Summary</div><div class="small" style="margin-top:6px">${mdHtml(rep.summary)}</div></div>` : ""}
+      ${rep.summary ? `<div class="card"><div class="rsect">${petAvatar(PET, "xs")}Summary</div><div class="small" style="margin-top:6px">${mdHtml(rep.summary)}</div></div>` : ""}
       <div class="card"><div class="rsect"><span class="ic">${icon("check")}</span>Confirmed observations</div>
         ${obs || `<div class="empty">No confirmed observations in this period.</div>`}</div>
       <div class="card unc"><div class="rsect"><span class="ic">${icon("help")}</span>Uncertainty</div>

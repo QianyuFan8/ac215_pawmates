@@ -1,0 +1,5 @@
+{"photo_id": "ph01", "message_id": null, "prompt": "Portrait of the cat perched on the back of an armchair, bright blue eyes.", "shows_pet": true, "captured_offset_min": 0, "note": "profile"}
+{"photo_id": "ph02", "message_id": "m02", "prompt": "Pieces of dry kibble scattered on the floor around a cat food bowl, the cat pawing at her mouth.", "shows_pet": true, "captured_offset_min": -20, "note": "dropping kibble, pawing at her mouth"}
+{"photo_id": "ph03", "message_id": "m04", "prompt": "Close-up of the cat's chin with wet, damp fur under the mouth.", "shows_pet": true, "captured_offset_min": -10, "note": "drool, wet chin fur"}
+{"photo_id": "ph04", "message_id": "m05", "prompt": "A small amber medicine dropper bottle and a measuring dropper on a kitchen counter, no label text.", "shows_pet": false, "captured_offset_min": -25, "note": "first buprenorphine dose"}
+{"photo_id": "ph05", "message_id": "m07", "prompt": "The cat licking a dab of pet toothpaste from a human fingertip; only the hand is visible.", "shows_pet": true, "captured_offset_min": -5, "note": "toothbrush training"}

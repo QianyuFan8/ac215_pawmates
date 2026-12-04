@@ -7,13 +7,16 @@
   --danger:#D9480F; --event:#E07A1F; --bad:#C92A2A;
   --r-card:16px; --r-btn:12px; --shadow:0 2px 10px rgb(30 53 87 / .06);
   --tabbar:68px; --col:430px;
+  /* generated pet avatars (lib.js petHue): white letter, >= 4.5:1 on every slot */
+  --pet-0:#0E7C7B; --pet-1:#2F6FB3; --pet-2:#7A4FB5; --pet-3:#B4467A; --pet-4:#B5562A; --pet-5:#8A6A12; --pet-6:#3D7A3A; --pet-7:#4F5D75;
   /* no web font: the page must not wait on a third-party server (Google Fonts is unreachable on some networks).
      Nunito/Inter when installed, else the system's rounded face (Apple), else the system UI font */
   font-family:"Nunito", ui-rounded, "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { --ink:#E4ECF5; --muted:#9AA8BB; --surface:#151D27; --card:#1C2733; --line:#2B3846; --page:#0E141B;
-          --primary-soft:#173B3D; --warning-soft:#3A2E14; --warning-ink:#F5C46A; --shadow:none; }
+          --primary-soft:#173B3D; --warning-soft:#3A2E14; --warning-ink:#F5C46A; --shadow:none;
+          --pet-0:#127170; --pet-1:#2D64A0; --pet-2:#6C46A3; --pet-3:#A13F6E; --pet-4:#A04C25; --pet-5:#7A5E10; --pet-6:#376E34; --pet-7:#475469; }
 }
 * { box-sizing:border-box; }
 html { background:var(--page); }
@@ -67,6 +70,19 @@ h3.sect { font-size:17px; font-weight:700; margin:18px 2px 8px; }
 .av.lg { width:84px; height:84px; font-size:28px; border:3px solid var(--card); box-shadow:0 0 0 2px var(--primary-soft); }
 .av.paw { background:var(--primary); color:#fff; }
 .av.sm { width:32px; height:32px; font-size:13px; }
+.av.xs { width:24px; height:24px; font-size:11px; border:0; box-shadow:none; }
+/* a pet: its photo, or a generated avatar (first letter on its colour + species badge) */
+.av.pet { position:relative; overflow:visible; background:var(--hue, var(--primary)); color:#fff; }
+.av.pet.photo { object-fit:cover; overflow:hidden; background:var(--primary-soft); padding:0; }
+.av.pet .sp { position:absolute; right:-2px; bottom:-2px; width:38%; height:38%; border-radius:50%; display:grid; place-items:center;
+              background:var(--card); color:var(--hue, var(--primary)); box-shadow:0 0 0 2px var(--card); }
+.av.pet .sp svg { width:70%; height:70%; }
+.av.sm .sp, .av.xs .sp { display:none; }
+.avbtn { position:relative; padding:0; border:0; background:none; border-radius:50%; cursor:pointer; flex:none; }
+.avbtn .cam { position:absolute; top:-2px; right:-2px; width:28px; height:28px; border-radius:50%; display:grid; place-items:center;
+              background:var(--primary); color:#fff; box-shadow:0 0 0 3px var(--card); }
+.avbtn .cam svg { width:16px; height:16px; }
+.avbtn.uploading { opacity:.5; pointer-events:none; }
 
 /* --- buttons and inputs --- */
 button, .btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:8px 16px;
@@ -283,3 +299,23 @@ main.doc { max-width:720px; margin:0 auto; padding:12px 16px 40px; background:va
 /* expired caregiver access: greyed out, the action is Renew rather than a role */
 .li.expired .av { filter:grayscale(1); opacity:.55; }
 .li.expired .name { color:var(--muted); }
+
+/* --- photos --- */
+.thumbs { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.thumb { position:relative; width:64px; height:64px; padding:0; border:0; border-radius:10px; overflow:hidden; background:var(--line);
+         cursor:zoom-in; flex:none; display:grid; place-items:center; }
+.thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.thumbs.big .thumb { width:96px; height:96px; }
+.thumbs.inbubble { justify-content:flex-end; margin-bottom:0; }
+.thumbs.inbubble .thumb { width:56px; height:56px; box-shadow:0 0 0 2px rgb(255 255 255 / .6); }
+.thumbs.staged { justify-content:center; align-items:center; }
+.thumbs.staged .thumb { cursor:default; }
+.thumb.pending { cursor:progress; }
+.unstage { position:absolute; top:2px; right:2px; width:22px; height:22px; min-height:0; padding:0; border-radius:50%; border:0;
+           display:grid; place-items:center; background:rgb(14 24 38 / .7); color:#fff; }
+.unstage svg { width:14px; height:14px; }
+.stagehint { flex-basis:100%; text-align:center; }
+dialog.lightbox { margin:auto; padding:0; background:transparent; max-width:min(96vw, 900px); max-height:92vh; overflow:visible; }
+dialog.lightbox img { display:block; max-width:min(96vw, 900px); max-height:88vh; border-radius:12px; cursor:zoom-out; }
+dialog.lightbox .iconbtn { position:absolute; top:-14px; right:-6px; background:var(--card); border-radius:50%; }
+dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }

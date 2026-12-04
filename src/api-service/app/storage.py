@@ -1,10 +1,12 @@
-"""Object storage for raw audio, report PDFs and source care files.
+"""Object storage for raw audio, photos, report PDFs and source care files.
 
 STORAGE_BACKEND=gcs   -> Google Cloud Storage (Cloud Run + local dev with ADC)
 STORAGE_BACKEND=local -> files under LOCAL_STORAGE_DIR (offline dev / tests, no GCP needed)
 
 Key layout (same in both backends; one bucket gs://{GCS_BUCKET} by default)
   audio/pets/{pet_id}/{yyyy}/{mm}/{message_id}.{wav|webm|ogg}     raw voice notes (write-once)
+  photos/pets/{pet_id}/{yyyy}/{mm}/{image_id}.jpg                photos (re-encoded JPEG, EXIF stripped; write-once)
+  photos/pets/{pet_id}/{yyyy}/{mm}/thumbs/{image_id}.jpg         their thumbnails
   reports/pets/{pet_id}/{report_id}.pdf                          visit reports
   kb/docs/{doc_id}.md, snapshots/{id}/                           care sources (written by data-collector)
   dvc/                                                           DVC remote (dataset snapshots)
@@ -35,6 +37,10 @@ def ensure_buckets():
 
 def audio_key(pet_id: str, message_id: str, submitted_at, ext: str = "wav") -> str:
     return f"audio/pets/{pet_id}/{submitted_at:%Y}/{submitted_at:%m}/{message_id}.{ext}"
+
+
+def photo_key(pet_id: str, image_id: str, at, thumb: bool = False) -> str:
+    return f"photos/pets/{pet_id}/{at:%Y}/{at:%m}/{'thumbs/' if thumb else ''}{image_id}.jpg"
 
 
 def uri(bucket: str, key: str) -> str:
