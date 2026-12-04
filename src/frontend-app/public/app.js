@@ -819,16 +819,19 @@ const TURN_PAGE = 20, CONV_PAGE = 30;
 let CONV = recall(CONV_KEY) || "";
 let shownConv = null;          // the conversation #chat currently shows ("" = a new, empty one; null = not loaded)
 let oldestTurn = null;         // turn_id of the first turn on screen, for "Show earlier questions"
-let asking = false;            // a question is in flight: do not repaint #chat under it
+let asking = false;            // a question is in flight: a tab revisit must not repaint #chat under it
+let view = 0;                  // bumped whenever #chat is repainted; an answer arriving for an older view is dropped
 const setConv = (id) => { CONV = id || ""; remember(CONV_KEY, CONV); };
 const turnHtml = (t) => userBubble(t.question) + botBubble(answerHtml(t.answer) + sourcesChip(t.citations));
 const askEmpty = () => `<div id="askempty" class="empty">Ask anything about caring for your cat. Your questions are saved here.</div>`;
 const turnsUrl = (before) => `/api/conversations/${encodeURIComponent(CONV)}/turns?limit=${TURN_PAGE}${before ? `&before=${before}` : ""}`;
 
+// force = the user picked a conversation (or a new one): always repaint, even with an answer still on its way
 async function loadAsk(force = false) {
-  if (asking || (!force && shownConv === CONV)) return;
+  if (!force && (asking || shownConv === CONV)) return;
   const want = CONV;
   shownConv = want;
+  view += 1;
   oldestTurn = null;
   $("#earlier").classList.add("hidden");
   if (!want) { $("#chat").innerHTML = askEmpty(); return; }
@@ -912,23 +915,28 @@ $("#askbtn").onclick = () => busy($("#askbtn"), "", async () => {
   $("#chat").insertAdjacentHTML("beforeend", userBubble(q));
   // placeholder so the first question (reranker warm-up, ~3s) does not look frozen
   $("#chat").insertAdjacentHTML("beforeend", botBubble(`<span class="typing" aria-hidden="true"><span></span><span></span><span></span></span> Searching the care library...`, "thinking"));
-  $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+  const bubble = $("#thinking");
+  bubble.removeAttribute("id");
+  bubble.scrollIntoView({ block: "nearest" });
+  // If the user switches conversation before the answer is in, it is still saved (in the conversation it was asked
+  // in) but must not be drawn into, or change, the one now on screen.
+  const myView = view;
   asking = true;
   try {
     const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q, conversation_id: CONV || null }), timeout: 45000 });
+    if (view !== myView) return;
     setConv(a.conversation_id);
     shownConv = CONV;
-    const bubble = $("#thinking");
-    bubble.removeAttribute("id");
     await typeOut(bubble, answerHtml(a.answer));
     bubble.insertAdjacentHTML("beforeend", sourcesChip(a.citations));   // the sources appear once the answer is complete
   } catch (e) {
+    if (view !== myView) return;
     if (e.status === 404) { setConv(""); shownConv = ""; }   // the conversation was deleted elsewhere: the next question starts a new one
-    $("#thinking").outerHTML = `<div class="bubble bot">${errBox(e)}</div>`;
+    bubble.innerHTML = errBox(e);
   } finally {
-    asking = false;
+    asking = false;                // the send button is disabled while asking, so there is never a second one in flight
   }
-  $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+  if (bubble.isConnected) bubble.scrollIntoView({ block: "nearest" });
 });
 onEnter($("#question"), "#askbtn");
 
