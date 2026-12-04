@@ -1,13 +1,14 @@
 # Production status and backlog
 
-Verified on 2026-11-13. Deployment configuration and commands:
-[DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-11-13).
+Verified on 2026-12-03. Deployment configuration and commands:
+[DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03).
 
 ## Current production state
 
 | Component | Status |
 |---|---|
-| Deployed images | API `b79f1c2`; RAG and ChromaDB `6a1bbcb`; frontend `4f4001b` |
+| Deployed images | API, RAG and frontend `63eaf67` (`milestone4`); ChromaDB `6a1bbcb`, unchanged |
+| Scope classifier | Runs in process inside `bp-rag`: artifact `model:b650f055-7d6c7e42`, `mode=hybrid`, `required=true`, `degraded=false`. No separate service, no Vertex endpoint, no added standing cost |
 | Database | Migrations `001`–`004` applied and recorded in `schema_migrations` |
 | Readiness | `/health/ready` returns 200 with `schema: current`; checks Cloud SQL and migrations |
 | Cloud SQL backups | On-demand backup `1794536373797`; daily automated backups at 08:00 UTC, 7 retained |
@@ -16,6 +17,7 @@ Verified on 2026-11-13. Deployment configuration and commands:
 | Instance startup | Knowledge base built into the ChromaDB image; two isolated fresh containers each passed count, snapshot and vector-query checks |
 | Monitoring | 6 log-based metrics, 3 uptime checks (including `/health/ready`), 6 enabled alerts and the production dashboard |
 | Live API tests | 17/17 passed |
+| Live classifier checks | 4/4 as designed, including a refusal (`treatment_change`) that the regex rules do not produce |
 
 Monitoring resources are verified through the Cloud APIs. Running `setup_monitoring.py` requires Python 3.9+
 and an account with the necessary monitoring and service-usage permissions.
@@ -35,6 +37,22 @@ For the live API tests:
 cd src/api-service
 API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration/test_live_api.py -v
 ```
+
+## Milestone 5 backlog
+
+- [ ] **Give ChromaDB persistent storage.** The collection is baked into the `chroma` image, so a rebuilt
+      or replaced instance starts from whatever that image holds and any later knowledge-base change is
+      lost. A mounted volume or GCS-backed store would keep the index independent of the image.
+- [ ] **Automate knowledge-base recovery.** `bp-kb-load` is a manual job today. Recovery should be a single
+      documented command, or triggered automatically when a fresh instance reports an empty or stale
+      collection, with `tools/check_live_kb.py` as the gate.
+- [ ] **Optimise standing infrastructure cost.** Cloud SQL `db-f1-micro` and `bp-chromadb` run continuously
+      and account for most of the monthly spend. Options worth measuring: scaling Cloud SQL to zero outside
+      demo windows, `min-instances=0` where latency allows, and sharing one ChromaDB instance across
+      environments.
+
+These three are deferred deliberately. Changing them now would mean recreating or migrating running
+infrastructure, which the Milestone 4 deployment set out not to do.
 
 ## Remaining improvements
 
