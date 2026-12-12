@@ -238,9 +238,18 @@ $("#signout").onclick = () => busy($("#signout"), "Signing out", async () => {
 });
 // a sheet takes the focus itself: otherwise the browser rings its first button (the close x) on opening
 $("#settingsbtn").onclick = () => { $("#settingssheet").showModal(); $("#settingssheet").focus(); };
-$("#openadd").onclick = () => { $("#settingssheet").close(); openPetForm(); };
-$("#openjoin").onclick = () => { $("#settingssheet").close(); openJoin(); };
-function openJoin() { $("#joinsheet").showModal(); $("#joincode").focus(); }
+$("#openadd").onclick = () => { $("#settingssheet").close(); openPetForm(null, "#settingssheet"); };
+$("#openjoin").onclick = () => { $("#settingssheet").close(); openJoin("#settingssheet"); };
+function openJoin(back = "") { $("#joinsheet").dataset.back = back; $("#joinsheet").showModal(); $("#joincode").focus(); }
+// A sheet opened from Settings goes back to Settings when it is dismissed (x, backdrop, Esc); one that has
+// done its job (pet added, pet joined) clears data-back first and leaves the user where the result is.
+for (const id of ["#joinsheet", "#petformsheet"]) {
+  $(id).addEventListener("close", () => {
+    const back = $(id).dataset.back;
+    $(id).dataset.back = "";
+    if (back && !$(back).open) { $(back).showModal(); $(back).focus(); }
+  });
+}
 
 // ---------- sign in (AUTH_MODE=google) ----------
 // No session: hide the app, show Google's button and the demo caregivers. Google gives the page an ID token,
@@ -534,7 +543,7 @@ $("#joinbtn").onclick = () => busy($("#joinbtn"), "Joining", async () => {
   const code = $("#joincode").value.trim(); if (!code) return;
   try {
     const r = await api("/api/invites/accept", { method: "POST", body: JSON.stringify({ code }) });
-    $("#joincode").value = ""; $("#joinsheet").close();
+    $("#joincode").value = ""; $("#joinsheet").dataset.back = ""; $("#joinsheet").close();
     remember(PET_KEY, r.pet_id);
     toast(`You now care for ${r.name} as ${r.role}.`, "ok");
     loadHome();
@@ -550,8 +559,9 @@ async function renderConditions(checked = []) {
   } catch (e) { $("#pf_conds").innerHTML = errBox(e); }
 }
 let editing = null;            // the pet being edited, or null when adding
-function openPetForm(pet = null) {
+function openPetForm(pet = null, back = "") {
   editing = pet;
+  $("#petformsheet").dataset.back = back;
   $("#pf_title").textContent = pet ? `Edit ${pet.name}` : "Add a pet";
   $("#pf_save").textContent = pet ? "Save" : "Add pet";
   $("#pf_photowrap").classList.toggle("hidden", !!pet);          // an existing pet's photo is changed on Home
@@ -586,6 +596,7 @@ $("#pf_save").onclick = (e) => { e.preventDefault(); busy($("#pf_save"), editing
     const r = await api("/api/pets", { method: "POST", body: JSON.stringify(body) });
     const photo = $("#pf_photo").files[0];
     if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (err) { toast(`${r.name} was added, but the photo was not: ${err.message}`); } }
+    $("#petformsheet").dataset.back = "";
     $("#petformsheet").close();
     remember(PET_KEY, r.pet_id);
     toast(`${r.name} added.`, "ok");
