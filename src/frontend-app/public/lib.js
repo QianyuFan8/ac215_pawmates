@@ -104,6 +104,18 @@ const BP = (() => {
   // "sub_q_fluids" -> "Sub q fluids"
   const humanize = (s) => { const t = String(s ?? "").replace(/[_.]+/g, " ").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
 
+  // ---------- newsletter ----------
+  // The icon a news card falls back to when its publisher has no logo: what the headline is about.
+  // Checked in this order, so "Cat adoption event" is an event and "Dog up for adoption" a dog.
+  const NEWS_TOPICS = [
+    ["calendar", /\b(event|fair|festival|fundraiser|clinic|walk|gala|open house|workshop|this (weekend|saturday|sunday))\b/i],
+    ["cat", /\b(cats?|kittens?|feline)\b/i],
+    ["dog", /\b(dogs?|pupp(y|ies)|canine)\b/i],
+    ["heart", /\b(adopt|adoption|adoptable|foster)/i],
+    ["home", /\b(shelter|rescue|humane society|spca|animal control)\b/i],
+  ];
+  const newsTopic = (title) => (NEWS_TOPICS.find(([, re]) => re.test(title || "")) || ["news"])[0];
+
   // ---------- saved records ----------
   // Field names the agent stores, as a caregiver would say them; anything else is humanized.
   const FACT_LABEL = { amount_bowls: "Bowls", basis: "Based on", fraction_eaten: "Ate", volume_ml: "Volume",
@@ -266,7 +278,7 @@ const BP = (() => {
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel };
+           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;

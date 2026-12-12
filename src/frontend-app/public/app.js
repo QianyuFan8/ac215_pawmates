@@ -6,7 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        eventFacts, uncertainNote, eventTime, evidenceLabel } = BP;
+        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -34,6 +34,8 @@ const ICON_PATHS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   chevD: '<path d="m6 9 6 6 6-6"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
   dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
@@ -1245,10 +1247,16 @@ async function loadNews() {
     const area = r.items.find((i) => i.area && i.area !== "any")?.area;
     $("#place").textContent = `${area || `ZIP ${r.zip}`}${r.scope ? ` · ${r.scope}` : ""}`;
     $("#samplebadge").classList.toggle("hidden", !r.fallback);
-    // TODO(api): items carry no kind, image, event time or distance - every item is shown as NEWS with a placeholder image
+    // Google News carries no article image: a card shows the publisher's logo (served by the API, so the
+    // browser never calls a third party), or an icon for what the headline is about when there is no logo
+    const thumb = (i) => {
+      const topic = icon(newsTopic(i.title));
+      return i.logo ? `<div class="thumb logo"><img src="${esc(i.logo)}" alt="" loading="lazy" data-fallback="${esc(topic)}"></div>`
+        : `<div class="thumb">${topic}</div>`;
+    };
     $("#newslist").innerHTML = (r.fallback ? `<div class="notice">Live sources are unavailable - showing saved items.</div>` : "") +
-      (r.items.map((i) => `<div class="card news"><div class="thumb">${icon("news")}</div><div class="grow">
-          <div class="kind news">NEWS</div><div class="ttl">${esc(i.title)}</div>
+      (r.items.map((i) => `<div class="card news">${thumb(i)}<div class="grow">
+          <div class="kind k-news">NEWS</div><div class="ttl">${esc(i.title)}</div>
           <div class="src">${[i.source, shortDate(i.published)].filter(Boolean).map(esc).join(" · ")}</div>
           <a class="btn ghost sm" href="${esc(i.link)}" target="_blank" rel="noopener">Read source</a></div></div>`).join("")
         // an empty list usually means every news feed failed on the server (it only falls back when the ZIP lookup fails)

@@ -232,3 +232,50 @@ def test_clearing_and_validating_pet_details(client):
     assert client.patch("/api/pets/p_mimi", json={"care_plan": ["x"] * 13}).status_code == 422
     assert client.patch("/api/pets/p_mimi", json={"care_plan": ["x" * 201]}).status_code == 422
     assert client.patch("/api/pets/p_mimi", json={"condition_codes": ["NOPE"]}).status_code == 422
+
+
+# ---------------- newsletter: publisher logos ----------------
+def _png(px):
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (px, px), "red").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_news_domain_is_the_bare_host_or_nothing():
+    assert misc.news_domain("https://www.cbsnews.com") == "cbsnews.com"
+    assert misc.news_domain("https://patch.com/x") == "patch.com"
+    for bad in (None, "", "https://localhost", "http://169.254.169.254/", "https://10.0.0.1", "not a url"):
+        assert misc.news_domain(bad) is None, bad
+
+
+def test_news_logo_fetches_only_from_the_logo_service_and_caches(client, monkeypatch):
+    calls = []
+
+    def get(url, timeout=None, follow_redirects=None):
+        calls.append(url)
+        return httpx.Response(200, content=_png(128), headers={"content-type": "image/png"}, request=httpx.Request("GET", url))
+    monkeypatch.setattr(misc.httpx, "get", get)
+    monkeypatch.setattr(misc, "_logos", {})
+    r = client.get("/api/newsletter/logo?domain=www.CBSnews.com")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and "max-age=604800" in r.headers["cache-control"]
+    assert client.get("/api/newsletter/logo?domain=cbsnews.com").status_code == 200
+    assert calls == ["https://www.google.com/s2/favicons?sz=128&domain=cbsnews.com"]      # once, one fixed host
+
+
+def test_news_logo_is_404_when_missing_or_too_small_and_422_for_a_non_domain(client, monkeypatch):
+    sizes = {"tiny.com": _png(16)}
+
+    def get(url, timeout=None, follow_redirects=None):
+        d = url.rsplit("=", 1)[1]
+        if d in sizes:
+            return httpx.Response(200, content=sizes[d], request=httpx.Request("GET", url))
+        return httpx.Response(404, content=_png(16), request=httpx.Request("GET", url))
+    monkeypatch.setattr(misc.httpx, "get", get)
+    monkeypatch.setattr(misc, "_logos", {})
+    assert client.get("/api/newsletter/logo?domain=tiny.com").status_code == 404
+    assert client.get("/api/newsletter/logo?domain=nothing-here.com").status_code == 404
+    for bad in ("localhost", "169.254.169.254", "a.com/../x", "http://a.com"):
+        assert client.get("/api/newsletter/logo", params={"domain": bad}).status_code == 422, bad

@@ -1,13 +1,17 @@
 """User-level features (not tied to one pet): Ask (RAG proxy), support groups, newsletter."""
+import io
 import logging
+import re
 import secrets
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from PIL import Image
 from pydantic import BaseModel
 
 from .. import conditions, config, obs
@@ -221,6 +225,37 @@ def merge_news(per_query: list[list[dict]], limit: int = 30) -> list[dict]:
     return out[:limit]
 
 
+# ---- publisher logos ----
+# Google News RSS carries no article image (its links open a Google page whose og:image is the Google News logo),
+# so a news card shows the publisher's logo instead. The server fetches it - the browser never calls a third
+# party - and only ever from one fixed host, so the domain a client names cannot point the server anywhere else.
+LOGO_SOURCE = "https://www.google.com/s2/favicons?sz=128&domain={}"
+LOGO_MIN_PX = 32                      # smaller is a blurry favicon: the app shows its topic icon instead
+LOGO_TTL_S, LOGO_MISS_TTL_S, LOGO_CACHE_MAX = 7 * 86400, 86400, 500
+_DOMAIN = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+_logos: dict[str, tuple[float, bytes | None, str]] = {}     # domain -> (expires, image or None, content type)
+
+
+def news_domain(url: str | None) -> str | None:
+    """https://www.cbsnews.com -> cbsnews.com; None for anything that is not a plain public host name."""
+    host = (urlparse(url or "").hostname or "").lower().removeprefix("www.")
+    return host if _DOMAIN.match(host) else None
+
+
+def _fetch_logo(domain: str) -> tuple[bytes | None, str]:
+    try:
+        r = httpx.get(LOGO_SOURCE.format(domain), timeout=NEWS_TIMEOUT_S, follow_redirects=True)
+        if r.status_code != 200 or not r.content:
+            return None, ""
+        with Image.open(io.BytesIO(r.content)) as im:
+            if min(im.size) < LOGO_MIN_PX:
+                return None, ""
+        return r.content, r.headers.get("content-type", "image/png").split(";")[0]
+    except Exception as e:                # an unreachable logo is a topic icon in the app, never an error
+        obs.event("news_logo_failed", logging.INFO, domain=domain, error=f"{type(e).__name__}: {str(e)[:120]}")
+        return None, ""
+
+
 def _fetch_news(zip_code: str, radius: int) -> list[dict]:
     deadline = time.time() + NEWS_BUDGET_S
     z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S).json()
@@ -240,10 +275,35 @@ def _fetch_news(zip_code: str, radius: int) -> list[dict]:
                       status=r.status_code if r is not None else None,
                       final_url=str(r.url)[:120] if r is not None else None)
             continue
-        per_query.append([{"title": it.findtext("title"), "link": it.findtext("link"),
-                           "published": it.findtext("pubDate"), "source": it.findtext("source"),
-                           "query": query, "area": f"{city}, {state}"} for it in root.iter("item")])
+        rows = []
+        for it in root.iter("item"):
+            src = it.find("source")
+            domain = news_domain(src.get("url") if src is not None else None)
+            rows.append({"title": it.findtext("title"), "link": it.findtext("link"),
+                         "published": it.findtext("pubDate"), "source": it.findtext("source"),
+                         "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                         "query": query, "area": f"{city}, {state}"})
+        per_query.append(rows)
     return merge_news(per_query)
+
+
+@router.get("/newsletter/logo", tags=["newsletter"])
+def news_logo(domain: str, user: dict = Me):
+    """A news publisher's logo (at least 32 px), fetched once and kept in memory; 404 when there is none."""
+    d = domain.lower().removeprefix("www.")
+    if not _DOMAIN.match(d):
+        raise HTTPException(422, "not a domain name")
+    now = time.time()
+    hit = _logos.get(d)
+    if not hit or hit[0] < now:
+        data, ctype = _fetch_logo(d)
+        if len(_logos) >= LOGO_CACHE_MAX:
+            _logos.pop(next(iter(_logos)))
+        hit = _logos[d] = (now + (LOGO_TTL_S if data else LOGO_MISS_TTL_S), data, ctype)
+    _, data, ctype = hit
+    if not data:
+        return Response(status_code=404, headers={"Cache-Control": "private, max-age=86400"})
+    return Response(data, media_type=ctype, headers={"Cache-Control": "private, max-age=604800"})
 
 
 @router.get("/newsletter", tags=["newsletter"])

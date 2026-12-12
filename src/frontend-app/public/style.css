@@ -319,9 +319,14 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 .news { display:flex; gap:12px; padding:12px; }
 .news .thumb { width:84px; height:84px; border-radius:12px; flex:none; display:grid; place-items:center; background:var(--primary-soft); color:var(--primary); overflow:hidden; }
 .news .thumb svg { width:36px; height:36px; }
+/* a publisher logo: on white, inset, whole; if it fails to load the topic icon replaces it on the usual tint */
+.news .thumb.logo { background:var(--card); border:1px solid var(--line); }
+.news .thumb.logo img { width:56px; height:56px; object-fit:contain; border-radius:10px; }
+.news .thumb.logo:has(svg) { background:var(--primary-soft); border-color:transparent; }
 .news .grow { flex:1; min-width:0; }
 .news .kind { font-size:12px; font-weight:800; letter-spacing:.04em; }
-.kind.news, .kind.workshop { color:var(--danger); } .kind.event { color:var(--event); }
+/* k-news, not "news": .news is the card, and its padding landed on this label too */
+.kind.k-news, .kind.workshop { color:var(--danger); } .kind.event { color:var(--event); }
 .news .ttl { font-weight:800; line-height:1.3; margin:2px 0; overflow-wrap:anywhere; }
 .news .src { font-size:13px; color:var(--muted); }
 .news .btn { margin-top:6px; }
