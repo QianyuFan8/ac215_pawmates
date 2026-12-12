@@ -1,13 +1,16 @@
-"""Generate the photos for an observation case with Imagen on Vertex AI (proposal: "selected scenarios include
+"""Generate the photos for an observation case with a Gemini image model on Vertex AI (proposal: "selected scenarios include
 linked images", each with a capture time and the event it belongs to).
 
     gcloud auth application-default login        # once; uses the project's Vertex AI
-    uv run --with google-genai --with pillow python tools/generate_photos.py data/observations/case01
-    uv run --with google-genai --with pillow python tools/generate_photos.py data/observations/case* --only ph03 --force
+    GCP_PROJECT=ac215-project-509923 uv run --with google-genai --with pillow python tools/generate_photos.py data/observations/case01
+    GCP_PROJECT=ac215-project-509923 uv run --with google-genai --with pillow python tools/generate_photos.py data/observations/case* --only ph03 --force
+
+Imagen is no longer offered on the project's Vertex AI (Dec 2026); its successor is Gemini image generation.
 
 Input  photos_spec.jsonl (hand-written, reviewed): one row per photo
          {photo_id, message_id (null = the pet's profile photo), prompt, shows_pet, aspect, captured_offset_min, note}
-       pet_profile.json pet.appearance: added to every prompt that shows the pet, so it looks the same in each photo
+       pet_profile.json pet.appearance: added to every prompt that shows the pet, so it looks the same in each photo;
+         the case's profile photo (message_id null, generated first) is also passed as a reference image
 Output photos/<photo_id>.jpg: 1024 px JPEG whose EXIF DateTimeOriginal is the note's time + captured_offset_min
          (negative = taken before the note was sent), so seeding exercises captured_at vs uploaded_at
        photos_manifest.jsonl: sha256, model, final prompt, size, ai_generated: true
@@ -29,7 +32,7 @@ from PIL import Image
 
 STYLE = ("Candid smartphone photo taken at home by a pet owner, natural indoor light, realistic, slightly imperfect "
          "framing. No human faces, no text, no logos, no watermark.")
-MODEL = "imagen-4.0-generate-001"
+MODEL = "gemini-3.1-flash-image"
 EDGE = 1024
 EXIF_IFD, DATETIME_ORIGINAL = 0x8769, 0x9003
 
@@ -67,21 +70,31 @@ def to_jpeg(png_or_jpeg: bytes, when: datetime | None) -> bytes:
     return buf.getvalue()
 
 
-def generate(client, model: str, prompt: str, aspect: str) -> bytes | None:
-    from google.genai import types
+def generate(client, model: str, prompt: str, aspect: str, reference: bytes | None = None) -> bytes | None:
+    """One image from a Gemini image model. `reference` (the pet's profile photo) keeps the same cat across photos."""
+    from google.genai import errors, types
+    contents: list = [prompt]
+    if reference:
+        contents = [types.Part.from_bytes(data=reference, mime_type="image/jpeg"),
+                    f"The cat in this reference photo is the pet. Same cat, new photo: {prompt}"]
     for attempt in range(4):
         try:
-            r = client.models.generate_images(model=model, prompt=prompt, config=types.GenerateImagesConfig(
-                number_of_images=1, aspect_ratio=aspect, person_generation="ALLOW_ADULT", output_mime_type="image/jpeg"))
-            imgs = r.generated_images or []
-            if imgs and imgs[0].image and imgs[0].image.image_bytes:
-                return imgs[0].image.image_bytes
-            reason = imgs[0].rai_filtered_reason if imgs else "no image returned"
-            print(f"    filtered: {reason}", file=sys.stderr)
+            r = client.models.generate_content(model=model, contents=contents, config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"], image_config=types.ImageConfig(aspect_ratio=aspect)))
+            for cand in r.candidates or []:
+                for part in (cand.content.parts if cand.content else None) or []:
+                    if part.inline_data and part.inline_data.data:
+                        return part.inline_data.data
+            reason = r.candidates[0].finish_reason if r.candidates else getattr(r.prompt_feedback, "block_reason", None)
+            print(f"    no image returned ({reason})", file=sys.stderr)
             return None
-        except Exception as e:                      # quota (429) and transient errors: back off and retry
+        except (errors.ClientError, errors.ServerError) as e:
+            # only quota (429) and server errors are worth waiting for; a 400/403/404 will not change on retry
+            if isinstance(e, errors.ClientError) and e.code != 429:
+                print(f"    {e.code}: {str(e)[:200]}", file=sys.stderr)
+                return None
             wait = 10 * 2 ** attempt
-            print(f"    {type(e).__name__}: {str(e)[:160]} - retrying in {wait}s", file=sys.stderr)
+            print(f"    {e.code}: {str(e)[:160]} - retrying in {wait}s", file=sys.stderr)
             time.sleep(wait)
     return None
 
@@ -96,6 +109,9 @@ def run_case(case: Path, client, model: str, only: set[str], force: bool, dry: b
     out_dir.mkdir(exist_ok=True)
     manifest = {r["photo_id"]: r for r in load_jsonl(case / "photos_manifest.jsonl")}
     made = failed = 0
+    # the profile photo first: every later photo that shows the pet uses it as the reference
+    spec = sorted(spec, key=lambda r: r.get("message_id") is not None)
+    profile = next((out_dir / f"{r['photo_id']}.jpg" for r in spec if not r.get("message_id")), None)
     for row in spec:
         pid = row["photo_id"]
         if only and pid not in only:
@@ -108,7 +124,10 @@ def run_case(case: Path, client, model: str, only: set[str], force: bool, dry: b
         print(f"  {case.name}/{pid} ({row.get('message_id') or 'profile'}): {row['prompt'][:70]}")
         if dry:
             continue
-        raw = generate(client, model, prompt, aspect)
+        ref = None
+        if row.get("message_id") and row.get("shows_pet", True) and profile and profile.exists():
+            ref = profile.read_bytes()
+        raw = generate(client, model, prompt, aspect, ref)
         if raw is None:
             failed += 1
             continue
@@ -119,7 +138,7 @@ def run_case(case: Path, client, model: str, only: set[str], force: bool, dry: b
         manifest[pid] = {"photo_id": pid, "message_id": row.get("message_id"), "file": f"photos/{pid}.jpg",
                          "captured_at": when.isoformat() if when else None, "width": w, "height": h,
                          "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data), "model": model,
-                         "prompt": prompt, "aspect": aspect, "ai_generated": True,
+                         "prompt": prompt, "aspect": aspect, "reference": bool(ref), "ai_generated": True,
                          "generated_at": datetime.now().astimezone().isoformat(timespec="seconds")}
         made += 1
     order = [r["photo_id"] for r in spec]
@@ -134,7 +153,7 @@ def main():
     ap.add_argument("case_dirs", nargs="+")
     ap.add_argument("--model", default=os.getenv("IMAGEN_MODEL", MODEL))
     ap.add_argument("--project", default=os.getenv("GCP_PROJECT") or os.getenv("GOOGLE_CLOUD_PROJECT"))
-    ap.add_argument("--location", default=os.getenv("GCP_REGION", "us-central1"))
+    ap.add_argument("--location", default=os.getenv("GCP_REGION", "global"))
     ap.add_argument("--only", default="", help="comma-separated photo ids")
     ap.add_argument("--force", action="store_true", help="regenerate photos that already exist")
     ap.add_argument("--dry-run", action="store_true", help="list what would be generated, call nothing")
