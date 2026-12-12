@@ -976,6 +976,10 @@ async function loadAsk(force = false) {
   }
 }
 
+// the header's divider shows only while content is scrolled beneath it (style.css: .tab > .hdr)
+addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 2), { passive: true });
+$("#chatscroll").addEventListener("scroll", (e) => $("#ask").classList.toggle("scrolled", e.target.scrollTop > 2), { passive: true });
+
 // older turns go on top; the chat is shifted by what was added so the turn being read stays put
 $("#earlier").onclick = () => busy($("#earlier"), "Loading", async () => {
   try {

@@ -39,6 +39,13 @@ svg.i { width:22px; height:22px; flex:none; vertical-align:middle; }
 .hdr .sub { font-size:13px; color:var(--muted); }
 .hdr .right { justify-self:end; }
 .hdr.brand { grid-template-columns:44px 1fr 44px; }
+/* Every screen's header stays at the top while its content scrolls under it (the tab bar is fixed already).
+   It reaches the top edge and both sides, so nothing shows through beside or above it; the line under it
+   appears only once something has scrolled beneath (body.scrolled, or #ask.scrolled for the chat box). */
+.tab > .hdr { position:sticky; top:0; z-index:15; background:var(--surface);
+  margin:calc(-1 * (env(safe-area-inset-top, 0px) + 10px)) -16px 8px;
+  padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 0; transition:box-shadow .15s; }
+body.scrolled .tab > .hdr, #ask.scrolled > .hdr { box-shadow:0 1px 0 var(--line); }
 /* a wider button on the right (Report's Preview): both side columns match, so the title stays centred */
 .hdr.wide { grid-template-columns:88px 1fr 88px; }
 .hdr.wide > .iconbtn:first-child { justify-self:start; }
