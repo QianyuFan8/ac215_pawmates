@@ -186,7 +186,7 @@ def caregivers(acc: PetAccess = viewer):
 
 class CaregiverPatch(BaseModel):
     role: str | None = None                  # editor | viewer (ownership is not transferable here)
-    relation: str | None = None
+    relation: str | None = Field(None, max_length=60)
     valid_until: datetime | None = None      # send null to make the access permanent
 
 

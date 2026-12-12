@@ -279,3 +279,33 @@ def test_news_logo_is_404_when_missing_or_too_small_and_422_for_a_non_domain(cli
     assert client.get("/api/newsletter/logo?domain=nothing-here.com").status_code == 404
     for bad in ("localhost", "169.254.169.254", "a.com/../x", "http://a.com"):
         assert client.get("/api/newsletter/logo", params={"domain": bad}).status_code == 422, bad
+
+
+# ---------------- newsletter: locate (point -> ZIP) ----------------
+def test_geo_zip_rounds_the_point_before_asking_the_census_geocoder(client, monkeypatch):
+    seen = {}
+
+    def get(url, timeout=None, params=None):
+        seen.update(url=url, params=params)
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"result": {"geographies": {
+            misc.GEO_LAYER: [{"ZCTA5": "02108", "GEOID": "02108"}]}}})
+    monkeypatch.setattr(misc.httpx, "get", get)
+    r = client.get("/api/geo/zip?lat=42.360082&lon=-71.058880")
+    assert r.status_code == 200 and r.json() == {"zip": "02108"}
+    assert seen["url"] == misc.GEO_URL
+    assert (seen["params"]["y"], seen["params"]["x"]) == (42.36, -71.06)      # about 1 km, not the exact spot
+
+
+def test_geo_zip_outside_the_us_is_404_a_failed_lookup_502_a_bad_point_422(client, monkeypatch):
+    def empty(url, timeout=None, params=None):
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"result": {"geographies": {misc.GEO_LAYER: []}}})
+    monkeypatch.setattr(misc.httpx, "get", empty)
+    assert client.get("/api/geo/zip?lat=48.85&lon=2.35").status_code == 404
+
+    def down(url, timeout=None, params=None):
+        raise httpx.ConnectTimeout("timed out")
+    monkeypatch.setattr(misc.httpx, "get", down)
+    r = client.get("/api/geo/zip?lat=42.36&lon=-71.06")
+    assert r.status_code == 502 and "ZIP" in r.json()["detail"]
+    assert client.get("/api/geo/zip?lat=95&lon=0").status_code == 422
+    assert client.get("/api/geo/zip?lat=42.36").status_code == 422
