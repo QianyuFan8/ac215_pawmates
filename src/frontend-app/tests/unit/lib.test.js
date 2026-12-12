@@ -251,3 +251,49 @@ describe("relTime: when a conversation was last used", () => {
     assert.equal(BP.relTime("nope", now), "");
   });
 });
+
+// ---------------- generated pet avatars and photos ----------------
+test("petHue: the same pet always gets the same palette slot", () => {
+  assert.equal(BP.petHue("p_mimi"), BP.petHue("p_mimi"));
+  for (const id of ["p_mimi", "p_oliver", "p_pepper", "", null, undefined, "p_小白"]) {
+    const h = BP.petHue(id);
+    assert.ok(Number.isInteger(h) && h >= 0 && h < BP.PET_HUES, `${id} -> ${h}`);
+  }
+  const slots = new Set(Array.from({ length: 40 }, (_, i) => BP.petHue(`p_${i}`)));
+  assert.ok(slots.size >= 6, "ids spread over the palette");
+});
+
+test("petInitial: one whole character, upper-cased, ? when there is no name", () => {
+  assert.equal(BP.petInitial("Mimi"), "M");
+  assert.equal(BP.petInitial("  oliver"), "O");
+  assert.equal(BP.petInitial("小白"), "小");
+  assert.equal(BP.petInitial("🐱 Tom"), "🐱");       // never half of a surrogate pair
+  assert.equal(BP.petInitial(""), "?");
+  assert.equal(BP.petInitial(null), "?");
+});
+
+test("speciesIcon: cat and dog have their own badge, anything else a paw", () => {
+  assert.equal(BP.speciesIcon("cat"), "cat");
+  assert.equal(BP.speciesIcon("Dog"), "dog");
+  assert.equal(BP.speciesIcon("rabbit"), "paw");
+  assert.equal(BP.speciesIcon(undefined), "paw");
+});
+
+test("photosFor: an item's photos in citation order, each once", () => {
+  const by = { m01: ["img_a"], m02: ["img_b", "img_c"], m09: ["img_z"] };
+  assert.deepEqual(BP.photosFor(["m02", "m01", "m02"], by), ["img_b", "img_c", "img_a"]);
+  assert.deepEqual(BP.photosFor(["m05"], by), []);
+  assert.deepEqual(BP.photosFor(["m01"], undefined), []);
+});
+
+test("isPhotoNote: the report's photo count note, nothing else", () => {
+  assert.ok(BP.isPhotoNote("1 photo") && BP.isPhotoNote("3 photos"));
+  assert.ok(!BP.isPhotoNote("revised 1x") && !BP.isPhotoNote("reported by Dan and Rita"));
+});
+
+test("parseReport keeps the photo note on an item", () => {
+  const md = "### Confirmed observations\n**Vomiting** (1)\n- Mon Sep 21, ~8 PM: food [m01] _(2 photos)_";
+  const it = BP.parseReport(md).groups[0].items[0];
+  assert.deepEqual(it.mids, ["m01"]);
+  assert.ok(it.notes.some(BP.isPhotoNote));
+});

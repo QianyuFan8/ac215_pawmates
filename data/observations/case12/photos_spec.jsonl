@@ -1,0 +1,4 @@
+{"photo_id": "ph01", "message_id": null, "prompt": "Portrait of the cat lying on a sofa cushion, long soft fur.", "shows_pet": true, "captured_offset_min": 0, "note": "profile"}
+{"photo_id": "ph02", "message_id": "m01", "prompt": "The cat lying calmly on a towel on a lap while a subcutaneous fluid bag hangs above.", "shows_pet": true, "captured_offset_min": -30, "note": "fluids, calm"}
+{"photo_id": "ph03", "message_id": "m03", "prompt": "A bowl of wet renal cat food about half eaten on a kitchen floor.", "shows_pet": false, "captured_offset_min": -40, "note": "ate about half (Ana's view of breakfast)"}
+{"photo_id": "ph04", "message_id": "m10", "prompt": "Top-down view of a litter box with three large clumps of clumping litter.", "shows_pet": false, "captured_offset_min": -10, "note": "three big clumps"}

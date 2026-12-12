@@ -1,0 +1,5 @@
+{"photo_id": "ph01", "message_id": null, "prompt": "Portrait of the cat sitting on a stair step.", "shows_pet": true, "captured_offset_min": 0, "note": "profile"}
+{"photo_id": "ph02", "message_id": "m03", "prompt": "A small cat hairball on a wooden hallway floor, seen from above.", "shows_pet": false, "captured_offset_min": -50, "note": "hairball in the hallway (Dan's photo)"}
+{"photo_id": "ph03", "message_id": "m04", "prompt": "A small cat hairball on a wooden hallway floor beside a door frame, seen from a low side angle.", "shows_pet": false, "captured_offset_min": -310, "note": "the same hairball from Rita's phone: corroborating evidence"}
+{"photo_id": "ph04", "message_id": "m07", "prompt": "The cat sitting in a white digital baby scale; the display reads 9.0 lb.", "shows_pet": true, "captured_offset_min": -5, "note": "the display says 9.0: matches Rita's later correction"}
+{"photo_id": "ph05", "message_id": "m10", "prompt": "Two small patches of white foam on a kitchen floor.", "shows_pet": false, "captured_offset_min": -100, "note": "white foam vomit"}
