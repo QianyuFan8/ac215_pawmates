@@ -146,3 +146,11 @@ def test_reply_to_must_be_a_note_about_the_same_pet(household, monkeypatch):
 def test_can_resolve(role, user, assignees, author, ok):
     acc = PetAccess("p_mimi", {"user_id": user}, role)
     assert can_resolve(acc, {"assignees": assignees}, author) is ok
+
+
+# ---------------- editing the pet's details ----------------
+@pytest.mark.parametrize("user,status", [(RITA, 200), (DAN, 403), (SAM, 403), (LEE, 404)])
+def test_only_the_owner_edits_the_pets_details(household, monkeypatch, user, status):
+    monkeypatch.setattr(pets, "q", lambda sql, params=(), one=False: {"pet_id": "p_mimi"} if one else [])
+    r = household(user, "PATCH", "/api/pets/p_mimi", json={"care_plan": ["Renal diet"]})
+    assert r.status_code == status

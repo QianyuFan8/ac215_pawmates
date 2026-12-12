@@ -33,6 +33,7 @@ const ICON_PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   chevD: '<path d="m6 9 6 6 6-6"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
   dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
@@ -235,11 +236,11 @@ $("#signout").onclick = () => busy($("#signout"), "Signing out", async () => {
   try { await api("/api/auth/logout", { method: "POST" }); } catch (e) { toast(e.message); return; }
   location.reload();
 });
-$("#settingsbtn").onclick = () => $("#settingssheet").showModal();
-function openSettings(section) {
-  $("#settingssheet").showModal();
-  if (section) { $(section).open = true; if (section === "#addbox") loadConditions(); }
-}
+// a sheet takes the focus itself: otherwise the browser rings its first button (the close x) on opening
+$("#settingsbtn").onclick = () => { $("#settingssheet").showModal(); $("#settingssheet").focus(); };
+$("#openadd").onclick = () => { $("#settingssheet").close(); openPetForm(); };
+$("#openjoin").onclick = () => { $("#settingssheet").close(); openJoin(); };
+function openJoin() { $("#joinsheet").showModal(); $("#joincode").focus(); }
 
 // ---------- sign in (AUTH_MODE=google) ----------
 // No session: hide the app, show Google's button and the demo caregivers. Google gives the page an ID token,
@@ -351,8 +352,8 @@ async function loadHome(attempt = 0) {
       $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div><b class="pname">Hi ${esc(ME.user.display_name)}</b>
         <div class="meta">No pets yet. Add your pet, or join one with the code its owner gave you.</div></div></div>
         <div class="row" style="margin-top:12px"><button id="homeadd">Add a pet</button><button id="homejoin" class="ghost">Join with a code</button></div>`;
-      $("#homeadd").onclick = () => openSettings("#addbox");
-      $("#homejoin").onclick = () => openSettings("#joinbox");
+      $("#homeadd").onclick = () => openPetForm();
+      $("#homejoin").onclick = () => openJoin();
       $("#teamwrap").classList.add("hidden");
       return;
     }
@@ -372,11 +373,16 @@ async function loadHome(attempt = 0) {
         ${age ? `<div class="meta">Age: <b>${esc(age)}</b></div>` : ""}
         <div class="meta">Condition: <b>${p.conditions.map((c) => esc(c.name)).join(", ") || "none recorded"}</b></div>
         <div class="meta tiny">${esc(humanize(p.breed || p.species))}${p.sex ? " · " + esc(p.sex) : ""}</div>
-        ${p.care_plan?.length ? `<div class="meta tiny">Care plan: ${p.care_plan.map(esc).join("; ")}</div>` : ""}
-      </div></div>
+        ${p.care_plan?.length ? `<div class="meta tiny">Care plan: ${p.care_plan.map(esc).join("; ")}</div>`
+          : d.role === "owner" ? `<div class="meta tiny"><a href="#" id="addplan">Add the vet's care plan</a></div>` : ""}
+      </div>${d.role === "owner" ? `<button type="button" class="iconbtn editpet" id="editpet" aria-label="Edit ${esc(p.name)}'s details" title="Edit details">${icon("pencil")}</button>` : ""}</div>
       <hr class="divider">
       <div class="signed">${icon("user")}<span class="grow">Signed in as <b>${esc(ME.user.display_name)}</b>${d.relation && d.relation !== d.role ? ` <span class="muted small">(${esc(d.relation)})</span>` : ""}</span>${rolePill(d.role)}</div>`;
     if (editPhoto) $("#petphotobtn").onclick = () => petPhotoMenu(p);
+    if (d.role === "owner") {
+      $("#editpet").onclick = () => openPetForm(p);
+      $("#addplan")?.addEventListener("click", (e) => { e.preventDefault(); openPetForm(p); setTimeout(() => $("#pf_plan").focus(), 50); });
+    }
     CARERS = d.caregivers;
     renderCarers();
     if ($("#accesssheet").open) renderAccess();
@@ -528,38 +534,64 @@ $("#joinbtn").onclick = () => busy($("#joinbtn"), "Joining", async () => {
   const code = $("#joincode").value.trim(); if (!code) return;
   try {
     const r = await api("/api/invites/accept", { method: "POST", body: JSON.stringify({ code }) });
-    $("#joincode").value = ""; $("#joinbox").open = false; $("#settingssheet").close();
+    $("#joincode").value = ""; $("#joinsheet").close();
     remember(PET_KEY, r.pet_id);
     toast(`You now care for ${r.name} as ${r.role}.`, "ok");
     loadHome();
   } catch (e) { toast(e.message); }
 });
 onEnter($("#joincode"), "#joinbtn");
-async function loadConditions() {
-  if ($("#newconds").dataset.loaded) return;
+// ---------- add a pet / edit its details (one form, #petformsheet) ----------
+let CONDITIONS = null;
+async function renderConditions(checked = []) {
   try {
-    const cs = await api("/api/conditions");
-    $("#newconds").innerHTML = `<div class="field">Conditions</div>` + cs.map((c) => `<label><input type="checkbox" value="${esc(c.code)}">${esc(c.name)}</label>`).join("");
-    $("#newconds").dataset.loaded = "1";
-  } catch (e) { $("#newconds").innerHTML = errBox(e); }
+    CONDITIONS = CONDITIONS || await api("/api/conditions");
+    $("#pf_conds").innerHTML = CONDITIONS.map((c) => `<label><input type="checkbox" value="${esc(c.code)}" ${checked.includes(c.code) ? "checked" : ""}>${esc(c.name)}</label>`).join("");
+  } catch (e) { $("#pf_conds").innerHTML = errBox(e); }
 }
-$("#addbox").ontoggle = () => $("#addbox").open && loadConditions();
-$("#addpet").onclick = () => busy($("#addpet"), "Adding", async () => {
-  const name = $("#newname").value.trim(); if (!name) { toast("Give the pet a name."); return; }
+let editing = null;            // the pet being edited, or null when adding
+function openPetForm(pet = null) {
+  editing = pet;
+  $("#pf_title").textContent = pet ? `Edit ${pet.name}` : "Add a pet";
+  $("#pf_save").textContent = pet ? "Save" : "Add pet";
+  $("#pf_photowrap").classList.toggle("hidden", !!pet);          // an existing pet's photo is changed on Home
+  $("#pf_name").value = pet?.name || "";
+  $("#pf_breed").value = pet?.breed || "";
+  $("#pf_born").value = pet?.birth_date || "";
+  $("#pf_plan").value = (pet?.care_plan || []).join("\n");
+  $("#pf_photo").value = "";
+  // a sex the list does not offer (older data) is shown as its own option rather than lost on save
+  const sex = $("#pf_sex");
+  for (const o of [...sex.querySelectorAll("option.extra")]) sex.removeChild(o);
+  if (pet?.sex && ![...sex.options].some((o) => o.value === pet.sex)) sex.insertAdjacentHTML("beforeend", `<option class="extra">${esc(pet.sex)}</option>`);
+  sex.value = pet?.sex || "";
+  renderConditions((pet?.conditions || []).map((c) => c.code));
+  $("#petformsheet").showModal();
+  if (pet) $("#petformsheet").focus(); else $("#pf_name").focus();
+}
+$("#petform").onsubmit = (e) => { e.preventDefault(); $("#pf_save").click(); };
+$("#pf_save").onclick = (e) => { e.preventDefault(); busy($("#pf_save"), editing ? "Saving" : "Adding", async () => {
+  const name = $("#pf_name").value.trim(); if (!name) { toast("Give the pet a name."); $("#pf_name").focus(); return; }
+  const body = { name, breed: $("#pf_breed").value.trim() || null, sex: $("#pf_sex").value || null,
+    birth_date: $("#pf_born").value || null, condition_codes: [...$$("#pf_conds input:checked")].map((x) => x.value),
+    care_plan: $("#pf_plan").value.split("\n").map((x) => x.trim()).filter(Boolean) };
   try {
-    const r = await api("/api/pets", { method: "POST", body: JSON.stringify({
-      name, breed: $("#newbreed").value.trim() || null, birth_date: $("#newborn").value || null,
-      condition_codes: [...$$("#newconds input:checked")].map((x) => x.value) }) });
-    const photo = $("#newphoto").files[0];
-    if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (e) { toast(`${r.name} was added, but the photo was not: ${e.message}`); } }
-    ["#newname", "#newbreed", "#newborn", "#newphoto"].forEach((k) => { $(k).value = ""; });
-    $$("#newconds input").forEach((x) => { x.checked = false; });
-    $("#addbox").open = false; $("#settingssheet").close();
+    if (editing) {
+      await api(`/api/pets/${encodeURIComponent(editing.pet_id)}`, { method: "PATCH", body: JSON.stringify(body) });
+      $("#petformsheet").close();
+      toast("Details saved.", "ok");
+      loadHome();
+      return;
+    }
+    const r = await api("/api/pets", { method: "POST", body: JSON.stringify(body) });
+    const photo = $("#pf_photo").files[0];
+    if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (err) { toast(`${r.name} was added, but the photo was not: ${err.message}`); } }
+    $("#petformsheet").close();
     remember(PET_KEY, r.pet_id);
     toast(`${r.name} added.`, "ok");
     openTab("home");
-  } catch (e) { toast(e.message); }
-});
+  } catch (err) { toast(err.message); }
+}); };
 
 // ---------- evidence: the caregiver message behind a citation (a "Source" chip) ----------
 document.addEventListener("click", (e) => {

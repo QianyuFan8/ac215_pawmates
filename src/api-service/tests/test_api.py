@@ -194,3 +194,41 @@ def test_report_with_a_bad_date_is_422(client):
 
 def test_unknown_report_pdf_is_404(client):
     assert client.get("/api/pets/p_mimi/reports/rp_nope.pdf").status_code == 404
+
+
+# ---------------- pet details: sex and the vet's care plan ----------------
+def test_adding_a_pet_stores_sex_and_care_plan(client, monkeypatch):
+    rows = []
+
+    class Tx:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=()):
+            rows.append((sql, params))
+    monkeypatch.setattr(pets, "tx", Tx)
+    r = client.post("/api/pets", json={"name": "Tom", "sex": " male (neutered) ", "care_plan": ["Renal diet", "  ", "Fluids 100 mL"]})
+    assert r.status_code == 201
+    params = rows[0][1]
+    assert params[5] == "male (neutered)" and params[8].obj == ["Renal diet", "Fluids 100 mL"]
+
+
+def test_editing_a_pet_changes_only_the_fields_sent(client):
+    r = client.patch("/api/pets/p_mimi", json={"sex": "female (spayed)", "care_plan": ["Renal diet", ""]})
+    assert r.status_code == 200
+    sql, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))
+    assert sql == "UPDATE pets SET sex=%s, care_plan=%s WHERE pet_id=%s"
+    assert params[0] == "female (spayed)" and params[1].obj == ["Renal diet"] and params[2] == "p_mimi"
+
+
+def test_clearing_and_validating_pet_details(client):
+    client.patch("/api/pets/p_mimi", json={"breed": None, "care_plan": []})
+    sql, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))
+    assert params[0] is None and params[1].obj == []
+    assert client.patch("/api/pets/p_mimi", json={"name": "  "}).status_code == 422
+    assert client.patch("/api/pets/p_mimi", json={"care_plan": ["x"] * 13}).status_code == 422
+    assert client.patch("/api/pets/p_mimi", json={"care_plan": ["x" * 201]}).status_code == 422
+    assert client.patch("/api/pets/p_mimi", json={"condition_codes": ["NOPE"]}).status_code == 422

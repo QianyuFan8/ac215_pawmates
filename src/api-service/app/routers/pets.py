@@ -62,28 +62,59 @@ def condition_list():
             if c != "COMMON"]
 
 
+CarePlan = list[str]
+
+
+def _care_plan(lines: list[str] | None) -> list[str]:
+    """The vet's plan as the owner wrote it, one instruction per line: blank lines dropped, at most 12 lines of
+    200 characters. The agent reads it to recognise this pet's drugs and routines in a note."""
+    out = [ln.strip() for ln in (lines or []) if ln and ln.strip()]
+    if len(out) > 12:
+        raise HTTPException(422, "a care plan has at most 12 lines")
+    if any(len(ln) > 200 for ln in out):
+        raise HTTPException(422, "a care plan line has at most 200 characters")
+    return out
+
+
+def _condition_list(codes: list[str]) -> list[dict]:
+    packs = conditions.packs()
+    unknown = [c for c in codes if c not in packs or c == "COMMON"]
+    if unknown:
+        raise HTTPException(422, f"unknown condition code(s): {', '.join(unknown)}")
+    return [{"name": packs[c]["condition"], "code": c} for c in conditions.codes_of(codes)]
+
+
 class PetIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     species: str = "cat"
-    breed: str | None = None
-    sex: str | None = None
+    breed: str | None = Field(None, max_length=80)
+    sex: str | None = Field(None, max_length=40)      # as the app offers it: "female (spayed)", "male (intact)", ...
     birth_date: date | None = None
     condition_codes: list[str] = []          # condition pack codes, e.g. ["FCKD", "FHTN"]
+    care_plan: CarePlan = []                 # the vet's instructions, one per line
+
+
+class PetPatch(BaseModel):
+    """Only the fields sent are changed; null clears an optional one."""
+    name: str | None = Field(None, min_length=1, max_length=60)
+    breed: str | None = Field(None, max_length=80)
+    sex: str | None = Field(None, max_length=40)
+    birth_date: date | None = None
+    condition_codes: list[str] | None = None
+    care_plan: CarePlan | None = None
 
 
 @router.post("/pets", tags=["pets"], status_code=201)
 def create_pet(body: PetIn, user: dict = Me):
     """Any user can add a pet; they become its owner."""
-    packs = conditions.packs()
-    unknown = [c for c in body.condition_codes if c not in packs or c == "COMMON"]
-    if unknown:
-        raise HTTPException(422, f"unknown condition code(s): {', '.join(unknown)}")
-    conds = [{"name": packs[c]["condition"], "code": c} for c in conditions.codes_of(body.condition_codes)]
+    conds = _condition_list(body.condition_codes)
+    plan = _care_plan(body.care_plan)
     pid = "p_" + uuid.uuid4().hex[:10]
     with tx() as c:
-        c.execute("""INSERT INTO pets(pet_id, owner_id, name, species, breed, sex, birth_date, conditions)
-                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
-                  (pid, user["user_id"], body.name.strip(), body.species, body.breed, body.sex, body.birth_date, J(conds)))
+        c.execute("""INSERT INTO pets(pet_id, owner_id, name, species, breed, sex, birth_date, conditions, care_plan)
+                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                  (pid, user["user_id"], body.name.strip(), body.species, (body.breed or "").strip() or None,
+                   (body.sex or "").strip() or None, body.birth_date, J(conds), J(plan)))
         c.execute("INSERT INTO pet_caregivers(pet_id, user_id, role, relation) VALUES (%s,%s,'owner','owner')",
                   (pid, user["user_id"]))
     return {"pet_id": pid, "name": body.name.strip(), "conditions": conds, "role": "owner"}
@@ -94,6 +125,33 @@ def pet(acc: PetAccess = viewer):
     p = q("SELECT * FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True)
     b = q("SELECT * FROM baseline_measurements WHERE pet_id=%s ORDER BY measured_on", (acc.pet_id,))
     return {"pet": p, "baselines": b, "role": acc.role, "relation": acc.relation, "caregivers": _caregivers(acc.pet_id)}
+
+
+@router.patch("/pets/{pet_id}", tags=["pets"])
+def update_pet(body: PetPatch, acc: PetAccess = owner):
+    """The owner edits the pet's details: name, breed, sex, birth date, conditions and the vet's care plan."""
+    sent = body.model_fields_set
+    if "name" in sent and not (body.name or "").strip():
+        raise HTTPException(422, "a pet needs a name")
+    cols = {}
+    if "name" in sent:
+        cols["name"] = body.name.strip()
+    for k in ("breed", "sex"):
+        if k in sent:
+            cols[k] = (getattr(body, k) or "").strip() or None
+    if "birth_date" in sent:
+        cols["birth_date"] = body.birth_date
+    if "condition_codes" in sent:
+        # a condition the pet keeps keeps its entry: the vet's notes on it (stage_note, diagnosed_on) are not
+        # in the form, and rebuilding the list from the codes alone would drop them
+        cur = q("SELECT conditions FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True) or {}
+        had = {c.get("code"): c for c in (cur.get("conditions") or []) if isinstance(c, dict)}
+        cols["conditions"] = J([had.get(c["code"], c) for c in _condition_list(body.condition_codes or [])])
+    if "care_plan" in sent:
+        cols["care_plan"] = J(_care_plan(body.care_plan))
+    if cols:
+        q(f"UPDATE pets SET {', '.join(f'{k}=%s' for k in cols)} WHERE pet_id=%s", (*cols.values(), acc.pet_id))
+    return q("SELECT * FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True)
 
 
 @router.post("/pets/{pet_id}/photo", tags=["pets"])
