@@ -425,15 +425,21 @@ async function loadHome(attempt = 0) {
 // #carersheet with the role, how long the access lasts, the relation and Remove.
 const roleCtl = (c) => (c.expired ? `<span class="pill bad role-expired">Expired</span>` : rolePill(c.role));
 const canManage = (c) => PET?.role === "owner" && c.role !== "owner";
+const isMe = (c) => c.user_id === ME.user.user_id;
+const canOpen = (c) => canManage(c) || (isMe(c) && c.role !== "owner");      // your own access: see it, leave
 const carerName = (c) => {
   const rel = c.relation && c.relation !== c.role ? esc(c.relation) : "";
   const access = !c.valid_until ? "" : c.expired ? `${esc(humanize(c.role))} access ended ${day(c.valid_until)}` : `until ${day(c.valid_until)}`;
   return `<div class="name">${esc(c.display_name)}${c.user_id === ME.user.user_id ? ' <span class="muted">(you)</span>' : ""}</div>
   <div class="tiny ${c.expired ? "" : "muted"}" ${c.expired ? 'style="color:var(--bad)"' : ""}>${[rel, access].filter(Boolean).join(" · ")}</div>`;
 };
-const carerRow = (c, extra = "", avCls = "") => canManage(c)
-  ? `<button type="button" class="li tap ${c.expired ? "expired" : ""}" data-carer="${esc(c.user_id)}" aria-label="Manage ${esc(c.display_name)}'s access">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${icon("chevR")}</button>`
-  : `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${extra || (PET?.role === "owner" ? '<span class="chevspace"></span>' : "")}</div>`;
+// Home's Care team only shows who cares for the pet; people are managed in one place, the Manage Access sheet,
+// whose rows open #carersheet (manage = true). Two lists opening the same sheet read as two ways to do one thing.
+// In Manage Access every row has the same columns for everyone: a chevron when the row opens, the same space
+// when it does not, so the pills line up whoever is looking.
+const carerRow = (c, { avCls = "", manage = false } = {}) => manage && canOpen(c)
+  ? `<button type="button" class="li tap ${c.expired ? "expired" : ""}" data-carer="${esc(c.user_id)}" aria-label="${isMe(c) ? "Your access" : `Manage ${esc(c.display_name)}'s access`}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${icon("chevR")}</button>`
+  : `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${manage ? '<span class="chevspace"></span>' : ""}</div>`;
 
 // ---------- one caregiver, managed by the owner (#carersheet) ----------
 // PATCH /caregivers/{id} takes role, relation and valid_until (null = no end date); DELETE removes the person.
@@ -441,7 +447,8 @@ const localDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).t
 const inDays = (n) => localDate(new Date(Date.now() + n * 864e5));
 function openCarer(uid) {
   const c = CARERS.find((x) => x.user_id === uid);
-  if (!c || !canManage(c)) return;
+  if (!c || !canOpen(c)) return;
+  if (!canManage(c)) { openMyAccess(c); return; }
   const dlg = $("#carersheet");
   const ends = c.valid_until && !c.expired ? localDate(new Date(c.valid_until)) : "";
   const until = c.expired ? inDays(30) : ends;                // renewing: a month from today to start from
@@ -492,6 +499,36 @@ function openCarer(uid) {
   dlg.showModal();
   dlg.focus();
 }
+// A caregiver's own row: what they may do and until when, who can change it, and Leave (two taps).
+const ROLE_WHAT = { editor: "Records notes and builds reports", viewer: "Reads the record only" };
+const ownerName = () => CARERS.find((x) => x.role === "owner")?.display_name || "the owner";
+function openMyAccess(c) {
+  const dlg = $("#carersheet");
+  const access = c.expired ? `Ended ${day(c.valid_until)}` : c.valid_until ? `Until ${day(c.valid_until)}` : "No end date";
+  dlg.innerHTML = `<div class="shead"><h2 id="cs_title">Your access</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+    <div class="cs_who">${avatar(c.display_name)}<div><div class="name">${esc(c.display_name)} <span class="muted">(you)</span></div>
+      <div class="tiny muted">${esc(c.relation && c.relation !== c.role ? c.relation : PET.name)}</div></div></div>
+    <div class="facts">
+      <div><span class="muted">Role</span><b>${esc(humanize(c.role))}</b><span class="small muted">${esc(ROLE_WHAT[c.role] || "")}</span></div>
+      <div><span class="muted">Access</span><b ${c.expired ? 'style="color:var(--bad)"' : ""}>${esc(access)}</b></div>
+    </div>
+    <p class="small muted">Only ${esc(ownerName())} (owner) can change your role or how long your access lasts.</p>
+    <button type="button" id="cs_leave" class="rowbtn white danger">${icon("trash")}<span class="grow">Leave ${esc(PET.name)}</span></button>`;
+  $("#cs_leave").onclick = () => {
+    const b = $("#cs_leave");
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".grow").textContent = `Tap again to stop caring for ${PET.name}`; return; }
+    busy(b, "Leaving", async () => {
+      try {
+        await api(P(`/caregivers/${encodeURIComponent(c.user_id)}`), { method: "DELETE" });
+        dlg.close(); $("#accesssheet").close();
+        toast("You left.", "ok");
+        loadHome();
+      } catch (e) { toast(e.message); }
+    });
+  };
+  dlg.showModal();
+  dlg.focus();
+}
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-carer]"); if (b) openCarer(b.dataset.carer); });
 
 function renderCarers() {
@@ -501,19 +538,14 @@ function renderCarers() {
 }
 
 // Manage Access sheet
-$("#accessbtn").onclick = () => { renderAccess(); $("#accesssheet").showModal(); };
+$("#accessbtn").onclick = () => { renderAccess(); $("#accesssheet").showModal(); $("#accesssheet").focus(); };
 function renderAccess() {
-  const owner = PET.role === "owner", me = ME.user.user_id;
-  const rows = CARERS.map((c) => {
-    const menu = !owner && c.user_id === me && c.role !== "owner" ? kebab(`<button class="danger" data-rm="${esc(c.user_id)}">Leave ${esc(PET.name)}</button>`) : "";
-    return carerRow(c, menu, "sm");
-  }).join("");
+  const owner = PET.role === "owner";
+  const rows = CARERS.map((c) => carerRow(c, { avCls: "sm", manage: true })).join("");
   $("#accesssheet").innerHTML = `<div class="shead"><h2>Manage Access — ${esc(PET.name)}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
     <div>${rows}</div>
-    ${owner ? `<div class="row" style="justify-content:space-between;margin-top:10px">
-        <button id="invtoggle" class="sm">${icon("userplus")}Invite caregiver</button>
-        <!-- TODO(api): PATCH /caregivers refuses owner changes ("ownership is not transferable here") -->
-        <button class="plain sm" disabled title="The server does not support transferring ownership yet">Transfer ownership</button></div>
+    ${owner ? `<div class="row" style="margin-top:10px">
+        <button id="invtoggle" class="sm">${icon("userplus")}Invite caregiver</button></div>
       <div id="invform" class="card hidden">
         <label class="field" for="invrole">Role</label>
         <select id="invrole"><option value="editor">Editor - can record</option><option value="viewer">Viewer - read only</option></select>
@@ -521,7 +553,7 @@ function renderAccess() {
         <label class="field" for="invuntil">Access ends (optional)</label><input type="date" id="invuntil">
         <div class="row" style="margin-top:10px"><button id="invbtn">Create invite code</button></div>
         <div id="invout"></div><div id="invlist"></div>
-      </div>` : ""}
+      </div>` : `<p class="small muted access-note">Only ${esc(ownerName())} (owner) can invite caregivers and change access.</p>`}
     <div class="legend"><b>Owner:</b> manage access · <b>Editor:</b> record and update · <b>Viewer:</b> read only</div>`;
   if (owner) {
     $("#invtoggle").onclick = () => { $("#invform").classList.toggle("hidden"); if (!$("#invform").classList.contains("hidden")) loadInvites(); };
@@ -547,21 +579,6 @@ async function loadInvites() {
     }));
   } catch (e) { $("#invlist").innerHTML = errBox(e); }
 }
-// leaving (a caregiver, from their own row in Manage Access); the owner removes people from #carersheet
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-rm]");
-  if (!b) return;
-  const self = b.dataset.rm === ME.user.user_id;
-  const ok = await askConfirm(self ? `Stop caring for ${PET.name}?` : "Remove this caregiver?",
-    self ? "You will lose access to the record." : "Their notes stay in the record.", self ? "Leave" : "Remove", true);
-  if (!ok) return;
-  try {
-    await api(P(`/caregivers/${encodeURIComponent(b.dataset.rm)}`), { method: "DELETE" });
-    toast(self ? "You left." : "Caregiver removed.", "ok");
-    if (self) $("#accesssheet").close();
-  } catch (err) { toast(err.message); }
-  loadHome();
-});
 
 // settings: join a pet, add a pet
 $("#joinbtn").onclick = () => busy($("#joinbtn"), "Joining", async () => {
