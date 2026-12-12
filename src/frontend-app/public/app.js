@@ -431,9 +431,11 @@ const carerName = (c) => {
   return `<div class="name">${esc(c.display_name)}${c.user_id === ME.user.user_id ? ' <span class="muted">(you)</span>' : ""}</div>
   <div class="tiny ${c.expired ? "" : "muted"}" ${c.expired ? 'style="color:var(--bad)"' : ""}>${[rel, access].filter(Boolean).join(" · ")}</div>`;
 };
-const carerRow = (c, extra = "", avCls = "") => canManage(c)
+// Home's Care team only shows who cares for the pet; people are managed in one place, the Manage Access sheet,
+// whose rows open #carersheet (manage = true). Two lists opening the same sheet read as two ways to do one thing.
+const carerRow = (c, { extra = "", avCls = "", manage = false } = {}) => manage && canManage(c)
   ? `<button type="button" class="li tap ${c.expired ? "expired" : ""}" data-carer="${esc(c.user_id)}" aria-label="Manage ${esc(c.display_name)}'s access">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${icon("chevR")}</button>`
-  : `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${extra || (PET?.role === "owner" ? '<span class="chevspace"></span>' : "")}</div>`;
+  : `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${extra || (manage && PET?.role === "owner" ? '<span class="chevspace"></span>' : "")}</div>`;
 
 // ---------- one caregiver, managed by the owner (#carersheet) ----------
 // PATCH /caregivers/{id} takes role, relation and valid_until (null = no end date); DELETE removes the person.
@@ -506,7 +508,7 @@ function renderAccess() {
   const owner = PET.role === "owner", me = ME.user.user_id;
   const rows = CARERS.map((c) => {
     const menu = !owner && c.user_id === me && c.role !== "owner" ? kebab(`<button class="danger" data-rm="${esc(c.user_id)}">Leave ${esc(PET.name)}</button>`) : "";
-    return carerRow(c, menu, "sm");
+    return carerRow(c, { extra: menu, avCls: "sm", manage: true });
   }).join("");
   $("#accesssheet").innerHTML = `<div class="shead"><h2>Manage Access — ${esc(PET.name)}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
     <div>${rows}</div>
