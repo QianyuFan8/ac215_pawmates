@@ -61,31 +61,9 @@ const BP = (() => {
   };
 
   // ---------- people and pets ----------
-  // "Rita Gomez" -> "RG", "alex" -> "A": a caregiver's avatar (caregivers have no photos)
+  // "Rita Gomez" -> "RG", "alex" -> "A": the avatar shown when there is no photo (the API has none yet)
   const initials = (name) => String(name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2)
     .map((w) => w[0].toUpperCase()).join("") || "?";
-
-  // A pet without a profile photo gets a generated avatar: its first letter on a colour picked from its id.
-  // FNV-1a, so the same pet has the same colour on every device and after every reload; 8 palette slots
-  // (--pet-0 .. --pet-7 in style.css, each readable with a white letter in light and dark mode).
-  const PET_HUES = 8;
-  const petHue = (id) => {
-    let h = 0x811c9dc5;
-    for (const ch of String(id ?? "")) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
-    return h % PET_HUES;
-  };
-  // "Mimi" -> "M", "  oliver" -> "O", "小白" -> "小", "🐱 Tom" -> "🐱", "" -> "?" (whole code points, never half an emoji)
-  const petInitial = (name) => {
-    const first = [...String(name ?? "").trim()][0];
-    return first ? first.toLocaleUpperCase() : "?";
-  };
-  // the species badge on a generated avatar: an icon name the app has
-  const speciesIcon = (species) => ({ cat: "cat", dog: "dog" })[String(species ?? "").toLowerCase()] || "paw";
-
-  // photos sent with the notes an item cites, in citation order, each once: {m01: ["img_a"], m02: ["img_b"]}
-  const photosFor = (mids, byMsg) => [...new Set((mids || []).flatMap((m) => (byMsg && byMsg[m]) || []))];
-  // the report's "_(2 photos)_" note is redundant where the thumbnails are shown
-  const isPhotoNote = (note) => /^\d+ photos?$/.test(String(note ?? "").trim());
 
   // whole years between a YYYY-MM-DD birth date and `now`; null when unknown
   const ageYears = (birth, now = new Date()) => {
@@ -196,8 +174,7 @@ const BP = (() => {
   };
 
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
-           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
-           PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote };
+           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;
