@@ -227,8 +227,11 @@ dialog.sheet.page .shead { display:grid; grid-template-columns:44px 1fr 44px; mi
 dialog.sheet.page .shead > [data-close] { grid-column:1; grid-row:1; justify-self:start; }
 dialog.sheet.page .shead h2 { grid-column:2; grid-row:1; text-align:center; font-size:20px; font-weight:700;
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sheet-dim { position:fixed; inset:0 0 calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)) 0; background:rgb(40 32 22 / .45); }
+/* the dim covers the whole window (on a desktop the column has page on both sides, and stopping it at the tab bar
+   line left a bright band across the bottom); the tab bar is lifted above it so it stays visible and tappable */
+.sheet-dim { position:fixed; inset:0; background:rgb(40 32 22 / .45); }
 body.sheet-open { overflow:hidden; }
+body.sheet-open nav.tabbar { z-index:100; }
 @keyframes sheetin { from { transform:translateY(24px); opacity:0; } }
 @keyframes pagein { from { transform:translateX(28px); opacity:0; } }
 dialog.full { width:min(var(--col), 100%); max-width:var(--col); height:100%; max-height:100%; margin:0 auto; padding:12px 16px 24px; overflow:auto; }
