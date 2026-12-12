@@ -423,7 +423,7 @@ async function loadHome(attempt = 0) {
 // Everyone's role is a pill, the owner's too, so the list reads the same for every row. Changing it is never one
 // tap on the list (an inline select was easy to hit while scrolling): the owner taps a row, which opens
 // #carersheet with the role, how long the access lasts, the relation and Remove.
-const roleCtl = (c) => (c.expired ? `<span class="pill bad">Expired</span>` : rolePill(c.role));
+const roleCtl = (c) => (c.expired ? `<span class="pill bad role-expired">Expired</span>` : rolePill(c.role));
 const canManage = (c) => PET?.role === "owner" && c.role !== "owner";
 const carerName = (c) => {
   const rel = c.relation && c.relation !== c.role ? esc(c.relation) : "";
