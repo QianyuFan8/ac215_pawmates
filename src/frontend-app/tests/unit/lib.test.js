@@ -297,3 +297,65 @@ test("parseReport keeps the photo note on an item", () => {
   assert.deepEqual(it.mids, ["m01"]);
   assert.ok(it.notes.some(BP.isPhotoNote));
 });
+
+// ---------------- saved records ----------------
+describe("saved records: uncertain fields read as a disagreement, not a value", () => {
+  const water = { event_type: "water_intake", time_certainty: "day", occurred_start: "2026-09-29T12:00:00-04:00",
+    attributes: { basis: "refilled her water bowl twice", trend: "increased", amount_bowls: 2, amount_bowls_alternatives: [2, 1] },
+    uncertain_fields: ["attributes.amount_bowls"] };
+  test("eventFacts shows every reported value of an uncertain field, with plain labels", () => {
+    assert.deepEqual(BP.eventFacts(water), [
+      { key: "basis", label: "Based on", value: "refilled her water bowl twice", uncertain: false },
+      { key: "trend", label: "Trend", value: "increased", uncertain: false },
+      { key: "amount_bowls", label: "Bowls", value: "2 or 1", uncertain: true },
+    ]);
+  });
+  test("a field is only shown as alternatives when it is marked uncertain", () => {
+    const settled = { ...water, uncertain_fields: [] };
+    assert.equal(BP.eventFacts(settled).find((f) => f.key === "amount_bowls").value, "2");
+    assert.equal(BP.eventFacts({ attributes: { a: null, b: 0 } }).length, 1, "null hidden, 0 kept");
+  });
+  test("uncertainNote names the fields in words, never the storage path", () => {
+    assert.equal(BP.uncertainNote(water), "Reports disagree on bowls. Both answers are kept, and the visit report shows both.");
+    assert.match(BP.uncertainNote({ uncertain_fields: ["attributes.amount_bowls", "occurred_start"] }), /on bowls and the time\./);
+    assert.equal(BP.uncertainNote({ uncertain_fields: [] }), "");
+    assert.doesNotMatch(BP.uncertainNote(water), /attributes|_/);
+  });
+  test("eventTime: nothing for a whole day, ~ when approximate, the caregiver's words for a part of the day", () => {
+    assert.equal(BP.eventTime(water), "");
+    assert.match(BP.eventTime({ ...water, time_certainty: "approx", occurred_start: "2026-09-29T20:00:00" }), /^~8:00\sPM$/);
+    assert.match(BP.eventTime({ ...water, time_certainty: "exact", occurred_start: "2026-09-29T20:05:00" }), /^8:05\sPM$/);
+    assert.equal(BP.eventTime({ ...water, time_certainty: "part_of_day", time_text: "evening" }), "evening");
+    assert.match(BP.eventTime({ ...water, time_certainty: "window", occurred_start: "2026-09-21T21:00:00",
+      occurred_end: "2026-09-22T08:05:00" }), /^9:00\sPM \u2013 8:05\sAM$/);
+  });
+  test("evidenceLabel marks the note that disagrees; the note that started the record has none", () => {
+    assert.equal(BP.evidenceLabel("conflict"), "disagrees");
+    assert.equal(BP.evidenceLabel("new"), "");
+  });
+});
+
+describe("saved records: stored values read as a caregiver would say them", () => {
+  const facts = (event_type, attributes) => BP.eventFacts({ event_type, attributes, uncertain_fields: [] })
+    .map((f) => `${f.label}: ${f.value}`);
+  test("appetite: a fraction eaten is a percentage, meals are joined in words", () => {
+    assert.deepEqual(facts("appetite", { meal: "breakfast+dinner", trend: "improved", fraction_eaten: 0.9 }),
+      ["Meal: breakfast and dinner", "Trend: improved", "Ate: ~90%"]);
+    assert.deepEqual(facts("appetite", { fraction_eaten: 0.25 }), ["Ate: ~25%"]);
+  });
+  test("weight: the reading carries its unit, the change shows lb and % together", () => {
+    assert.deepEqual(facts("weight", { unit: "lb", value: 9.1, method: "home scale", change_lb: -0.5, change_pct: -5.2,
+      compared_to: { value: 9.6, unit: "lb", date: "2026-09-21" } }),
+      ["Weight: 9.1 lb", "Method: home scale", "Change: −0.5 lb (−5.2%)"]);
+    assert.deepEqual(facts("weight", { change_lb: 0.3 }), ["Change: +0.3 lb"]);
+  });
+  test("units on volumes and durations", () => {
+    assert.deepEqual(facts("fluid_therapy", { volume_ml: 100, duration_min: 15 }), ["Volume: 100 mL", "Duration: 15 min"]);
+    assert.deepEqual(facts("fluid_therapy", { prescribed: true, given: false }), ["Prescribed: yes", "Given: no"]);
+  });
+  test("uncertain alternatives are formatted the same way", () => {
+    const f = BP.eventFacts({ attributes: { fraction_eaten: 0.5, fraction_eaten_alternatives: [0.5, 1] },
+      uncertain_fields: ["attributes.fraction_eaten"] });
+    assert.equal(f[0].value, "~50% or ~100%");
+  });
+});

@@ -5,7 +5,8 @@ const $$ = (s) => document.querySelectorAll(s);
 // pure helpers live in lib.js (loaded first) so the Node unit tests can run them
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
-        petHue, petInitial, speciesIcon, photosFor, isPhotoNote } = BP;
+        petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
+        eventFacts, uncertainNote, eventTime, evidenceLabel } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -791,10 +792,16 @@ async function loadTimeline(more = false) {
     for (const e of tl) {
       const d = new Date(e.occurred_start).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       if (d !== last) { html.push(`<div class="daygroup"><h4>${esc(d)}</h4></div>`); last = d; }
-      html.push(`<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
-        <b>${esc(humanize(e.event_type))}</b> <span class="muted small">${e.time_certainty === "day" ? "" : new Date(e.occurred_start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
-        ${attrs(e.attributes)} ${thumbs(e.photos)} ${e.uncertain_fields.length ? '<span class="pill warn" style="padding:0 8px">uncertain: ' + esc(e.uncertain_fields.join(", ")) + "</span>" : ""}
-        <div class="chips" style="margin-top:6px">${e.evidence.map((x) => `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}</a>`).join("")}</div></div>`);
+      const when = eventTime(e), note = uncertainNote(e);
+      const facts = eventFacts(e).map((f) => f.uncertain
+        ? `<span class="tag warn" title="Reports disagree">${esc(f.label)}: ${esc(f.value)}?</span>`
+        : `<span class="tag">${esc(f.label)}: ${esc(f.value)}</span>`).join("");
+      html.push(`<div class="ev ${note ? "unc" : ""}">
+        <b>${esc(humanize(e.event_type))}</b> <span class="muted small">${esc(when)}${e.current_version > 1 ? `${when ? " · " : ""}edited` : ""}</span><br>
+        ${facts} ${thumbs(e.photos)}
+        ${note ? `<div class="uncnote">${icon("info")}<span>${esc(note)}</span></div>` : ""}
+        <div class="chips" style="margin-top:6px">${e.evidence.map((x) => { const rel = evidenceLabel(x.relation);
+          return `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}${rel ? `<span class="rel">· ${esc(rel)}</span>` : ""}</a>`; }).join("")}</div></div>`);
     }
     $("#timeline").dataset.last = last;
     if (more) $("#timeline").insertAdjacentHTML("beforeend", html.join(""));
