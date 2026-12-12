@@ -359,3 +359,19 @@ describe("saved records: stored values read as a caregiver would say them", () =
     assert.equal(f[0].value, "~50% or ~100%");
   });
 });
+
+describe("newsTopic: the icon for a headline when the publisher has no logo", () => {
+  test("events first, then the animal, then adoption and shelters, else news", () => {
+    assert.equal(BP.newsTopic("Cat adoption event this Saturday at the MSPCA"), "calendar");
+    assert.equal(BP.newsTopic("Dog up for adoption from Boston animal shelter - CBS News"), "dog");
+    assert.equal(BP.newsTopic("Kittens rescued from a storm drain"), "cat");
+    assert.equal(BP.newsTopic("Adoption fees waived all month"), "heart");
+    assert.equal(BP.newsTopic("Humane society expands its Boston site"), "home");
+    assert.equal(BP.newsTopic("City council approves new budget"), "news");
+    assert.equal(BP.newsTopic(null), "news");
+  });
+  test("whole words only: 'catalog' is not a cat, 'dogma' is not a dog", () => {
+    assert.equal(BP.newsTopic("Library catalog goes digital"), "news");
+    assert.equal(BP.newsTopic("Old dogma challenged"), "news");
+  });
+});
