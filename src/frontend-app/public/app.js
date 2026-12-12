@@ -32,6 +32,7 @@ const ICON_PATHS = {
   play: '<path d="M6 4l14 8-14 8z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
   dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
@@ -342,13 +343,16 @@ async function loadHome(attempt = 0) {
     const d = await api(P());
     const p = d.pet;
     const age = ageText(p.birth_date);
-    const switcher = ME.pets.length > 1 ? `<select class="petswitch js-petsel" aria-label="Switch pet">${petOptions()}</select>` : "";
+    // with several pets the name itself is the switcher (a native select laid over it opens the phone's picker)
+    const name = ME.pets.length > 1
+      ? `<label class="pnamesel" title="Switch pet"><b class="pname">${esc(p.name)}</b>${icon("chevD")}<select class="js-petsel" aria-label="Switch pet">${petOptions()}</select></label>`
+      : `<b class="pname">${esc(p.name)}</b>`;
     const editPhoto = can("editor");
     const av = editPhoto
       ? `<button type="button" class="avbtn" id="petphotobtn" aria-label="${p.photo_id ? "Change or remove" : "Add"} ${esc(p.name)}'s photo">${petAvatar(p, "lg")}<span class="cam">${icon("camera")}</span></button>`
       : petAvatar(p, "lg");
     $("#profile").innerHTML = `<div class="profile">${av}<div style="flex:1;min-width:0">
-        <div class="row" style="justify-content:space-between"><b class="pname">${esc(p.name)}</b>${switcher}</div>
+        ${name}
         ${age ? `<div class="meta">Age: <b>${esc(age)}</b></div>` : ""}
         <div class="meta">Condition: <b>${p.conditions.map((c) => esc(c.name)).join(", ") || "none recorded"}</b></div>
         <div class="meta tiny">${esc(humanize(p.breed || p.species))}${p.sex ? " · " + esc(p.sex) : ""}</div>
@@ -972,13 +976,13 @@ async function loadAsk(force = false) {
   }
 }
 
-// older turns go on top; the page is shifted by what was added so the turn being read stays put
+// older turns go on top; the chat is shifted by what was added so the turn being read stays put
 $("#earlier").onclick = () => busy($("#earlier"), "Loading", async () => {
   try {
     const turns = await api(turnsUrl(oldestTurn));
-    const h = document.documentElement.scrollHeight;
+    const box = $("#chatscroll"), h = box.scrollHeight;
     $("#chat").insertAdjacentHTML("afterbegin", turns.map(turnHtml).join(""));
-    window.scrollBy(0, document.documentElement.scrollHeight - h);
+    box.scrollTop += box.scrollHeight - h;
     if (turns.length) oldestTurn = turns[0].turn_id;
     $("#earlier").classList.toggle("hidden", turns.length < TURN_PAGE);
   } catch (e) { toast(e.message); }

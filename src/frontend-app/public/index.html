@@ -72,7 +72,7 @@
 
   <!-- 03 Visit Report -->
   <section id="report" class="tab" aria-label="Visit report">
-    <header class="hdr" style="grid-template-columns:44px 1fr 88px">
+    <header class="hdr wide">
       <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
       <div class="title"><h1>Visit Report</h1><div class="sub" id="rrange"></div></div>
       <button id="rpreview" class="soft sm right" disabled title="Generate a report first">Preview</button>
@@ -92,10 +92,13 @@
       <div class="title"><h1>Ask BetterPaws</h1><div class="sub">General pet-care information</div></div>
       <button id="convbtn" class="iconbtn right" aria-label="Conversations" title="Conversations" data-icon="clock"></button>
     </header>
-    <div class="center"><button id="earlier" class="ghost sm hidden">Show earlier questions</button></div>
-    <div id="chat" aria-live="polite"></div>
-    <div class="card info"><span data-icon="info"></span><div><b>Answers include care-resource citations.</b>
-      <span class="small muted">BetterPaws provides general information and references from trusted pet care resources. Not a diagnosis.</span></div></div>
+    <!-- only this part scrolls: the header above and the question box below stay put -->
+    <div id="chatscroll" class="chatscroll">
+      <div class="card info"><span data-icon="info"></span><div><b>Answers include care-resource citations.</b>
+        <span class="small muted">BetterPaws provides general information and references from trusted pet care resources. Not a diagnosis.</span></div></div>
+      <div class="center"><button id="earlier" class="ghost sm hidden">Show earlier questions</button></div>
+      <div id="chat" aria-live="polite"></div>
+    </div>
     <div class="dock"><div class="composer"><input id="question" placeholder="Ask a care question" aria-label="Ask a care question"><button id="askbtn" aria-label="Send question" data-icon="send"></button></div></div>
   </section>
 
