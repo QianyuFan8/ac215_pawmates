@@ -206,10 +206,36 @@ nav.tabbar button:hover { background:var(--surface); }
 /* --- bottom sheets / dialogs --- */
 dialog { color:var(--ink); background:var(--card); border:0; padding:0; }
 dialog::backdrop { background:rgb(40 32 22 / .45); }
-dialog.sheet { margin:auto auto 0; width:min(var(--col), 100%); max-width:var(--col); max-height:88vh; border-radius:22px 22px 0 0; padding:8px 16px 20px; overflow:auto; }
-dialog.sheet::before { content:""; display:block; width:42px; height:5px; border-radius:3px; background:var(--line); margin:0 auto 6px; }
-dialog.sheet .shead { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+/* Sheets (short content) rise from the top of the tab bar, which stays visible and tappable; pages (long content)
+   fill the space between the top of the screen and the tab bar. Both scroll inside, under a header that stays.
+   Opened non-modally by app.js (show()), so their position is set here rather than by the top layer. */
+dialog.sheet { position:fixed; inset:auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)) 0; margin:0 auto;
+  width:min(var(--col), 100%); max-width:var(--col); max-height:calc(100dvh - var(--tabbar) - env(safe-area-inset-bottom, 0px) - 48px);
+  border-radius:22px 22px 0 0; padding:0 16px 20px; overflow:auto; overscroll-behavior:contain;
+  box-shadow:0 -6px 24px rgb(70 55 35 / .12); animation:sheetin .2s ease-out;
+  /* a desktop scrollbar is drawn inside the box and squared off the top-right corner: clip it to the radius */
+  clip-path:inset(0 round 22px 22px 0 0); scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
+dialog.sheet::before { content:""; display:block; width:42px; height:5px; border-radius:3px; background:var(--line); margin:8px auto 0; }
+dialog.sheet .shead { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  margin:0 -16px 4px; padding:8px 16px 8px; background:var(--card); }
 dialog.sheet .shead h2 { font-size:18px; margin:0; }
+/* a page: the app's header (back arrow, centred title), full height above the tab bar, slides in from the right */
+/* height:auto: a dialog defaults to height:fit-content, which would let a long page run past its bottom inset */
+dialog.sheet.page { inset:0 0 calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)) 0; height:auto; max-height:none; border-radius:0; clip-path:none;
+  background:var(--surface); box-shadow:none; animation:pagein .22s ease-out; }
+dialog.sheet.page::before { display:none; }
+dialog.sheet.page .shead { display:grid; grid-template-columns:44px 1fr 44px; min-height:56px; margin-bottom:8px;
+  padding:calc(env(safe-area-inset-top, 0px) + 8px) 16px 6px; background:var(--surface); }
+dialog.sheet.page .shead > [data-close] { grid-column:1; grid-row:1; justify-self:start; }
+dialog.sheet.page .shead h2 { grid-column:2; grid-row:1; text-align:center; font-size:20px; font-weight:700;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* the dim covers the whole window (on a desktop the column has page on both sides, and stopping it at the tab bar
+   line left a bright band across the bottom); the tab bar is lifted above it so it stays visible and tappable */
+.sheet-dim { position:fixed; inset:0; background:rgb(40 32 22 / .45); }
+body.sheet-open { overflow:hidden; }
+body.sheet-open nav.tabbar { z-index:100; }
+@keyframes sheetin { from { transform:translateY(24px); opacity:0; } }
+@keyframes pagein { from { transform:translateX(28px); opacity:0; } }
 dialog.full { width:min(var(--col), 100%); max-width:var(--col); height:100%; max-height:100%; margin:0 auto; padding:12px 16px 24px; overflow:auto; }
 /* care team: a row the owner can open */
 button.li.tap { width:100%; background:none; color:var(--ink); font-weight:400; text-align:left; border-radius:0; padding:10px 0;
@@ -414,7 +440,7 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
          opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; }
 #toast.ok { background:var(--primary-dark); }
 #toast.show { opacity:1; transform:translate(-50%, 0); }
-@media (prefers-reduced-motion: reduce) { .spin, .typing span, .halo.rec::after { animation:none; } #toast { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .spin, .typing span, .halo.rec::after, dialog.sheet { animation:none; } #toast { transition:none; } }
 
 /* --- sign in + legal pages --- */
 #login { padding-top:16px; }

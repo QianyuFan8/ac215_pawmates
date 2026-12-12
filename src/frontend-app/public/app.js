@@ -46,16 +46,55 @@ const ICON_PATHS = {
     + '<path d="M12 21.5c-4.6-3.1-6.6-5.6-5.6-8 .8-1.9 3.3-2.3 4.6-.4l1 1.3 1-1.3c1.3-1.9 3.8-1.5 4.6.4 1 2.4-1 4.9-5.6 8z" style="fill:var(--accent)"/></g>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
-// Every sheet takes the focus itself when it opens. Left to the browser, the first focusable element (usually the
-// close x) gets it and a focus ring on opening reads as a selection. Code that wants a field focused (Join's
-// code, Add a pet's name) calls .focus() right after showModal, which still wins.
+// ---------- sheets and pages ----------
+// Long content (Saved records, Conversations, Manage Access, Add/Edit pet: dialog.sheet.page) opens as a page
+// between the top of the screen and the tab bar; short content (dialog.sheet) as a sheet rising from the top of
+// the tab bar. Neither covers the tab bar, so both open non-modally (show(), not showModal(): a modal dialog makes
+// the tab bar inert): a dim layer above the tab bar line catches outside taps, Escape closes the top one, a tab
+// tap closes them all (openTab). Confirm dialogs, the photo lightbox and the report preview stay modal.
+// Every sheet takes the focus itself when it opens: left to the browser, the first focusable element (the close
+// or back button) gets it, and a ring on opening reads as a selection. Code that wants a field focused (Join's
+// code, Add a pet's name) calls .focus() right after, which still wins.
+const sheetStack = [];
+const sheetDim = document.createElement("div");
+sheetDim.className = "sheet-dim hidden";
+document.body.append(sheetDim);
+function layoutSheets() {
+  sheetStack.forEach((d, i) => { d.style.zIndex = String(40 + i * 2); });
+  const top = sheetStack[sheetStack.length - 1];
+  // the dim sits just under the topmost sheet; a page on top needs none (it fills the space above the tab bar)
+  const dimmed = top && !top.classList.contains("page");
+  sheetDim.classList.toggle("hidden", !dimmed);
+  if (dimmed) sheetDim.style.zIndex = String(40 + (sheetStack.length - 1) * 2 - 1);
+  document.body.classList.toggle("sheet-open", sheetStack.length > 0);
+}
 {
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {
-    showModal.call(this);
+    if (this.classList.contains("sheet")) {
+      if (!this.open) this.show();
+      if (!sheetStack.includes(this)) sheetStack.push(this);
+      layoutSheets();
+    } else showModal.call(this);
     if (!this.hasAttribute("tabindex")) this.tabIndex = -1;
     this.focus();
   };
+}
+$$("dialog.sheet").forEach((d) => d.addEventListener("close", () => {
+  const i = sheetStack.indexOf(d);
+  if (i >= 0) sheetStack.splice(i, 1);
+  layoutSheets();
+}));
+sheetDim.addEventListener("click", () => sheetStack[sheetStack.length - 1]?.close());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && sheetStack.length && !document.querySelector("dialog:modal")) {
+    e.preventDefault();
+    sheetStack[sheetStack.length - 1].close();
+  }
+});
+// a tab tap leaves every sheet and page (without the "back to Settings" bounce)
+function closeSheets() {
+  [...sheetStack].reverse().forEach((d) => { d.dataset.back = ""; d.close(); });
 }
 function paintIcons(root = document) {
   root.querySelectorAll("[data-icon]:not([data-painted])").forEach((el) => {
@@ -160,9 +199,10 @@ function askConfirm(title, text, ok = "Confirm", danger = false) {
   });
 }
 
-// sheets close on their × button or a tap on the backdrop
+// dialogs close on their close / back button; a modal one also on a tap on its backdrop (for sheets and pages,
+// which are not modal, a tap on the dialog's own padding must not close it: the dim layer handles outside taps)
 $$("dialog").forEach((d) => d.addEventListener("click", (e) => {
-  if (e.target === d || e.target.closest("[data-close]")) d.close();
+  if (e.target.closest("[data-close]") || (e.target === d && d.matches(":modal"))) d.close();
 }));
 // kebab menus: one open at a time, closed by any outside click
 document.addEventListener("click", (e) => {
@@ -183,6 +223,7 @@ const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not 
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 function openTab(name, { load = true } = {}) {
+  closeSheets();
   const btn = document.querySelector(`nav button[data-tab="${name}"]`);
   if (!btn) return openTab("home", { load });
   $$("nav button").forEach((x) => { x.classList.toggle("on", x === btn); x.toggleAttribute("aria-current", x === btn); });
@@ -557,7 +598,7 @@ $("#accessbtn").onclick = () => { renderAccess(); $("#accesssheet").showModal();
 function renderAccess() {
   const owner = PET.role === "owner";
   const rows = CARERS.map((c) => carerRow(c, { avCls: "sm", manage: true })).join("");
-  $("#accesssheet").innerHTML = `<div class="shead"><h2>Manage Access — ${esc(PET.name)}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+  $("#accesssheet").innerHTML = `<div class="shead"><button class="iconbtn" data-close aria-label="Back">${icon("chevL")}</button><h2>Manage Access — ${esc(PET.name)}</h2></div>
     <div>${rows}</div>
     ${owner ? `<div class="row" style="margin-top:10px">
         <button id="invtoggle" class="sm">${icon("userplus")}Invite caregiver</button></div>
