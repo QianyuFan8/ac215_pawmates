@@ -56,9 +56,11 @@
       <div id="micstate">Hold to record</div>
       <div id="mictimer" class="hidden" aria-live="polite">0:00</div>
       <div class="row" style="justify-content:center;margin:10px 0">
-        <!-- TODO(api): no photo upload endpoint yet (the schema stores no images) -->
-        <button id="addphoto" class="soft" disabled title="Photos are not supported by the server yet"><span data-icon="image"></span>Add photo</button>
+        <!-- optional photos: staged now (POST /photos), sent with the next note -->
+        <button id="addphoto" class="soft"><span data-icon="image"></span>Add photo</button>
+        <input type="file" id="photoin" accept="image/jpeg,image/png,image/webp" multiple class="hidden" aria-label="Choose photos">
       </div>
+      <div id="staged" class="thumbs staged hidden" aria-label="Photos to send with the next note"></div>
       <div class="composer"><input id="typed" placeholder="...or type a note" aria-label="Type a note"><button id="sendtext" aria-label="Send note" data-icon="send"></button></div>
       <div id="replyhint" class="replyhint hidden"></div>
     </div>
@@ -157,6 +159,8 @@
     <label class="field" for="newname">Name</label><input id="newname" placeholder="Name">
     <label class="field" for="newbreed">Breed (optional)</label><input id="newbreed" placeholder="Breed">
     <label class="field" for="newborn">Born</label><input type="date" id="newborn">
+    <label class="field" for="newphoto">Photo (optional)</label>
+    <input type="file" id="newphoto" accept="image/jpeg,image/png,image/webp">
     <div id="newconds" class="conds small"></div>
     <div class="row" style="margin-top:8px"><button id="addpet">Add pet</button></div>
   </details>
@@ -166,6 +170,8 @@
 <dialog id="evidence" class="sheet" aria-label="Source"></dialog>
 <dialog id="previewdlg" class="full" aria-label="Report preview"></dialog>
 <dialog id="confirmdlg" class="modal"></dialog>
+<dialog id="lightbox" class="lightbox" aria-label="Photo"></dialog>
+<input type="file" id="petphotoin" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="Choose a profile photo">
 
 <nav class="tabbar" aria-label="Main">
   <button data-tab="home" class="on"><span data-icon="home"></span>Home</button>

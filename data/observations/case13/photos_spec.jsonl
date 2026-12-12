@@ -1,0 +1,4 @@
+{"photo_id": "ph01", "message_id": null, "prompt": "Portrait of the cat on a windowsill with plants.", "shows_pet": true, "captured_offset_min": 0, "note": "profile"}
+{"photo_id": "ph02", "message_id": "m05", "prompt": "A grainy black-and-white night-vision pet camera still of a cat crouched in a litter box, timestamp-free.", "shows_pet": true, "captured_offset_min": -360, "note": "pet camera, straining at 3 PM"}
+{"photo_id": "ph03", "message_id": "m08", "prompt": "A small cat hairball on a beige carpet.", "shows_pet": false, "captured_offset_min": -55, "note": "hairball"}
+{"photo_id": "ph04", "message_id": "m10", "prompt": "Looking down from above and behind a digital bathroom scale, where a person would stand to read it: the cat stands on the scale facing away, and the display reads 10.4 lb the right way up.", "shows_pet": true, "captured_offset_min": -10, "note": "10.4 lb"}

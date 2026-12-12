@@ -270,8 +270,8 @@ voice note, then export PDF), Ask (cited RAG answers), Groups / Newsletter.
 | Groups | recommends support groups from the pet's conditions | [07_app_groups.png](docs/screenshots/07_app_groups.png) |
 | Newsletter | ZIP → town (zippopotam.us) → Google News RSS for adoption events, shelters, cats (last 30 days); the searches take turns so each contributes, repeats removed, 30 items, cached 6 h. Google News has no location filter, so the radius sets the search area: 5 mi = town name required, 10 mi = town + state, 25 mi = plus state-wide | [08_app_newsletter.png](docs/screenshots/08_app_newsletter.png) |
 
-**Changes since Milestone 1:** single user and no photos (roles and image evidence moved to later
-milestones). Speech-to-text runs on Google Speech-to-Text instead of a self-hosted model; Whisper is kept
+**Changes since Milestone 1:** single user at first; roles came later, and photos are now attachments to a
+note (evidence in the timeline, report and PDF; not read by the model). Speech-to-text runs on Google Speech-to-Text instead of a self-hosted model; Whisper is kept
 as an offline WER baseline. Audio, PDFs and KB sources live in one Cloud Storage bucket (`STORAGE_BACKEND=gcs`,
 used in the milestone run). The LLM is Gemini on Vertex AI, reached with the VM's own
 identity instead of an API key, because our Google Cloud organization does not allow API keys. The
