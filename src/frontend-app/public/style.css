@@ -212,14 +212,16 @@ dialog::backdrop { background:rgb(40 32 22 / .45); }
 dialog.sheet { position:fixed; inset:auto 0 calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)) 0; margin:0 auto;
   width:min(var(--col), 100%); max-width:var(--col); max-height:calc(100dvh - var(--tabbar) - env(safe-area-inset-bottom, 0px) - 48px);
   border-radius:22px 22px 0 0; padding:0 16px 20px; overflow:auto; overscroll-behavior:contain;
-  box-shadow:0 -6px 24px rgb(70 55 35 / .12); animation:sheetin .2s ease-out; }
+  box-shadow:0 -6px 24px rgb(70 55 35 / .12); animation:sheetin .2s ease-out;
+  /* a desktop scrollbar is drawn inside the box and squared off the top-right corner: clip it to the radius */
+  clip-path:inset(0 round 22px 22px 0 0); scrollbar-width:thin; scrollbar-color:var(--line) transparent; }
 dialog.sheet::before { content:""; display:block; width:42px; height:5px; border-radius:3px; background:var(--line); margin:8px auto 0; }
 dialog.sheet .shead { position:sticky; top:0; z-index:3; display:flex; align-items:center; justify-content:space-between; gap:8px;
   margin:0 -16px 4px; padding:8px 16px 8px; background:var(--card); }
 dialog.sheet .shead h2 { font-size:18px; margin:0; }
 /* a page: the app's header (back arrow, centred title), full height above the tab bar, slides in from the right */
 /* height:auto: a dialog defaults to height:fit-content, which would let a long page run past its bottom inset */
-dialog.sheet.page { inset:0 0 calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)) 0; height:auto; max-height:none; border-radius:0;
+dialog.sheet.page { inset:0 0 calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)) 0; height:auto; max-height:none; border-radius:0; clip-path:none;
   background:var(--surface); box-shadow:none; animation:pagein .22s ease-out; }
 dialog.sheet.page::before { display:none; }
 dialog.sheet.page .shead { display:grid; grid-template-columns:44px 1fr 44px; min-height:56px; margin-bottom:8px;
