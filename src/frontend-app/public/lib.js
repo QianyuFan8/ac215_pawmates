@@ -106,19 +106,47 @@ const BP = (() => {
 
   // ---------- saved records ----------
   // Field names the agent stores, as a caregiver would say them; anything else is humanized.
-  const FACT_LABEL = { amount_bowls: "Bowls", basis: "Based on", fraction_eaten: "Ate", volume_ml: "Volume (mL)",
-                       clump_count: "Clumps", change_lb: "Change (lb)", change_pct: "Change (%)" };
+  const FACT_LABEL = { amount_bowls: "Bowls", basis: "Based on", fraction_eaten: "Ate", volume_ml: "Volume",
+                       duration_min: "Duration", clump_count: "Clumps" };
   const factLabel = (k) => FACT_LABEL[k] || humanize(k);
 
-  // An event's details as {label, value, uncertain}. A field the caregivers marked uncertain shows every value
-  // they reported ("2 or 1"): the stored value is only the first of them, and showing it alone reads as settled.
+  // Stored values as a caregiver would say them: 0.9 eaten -> "~90%", "breakfast+dinner" -> "breakfast and dinner".
+  const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+  const factValue = (k, v) => {
+    if (k === "fraction_eaten" && typeof v === "number") return `~${Math.round(v * 100)}%`;
+    if (k === "meal") return String(v).split("+").join(" and ");
+    if (k === "volume_ml") return `${v} mL`;
+    if (k === "duration_min") return `${v} min`;
+    if (typeof v === "boolean") return v ? "yes" : "no";
+    return String(v);
+  };
+
+  // An event's details as {key, label, value, uncertain}. A field the caregivers marked uncertain shows every
+  // value they reported ("2 or 1"): the stored value is only the first of them, and alone it reads as settled.
+  // A reading and its unit are one fact ("9.1 lb"), and so are a change in lb and in % ("−0.5 lb (−5.2%)").
   const eventFacts = (e) => {
     const a = (e && e.attributes) || {}, unc = new Set((e && e.uncertain_fields) || []);
-    return Object.entries(a).filter(([, v]) => v !== null && typeof v !== "object").map(([k, v]) => {
+    const merged = new Set();
+    const out = [];
+    for (const [k, v] of Object.entries(a)) {
+      if (v === null || typeof v === "object" || merged.has(k)) continue;
       const alt = a[`${k}_alternatives`], uncertain = unc.has(`attributes.${k}`);
-      const value = uncertain && Array.isArray(alt) && alt.length ? [...new Set(alt.map(String))].join(" or ") : String(v);
-      return { key: k, label: factLabel(k), value, uncertain };
-    });
+      if (k === "value" && a.unit && !uncertain) {
+        out.push({ key: k, label: e.event_type === "weight" ? "Weight" : "Reading", value: `${v} ${a.unit}`, uncertain });
+        merged.add("unit");
+      } else if (k === "unit" && a.value !== undefined && a.value !== null && !unc.has("attributes.value")) {
+        continue;                                           // shown with the value
+      } else if (k === "change_lb" && typeof v === "number") {
+        const pct = typeof a.change_pct === "number" ? ` (${signed(a.change_pct)}%)` : "";
+        out.push({ key: k, label: "Change", value: `${signed(v)} lb${pct}`, uncertain });
+        merged.add("change_pct");
+      } else {
+        const value = uncertain && Array.isArray(alt) && alt.length
+          ? [...new Set(alt.map((x) => factValue(k, x)))].join(" or ") : factValue(k, v);
+        out.push({ key: k, label: factLabel(k), value, uncertain });
+      }
+    }
+    return out;
   };
 
   // One sentence saying what is uncertain and why, or "" when nothing is.
@@ -130,12 +158,14 @@ const BP = (() => {
     return `Reports disagree on ${what}. Both answers are kept, and the visit report shows both.`;
   };
 
-  // When it happened, for a record already filed under its day: "" for a whole-day record, "~" when approximate.
+  // When it happened, for a record already filed under its day: "" for a whole-day record, "~" when approximate,
+  // the span for a window ("found this morning" covers 9 PM to 8 AM: one time would claim more than is known).
+  const clock = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const eventTime = (e) => {
     if (!e || !e.occurred_start || e.time_certainty === "day") return "";
     if (e.time_certainty === "part_of_day" && e.time_text) return e.time_text;
-    const t = new Date(e.occurred_start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    return e.time_certainty === "exact" ? t : `~${t}`;
+    if (e.time_certainty === "window" && e.occurred_end) return `${clock(e.occurred_start)} \u2013 ${clock(e.occurred_end)}`;
+    return e.time_certainty === "exact" ? clock(e.occurred_start) : `~${clock(e.occurred_start)}`;
   };
 
   // How a source note relates to the record, shown on its chip; a note that started the record needs no label.
