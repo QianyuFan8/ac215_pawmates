@@ -104,6 +104,44 @@ const BP = (() => {
   // "sub_q_fluids" -> "Sub q fluids"
   const humanize = (s) => { const t = String(s ?? "").replace(/[_.]+/g, " ").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
 
+  // ---------- saved records ----------
+  // Field names the agent stores, as a caregiver would say them; anything else is humanized.
+  const FACT_LABEL = { amount_bowls: "Bowls", basis: "Based on", fraction_eaten: "Ate", volume_ml: "Volume (mL)",
+                       clump_count: "Clumps", change_lb: "Change (lb)", change_pct: "Change (%)" };
+  const factLabel = (k) => FACT_LABEL[k] || humanize(k);
+
+  // An event's details as {label, value, uncertain}. A field the caregivers marked uncertain shows every value
+  // they reported ("2 or 1"): the stored value is only the first of them, and showing it alone reads as settled.
+  const eventFacts = (e) => {
+    const a = (e && e.attributes) || {}, unc = new Set((e && e.uncertain_fields) || []);
+    return Object.entries(a).filter(([, v]) => v !== null && typeof v !== "object").map(([k, v]) => {
+      const alt = a[`${k}_alternatives`], uncertain = unc.has(`attributes.${k}`);
+      const value = uncertain && Array.isArray(alt) && alt.length ? [...new Set(alt.map(String))].join(" or ") : String(v);
+      return { key: k, label: factLabel(k), value, uncertain };
+    });
+  };
+
+  // One sentence saying what is uncertain and why, or "" when nothing is.
+  const uncertainNote = (e) => {
+    const names = [...new Set(((e && e.uncertain_fields) || []).map((p) =>
+      p.startsWith("attributes.") ? factLabel(p.slice("attributes.".length)).toLowerCase() : "the time"))];
+    if (!names.length) return "";
+    const what = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    return `Reports disagree on ${what}. Both answers are kept, and the visit report shows both.`;
+  };
+
+  // When it happened, for a record already filed under its day: "" for a whole-day record, "~" when approximate.
+  const eventTime = (e) => {
+    if (!e || !e.occurred_start || e.time_certainty === "day") return "";
+    if (e.time_certainty === "part_of_day" && e.time_text) return e.time_text;
+    const t = new Date(e.occurred_start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return e.time_certainty === "exact" ? t : `~${t}`;
+  };
+
+  // How a source note relates to the record, shown on its chip; a note that started the record needs no label.
+  const EVIDENCE_LABEL = { conflict: "disagrees", correction: "correction", duplicate: "same report", clarification: "answer" };
+  const evidenceLabel = (rel) => EVIDENCE_LABEL[rel] || "";
+
   // ---------- groups ----------
   // /api/groups/recommended explains a match with the shared tags; the mock shows one short reason
   const WHY = [
@@ -197,7 +235,8 @@ const BP = (() => {
 
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
-           PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote };
+           PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
+           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;
