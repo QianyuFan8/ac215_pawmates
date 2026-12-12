@@ -138,14 +138,14 @@
 </div>
 
 <!-- sheets -->
-<dialog id="accesssheet" class="sheet" aria-label="Manage access" tabindex="-1"></dialog>
-<dialog id="savedsheet" class="sheet" aria-label="Saved records">
-  <div class="shead"><h2>Saved records</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+<dialog id="accesssheet" class="sheet page" aria-label="Manage access" tabindex="-1"></dialog>
+<dialog id="savedsheet" class="sheet page" aria-label="Saved records">
+  <div class="shead"><button class="iconbtn" data-close aria-label="Back" data-icon="chevL"></button><h2>Saved records</h2></div>
   <div id="timeline"></div>
   <div class="center"><button id="moretl" class="ghost sm hidden">Load more</button></div>
 </dialog>
-<dialog id="convsheet" class="sheet" aria-label="Conversations">
-  <div class="shead"><h2>Conversations</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+<dialog id="convsheet" class="sheet page" aria-label="Conversations">
+  <div class="shead"><button class="iconbtn" data-close aria-label="Back" data-icon="chevL"></button><h2>Conversations</h2></div>
   <button id="newchat" class="rowbtn" data-icon="plus" data-label="New conversation"></button>
   <div id="convlist"></div>
   <div class="center"><button id="moreconv" class="ghost sm hidden">Load more</button></div>
@@ -169,8 +169,8 @@
 <dialog id="previewdlg" class="full" aria-label="Report preview"></dialog>
 <dialog id="confirmdlg" class="modal"></dialog>
 <!-- add a pet, or (owner) edit its details: the same form -->
-<dialog id="petformsheet" class="sheet" aria-labelledby="pf_title" tabindex="-1">
-  <div class="shead"><h2 id="pf_title">Add a pet</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+<dialog id="petformsheet" class="sheet page" aria-labelledby="pf_title" tabindex="-1">
+  <div class="shead"><button class="iconbtn" data-close aria-label="Back" data-icon="chevL"></button><h2 id="pf_title">Add a pet</h2></div>
   <form id="petform" class="petform" novalidate>
     <label class="field" for="pf_name">Name</label><input id="pf_name" maxlength="60" autocomplete="off">
     <div class="grid2">
