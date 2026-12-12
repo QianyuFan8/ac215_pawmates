@@ -287,6 +287,31 @@ def _fetch_news(zip_code: str, radius: int) -> list[dict]:
     return merge_news(per_query)
 
 
+# ---- the Newsletter's locate button: a point -> its ZIP code ----
+# The browser asks the person for their location; the server turns it into a ZIP with the US Census geocoder
+# (public, no key). The point is rounded to 0.01 degree (about 1 km) before it leaves the server, and it is
+# neither stored nor logged: only the ZIP goes back to the page, which then loads the news for it.
+GEO_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
+GEO_LAYER = "2020 Census ZIP Code Tabulation Areas"
+
+
+@router.get("/geo/zip", tags=["newsletter"])
+def zip_for_location(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), user: dict = Me):
+    """The ZIP code (Census ZCTA) around a point, rounded to about 1 km first. 404 outside the US ZIP areas."""
+    lat, lon = round(lat, 2), round(lon, 2)
+    try:
+        r = httpx.get(GEO_URL, timeout=8, params={"x": lon, "y": lat, "benchmark": "Public_AR_Current",
+                                                  "vintage": "Current_Current", "layers": GEO_LAYER, "format": "json"})
+        r.raise_for_status()
+        areas = r.json()["result"]["geographies"].get(GEO_LAYER) or []
+    except Exception as e:
+        obs.event("geo_zip_failed", logging.WARNING, error=f"{type(e).__name__}: {str(e)[:120]}")   # no coordinates
+        raise HTTPException(502, "Location lookup is not available right now. Enter a ZIP code.")
+    if not areas or not areas[0].get("ZCTA5"):
+        raise HTTPException(404, "No US ZIP code was found at your location. Enter a ZIP code.")
+    return {"zip": areas[0]["ZCTA5"]}
+
+
 @router.get("/newsletter/logo", tags=["newsletter"])
 def news_logo(domain: str, user: dict = Me):
     """A news publisher's logo (at least 32 px), fetched once and kept in memory; 404 when there is none."""

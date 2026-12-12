@@ -49,7 +49,8 @@
       <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
       <div class="title"><h1>Record &amp; Confirm</h1></div><span></span>
     </header>
-    <div class="center"><select id="petsel2" class="petswitch hidden" aria-label="Pet"></select></div>
+    <!-- the same switcher as Home's: the pet's avatar and name, a native select laid over it -->
+    <div class="center"><label id="petpick" class="petpick hidden" title="Switch pet"><span id="petpickav"></span><b id="petpickname"></b><span data-icon="chevD"></span><select id="petsel2" aria-label="Switch pet"></select></label></div>
     <div class="notice hidden" id="readonly"></div>
     <div class="recorder" id="recorder">
       <div class="halo" id="halo"><button id="mic" class="mic" aria-label="Hold to record" data-icon="mic"></button></div>
@@ -121,7 +122,7 @@
         <div class="search"><button id="loadnews" class="inside" aria-label="Search this ZIP code" data-icon="search"></button>
           <input id="zip" value="02115" inputmode="numeric" maxlength="5" aria-label="ZIP code" placeholder="ZIP code"></div>
         <!-- TODO(api): turning coordinates into a ZIP needs a reverse-geocoding endpoint; /api/newsletter takes a ZIP only -->
-        <button id="locbtn" class="iconbtn outline" aria-label="Use my location (not available yet)" title="Location lookup is not available yet: enter a ZIP code" disabled data-icon="pin"></button>
+        <button id="locbtn" class="iconbtn outline" aria-label="Use my location" title="Use my location" data-icon="pin"></button>
       </div>
       <div id="place" class="small muted" style="margin:6px 2px 0"></div>
       <div class="within">Within <div class="chips" id="radius">
@@ -192,6 +193,8 @@
   <div class="row"><input id="joincode" placeholder="ABCD-EFGH" autocomplete="off" style="flex:1;width:auto"><button id="joinbtn">Join</button></div>
   <p class="small muted">The owner creates the code under Manage Access.</p>
 </dialog>
+<!-- the owner manages one caregiver: role, how long the access lasts, relation, remove -->
+<dialog id="carersheet" class="sheet" aria-labelledby="cs_title" tabindex="-1"></dialog>
 <dialog id="petphotosheet" class="sheet" aria-label="Pet photo" tabindex="-1"></dialog>
 <dialog id="lightbox" class="lightbox" aria-label="Photo"></dialog>
 <input type="file" id="petphotoin" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="Choose a profile photo">

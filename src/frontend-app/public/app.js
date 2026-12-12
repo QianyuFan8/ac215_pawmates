@@ -189,7 +189,8 @@ const PET_KEY = "betterpaws.pet";
 let ME = null, PET = null;
 const P = (path = "") => `/api/pets/${encodeURIComponent(PET.pet_id)}${path}`;
 const can = (role) => !!PET && canRole(PET.role, role);
-const rolePill = (role) => `<span class="pill ${role === "owner" ? "" : "gray"}">${esc(humanize(role))}</span>`;
+// one pill style for every role, a colour per role: owner filled, editor outlined (can record), viewer grey (reads)
+const rolePill = (role) => `<span class="pill role-${esc(role)}">${esc(humanize(role))}</span>`;
 const day = (iso) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 const petOptions = () => ME.pets.map((p) => `<option value="${esc(p.pet_id)}" ${p === PET ? "selected" : ""}>${esc(p.name)}${p.role === "owner" ? "" : ` (${esc(p.role)})`}</option>`).join("");
 
@@ -198,7 +199,8 @@ async function loadMe() {
   PET = ME.pets.find((p) => p.pet_id === recall(PET_KEY)) || ME.pets[0] || null;
   for (const s of ["#petsel", "#petsel2"]) $(s).innerHTML = petOptions();
   $("#petsel").classList.toggle("hidden", !ME.pets.length);
-  $("#petsel2").classList.toggle("hidden", ME.pets.length < 2);
+  $("#petpick").classList.toggle("hidden", ME.pets.length < 2);
+  syncPetPick();
   setVoiceAvailable(ME.capabilities?.voice !== false);
   if (!$("#zip").dataset.touched) $("#zip").value = ME.user.zip_code || $("#zip").value;
   $("#signout").classList.toggle("hidden", ME.auth_mode !== "google");
@@ -214,9 +216,17 @@ async function loadMe() {
   $("#whoami").classList.toggle("hidden", !!$("#usersel").options.length);
   applyRole();
 }
+// Record's switcher shows the current pet the way Home does: avatar, name, chevron
+function syncPetPick() {
+  if (!PET) return;
+  $("#petpickav").innerHTML = petAvatar(PET, "sm");
+  $("#petpickname").textContent = PET.name;
+  $("#petsel2").value = PET.pet_id;
+}
 function switchPet(id) {
   PET = ME.pets.find((p) => p.pet_id === id) || PET;
   remember(PET_KEY, PET.pet_id);
+  syncPetPick();
   setReply(null);
   clearStaged(true);
   $("#agentout").innerHTML = ""; $("#reportout").innerHTML = REPORT_HINT; $("#rpreview").disabled = true; REPORT = null;
@@ -410,54 +420,79 @@ async function loadHome(attempt = 0) {
   }
 }
 
-// role control: the owner can change editors and viewers; everyone else sees a pill.
-// Expired access has no role to change: the owner renews it (new end date, and the role with it) or removes the person.
-const roleCtl = (c) => {
-  if (c.expired) return PET.role === "owner"
-    ? `<button class="ghost sm" data-renew="${esc(c.user_id)}">Renew</button>` : `<span class="pill bad">Expired</span>`;
-  return PET.role === "owner" && c.role !== "owner"
-    ? `<select class="role" data-role="${esc(c.user_id)}" aria-label="Role of ${esc(c.display_name)}">${["editor", "viewer"].map((r) => `<option value="${r}" ${r === c.role ? "selected" : ""}>${humanize(r)}</option>`).join("")}</select>`
-    : rolePill(c.role);
-};
+// Everyone's role is a pill, the owner's too, so the list reads the same for every row. Changing it is never one
+// tap on the list (an inline select was easy to hit while scrolling): the owner taps a row, which opens
+// #carersheet with the role, how long the access lasts, the relation and Remove.
+const roleCtl = (c) => (c.expired ? `<span class="pill bad">Expired</span>` : rolePill(c.role));
+const canManage = (c) => PET?.role === "owner" && c.role !== "owner";
 const carerName = (c) => {
   const rel = c.relation && c.relation !== c.role ? esc(c.relation) : "";
   const access = !c.valid_until ? "" : c.expired ? `${esc(humanize(c.role))} access ended ${day(c.valid_until)}` : `until ${day(c.valid_until)}`;
   return `<div class="name">${esc(c.display_name)}${c.user_id === ME.user.user_id ? ' <span class="muted">(you)</span>' : ""}</div>
   <div class="tiny ${c.expired ? "" : "muted"}" ${c.expired ? 'style="color:var(--bad)"' : ""}>${[rel, access].filter(Boolean).join(" · ")}</div>`;
 };
-const carerRow = (c, extra = "", avCls = "") => `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${extra}</div>`;
+const carerRow = (c, extra = "", avCls = "") => canManage(c)
+  ? `<button type="button" class="li tap ${c.expired ? "expired" : ""}" data-carer="${esc(c.user_id)}" aria-label="Manage ${esc(c.display_name)}'s access">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${icon("chevR")}</button>`
+  : `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${extra || (PET?.role === "owner" ? '<span class="chevspace"></span>' : "")}</div>`;
 
-// renew (or change the end date of) a caregiver's access: PATCH valid_until (+ role) on the existing endpoint
-async function renewAccess(uid) {
+// ---------- one caregiver, managed by the owner (#carersheet) ----------
+// PATCH /caregivers/{id} takes role, relation and valid_until (null = no end date); DELETE removes the person.
+const localDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const inDays = (n) => localDate(new Date(Date.now() + n * 864e5));
+function openCarer(uid) {
   const c = CARERS.find((x) => x.user_id === uid);
-  if (!c) return;
-  const d = $("#confirmdlg");
-  const next = new Date(Date.now() + 30 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  d.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">${c.expired ? "Renew" : "Change"} access for ${esc(c.display_name)}</h2>
-    <p class="small muted" style="margin:0 0 6px">${c.valid_until ? `${c.expired ? "Ended" : "Ends"} ${day(c.valid_until)}.` : ""}</p>
-    <label class="field" for="rnrole">Role</label>
-    <select id="rnrole">${["editor", "viewer"].map((r) => `<option value="${r}" ${r === c.role ? "selected" : ""}>${humanize(r)}</option>`).join("")}</select>
-    <label class="field" for="rnuntil">Access ends</label>
-    <input type="date" id="rnuntil" min="${today()}" value="${next}">
-    <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rnforever" style="width:auto;min-height:auto"> No end date</label>
-    <div id="rnerr"></div>
-    <div class="row end" style="margin-top:14px"><button class="ghost" id="rncancel">Cancel</button><button id="rnsave">${c.expired ? "Renew access" : "Save"}</button></div>`;
-  $("#rnforever").onchange = () => { $("#rnuntil").disabled = $("#rnforever").checked; };
-  $("#rncancel").onclick = () => d.close();
-  $("#rnsave").onclick = () => busy($("#rnsave"), "Saving", async () => {
-    const until = $("#rnuntil").value;
-    if (!$("#rnforever").checked && (!until || until < today())) { $("#rnerr").innerHTML = `<div class="err small">Pick a date from today on.</div>`; return; }
+  if (!c || !canManage(c)) return;
+  const dlg = $("#carersheet");
+  const ends = c.valid_until && !c.expired ? localDate(new Date(c.valid_until)) : "";
+  const until = c.expired ? inDays(30) : ends;                // renewing: a month from today to start from
+  const roleOpt = (r, what) => `<label class="opt"><input type="radio" name="cs_role" value="${r}" ${c.role === r ? "checked" : ""}>
+      <span><b>${humanize(r)}</b><small>${what}</small></span></label>`;
+  dlg.innerHTML = `<div class="shead"><h2 id="cs_title">${c.expired ? "Renew access" : "Manage access"}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+    <div class="cs_who">${avatar(c.display_name)}<div><div class="name">${esc(c.display_name)}</div>
+      <div class="tiny ${c.expired ? "" : "muted"}" ${c.expired ? 'style="color:var(--bad)"' : ""}>${c.expired ? `Access ended ${day(c.valid_until)}` : c.valid_until ? `Access until ${day(c.valid_until)}` : "Access with no end date"}</div></div></div>
+    <div class="field">Role</div>
+    <div class="choice">${roleOpt("editor", "Records notes and builds reports")}${roleOpt("viewer", "Reads the record only")}</div>
+    <div class="field">Access</div>
+    <div class="choice">
+      <label class="opt"><input type="radio" name="cs_until" value="none" ${until ? "" : "checked"}><span><b>No end date</b></span></label>
+      <label class="opt"><input type="radio" name="cs_until" value="date" ${until ? "checked" : ""}><span><b>Until a date</b>
+        <span class="cs_dates"><input type="date" id="cs_date" min="${today()}" value="${until || inDays(30)}" aria-label="Access ends on">
+        <span class="cs_presets"><button type="button" class="chip" data-days="7">1 week</button><button type="button" class="chip" data-days="30">1 month</button><button type="button" class="chip" data-days="90">3 months</button></span></span></span></label>
+    </div>
+    <label class="field" for="cs_rel">Relation (optional)</label><input id="cs_rel" maxlength="60" placeholder="partner, pet sitter..." value="${esc(c.relation && c.relation !== c.role ? c.relation : "")}">
+    <div id="cs_err"></div>
+    <button type="button" id="cs_save" class="block" style="margin-top:14px">${c.expired ? "Renew access" : "Save"}</button>
+    <button type="button" id="cs_remove" class="rowbtn white danger" style="margin-top:8px">${icon("trash")}<span class="grow">Remove from care team</span></button>`;
+  const pickDate = () => { $('#carersheet input[name=cs_until][value=date]').checked = true; };
+  $("#cs_date").addEventListener("input", pickDate);
+  dlg.querySelectorAll("[data-days]").forEach((b) => { b.onclick = (e) => { e.preventDefault(); $("#cs_date").value = inDays(+b.dataset.days); pickDate(); }; });
+  $("#cs_save").onclick = () => busy($("#cs_save"), "Saving", async () => {
+    const role = dlg.querySelector("input[name=cs_role]:checked").value;
+    const dated = dlg.querySelector("input[name=cs_until]:checked").value === "date";
+    const d = $("#cs_date").value;
+    if (dated && (!d || d < today())) { $("#cs_err").innerHTML = `<div class="err small">Pick an end date from today on.</div>`; return; }
     try {
       await api(P(`/caregivers/${encodeURIComponent(uid)}`), { method: "PATCH", body: JSON.stringify({
-        role: $("#rnrole").value, valid_until: $("#rnforever").checked ? null : new Date(until + "T23:59:59").toISOString() }) });
-      d.close();
-      toast(`${c.display_name} has access again.`, "ok");
+        role, relation: $("#cs_rel").value.trim() || null, valid_until: dated ? new Date(`${d}T23:59:59`).toISOString() : null }) });
+      dlg.close();
+      toast(c.expired ? `${c.display_name} has access again.` : "Access updated.", "ok");
       loadHome();
-    } catch (e) { $("#rnerr").innerHTML = errBox(e); }
+    } catch (e) { $("#cs_err").innerHTML = errBox(e); }
   });
-  d.showModal();
+  $("#cs_remove").onclick = () => {
+    const b = $("#cs_remove");
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".grow").textContent = `Tap again to remove ${c.display_name}`; return; }
+    busy(b, "Removing", async () => {
+      try {
+        await api(P(`/caregivers/${encodeURIComponent(uid)}`), { method: "DELETE" });
+        dlg.close(); toast("Caregiver removed.", "ok"); loadHome();
+      } catch (e) { toast(e.message); }
+    });
+  };
+  dlg.showModal();
+  dlg.focus();
 }
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-renew]"); if (b) renewAccess(b.dataset.renew); });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-carer]"); if (b) openCarer(b.dataset.carer); });
 
 function renderCarers() {
   $("#carers").innerHTML = CARERS.map((c) => carerRow(c)).join("")
@@ -470,12 +505,8 @@ $("#accessbtn").onclick = () => { renderAccess(); $("#accesssheet").showModal();
 function renderAccess() {
   const owner = PET.role === "owner", me = ME.user.user_id;
   const rows = CARERS.map((c) => {
-    let menu = "";
-    if (owner && c.role !== "owner") {
-      const renew = c.expired ? "Renew access" : c.valid_until ? "Change end date" : "";
-      menu = kebab(`${renew ? `<button data-renew="${esc(c.user_id)}">${renew}</button>` : ""}<button class="danger" data-rm="${esc(c.user_id)}">Remove</button>`);
-    } else if (c.user_id === me && c.role !== "owner") menu = kebab(`<button class="danger" data-rm="${esc(c.user_id)}">Leave ${esc(PET.name)}</button>`);
-    return carerRow(c, menu || '<span style="width:44px"></span>', "sm");
+    const menu = !owner && c.user_id === me && c.role !== "owner" ? kebab(`<button class="danger" data-rm="${esc(c.user_id)}">Leave ${esc(PET.name)}</button>`) : "";
+    return carerRow(c, menu, "sm");
   }).join("");
   $("#accesssheet").innerHTML = `<div class="shead"><h2>Manage Access — ${esc(PET.name)}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
     <div>${rows}</div>
@@ -516,15 +547,7 @@ async function loadInvites() {
     }));
   } catch (e) { $("#invlist").innerHTML = errBox(e); }
 }
-// role change and remove/leave work the same in the Care team list and the sheet
-document.addEventListener("change", async (e) => {
-  const s = e.target.closest("select[data-role]");
-  if (!s) return;
-  s.disabled = true;
-  try { await api(P(`/caregivers/${encodeURIComponent(s.dataset.role)}`), { method: "PATCH", body: JSON.stringify({ role: s.value }) }); toast("Role updated.", "ok"); }
-  catch (err) { toast(err.message); }
-  loadHome();
-});
+// leaving (a caregiver, from their own row in Manage Access); the owner removes people from #carersheet
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-rm]");
   if (!b) return;
@@ -791,7 +814,7 @@ function bindRoute(r) {
       if (move) {   // follow the note to the pet it is about
         PET = ME.pets.find((p) => p.pet_id === res.pet_id) || PET;
         remember(PET_KEY, PET.pet_id);
-        $("#petsel").value = $("#petsel2").value = PET.pet_id;
+        $("#petsel").value = PET.pet_id; syncPetPick();
         applyRole();
       }
       showAgent(res);
@@ -1236,6 +1259,25 @@ $$("#radius button").forEach((b) => b.onclick = () => {
 });
 $("#zip").oninput = () => { $("#zip").dataset.touched = "1"; };
 $("#loadnews").onclick = () => loadNews();
+// locate: the browser asks for the person's location, the API turns it into a ZIP (rounded to ~1 km first)
+$("#locbtn").onclick = () => {
+  if (!navigator.geolocation) { toast("This browser cannot share your location. Enter a ZIP code."); return; }
+  const b = $("#locbtn");
+  b.classList.add("locating"); b.disabled = true;
+  const done = () => { b.classList.remove("locating"); b.disabled = false; };
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    try {
+      const r = await api(`/api/geo/zip?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+      $("#zip").value = r.zip; $("#zip").dataset.touched = "1";
+      loadNews();
+    } catch (e) { toast(e.message); }
+    done();
+  }, (err) => {
+    toast(err.code === 1 ? "Location access is off for this site. Allow it in your browser settings, or enter a ZIP code."
+      : "Could not find your location. Enter a ZIP code.");
+    done();
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+};
 onEnter($("#zip"), "#loadnews");
 async function loadNews() {
   const zip = $("#zip").value.trim();
