@@ -6,7 +6,7 @@ import secrets
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import parse_qs, quote_plus, urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -256,34 +256,87 @@ def _fetch_logo(domain: str) -> tuple[bytes | None, str]:
         return None, ""
 
 
+def _google_items(root, query: str, area: str) -> list[dict]:
+    rows = []
+    for it in root.iter("item"):
+        src = it.find("source")
+        domain = news_domain(src.get("url") if src is not None else None)
+        rows.append({"title": it.findtext("title"), "link": it.findtext("link"), "published": it.findtext("pubDate"),
+                     "source": it.findtext("source"), "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                     "via": "google", "query": query, "area": area})
+    return rows
+
+
+# ---- Bing News: the fallback source ----
+# Google News RSS rate-limits by IP: from Cloud Run its feeds sometimes time out or answer 429 for hours (seen
+# 2026-12-12, every query of every ZIP). Bing's news RSS (public, no key) then answers the same searches. Its links
+# are click-tracking URLs with the article's address in `url=`, so the card links to the article itself and gets the
+# outlet's logo from that domain. Bing items also name a picture, but it is not reliably the article's (one of two
+# checked was an unrelated skincare ad), so it is not shown.
+BING_NEWS = "https://www.bing.com/news/search?q={}&format=rss"
+
+
+def _child(it, name: str):
+    """Bing namespaces its extra fields with the feed's own URL: match on the local name."""
+    return next((ch.text for ch in it if ch.tag == name or ch.tag.endswith("}" + name)), None)
+
+
+def _bing_article(link: str | None) -> str | None:
+    """The article's own address from Bing's click URL (url=...), or None when there is none."""
+    u = (parse_qs(urlparse(link or "").query).get("url") or [None])[0]
+    return u if u and urlparse(u).scheme in ("http", "https") and urlparse(u).hostname else None
+
+
+def _bing_items(root, query: str, area: str) -> list[dict]:
+    rows = []
+    for it in root.iter("item"):
+        article = _bing_article(it.findtext("link"))
+        domain = news_domain(article)
+        rows.append({"title": it.findtext("title"), "link": article or it.findtext("link"), "published": it.findtext("pubDate"),
+                     "source": _child(it, "Source"), "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                     "via": "bing", "query": query, "area": area})
+    return rows
+
+
+def _feed(url: str, query: str):
+    """One RSS feed parsed, or None (logged) when it times out, is refused or is not RSS."""
+    r = None
+    try:
+        r = httpx.get(url, timeout=NEWS_TIMEOUT_S, follow_redirects=True)
+        if r.status_code != 200:
+            raise ValueError(f"HTTP {r.status_code}")
+        return ET.fromstring(r.text)
+    except Exception as e:                # say why (seen on Cloud Run: ReadTimeout, 429, a consent page)
+        obs.event("news_feed_failed", logging.WARNING, query=query, host=urlparse(url).hostname,
+                  error=f"{type(e).__name__}: {str(e)[:150]}", status=r.status_code if r is not None else None,
+                  final_url=str(r.url)[:120] if r is not None else None)
+        return None
+
+
 def _fetch_news(zip_code: str, radius: int) -> list[dict]:
     deadline = time.time() + NEWS_BUDGET_S
     z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S).json()
     place = z["places"][0]
     city, state = place["place name"], place["state abbreviation"]
+    area = f"{city}, {state}"
+    queries = news_queries(city, state, place["state"], radius)
     per_query = []
-    for query in news_queries(city, state, place["state"], radius):
+    for query in queries:
         if time.time() > deadline:        # keep whatever we already have
             break
-        url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
-        r = None
-        try:
-            r = httpx.get(url, timeout=NEWS_TIMEOUT_S, follow_redirects=True)
-            root = ET.fromstring(r.text)
-        except Exception as e:            # one bad feed must not lose the others; but say why (seen on Cloud Run)
-            obs.event("news_feed_failed", logging.WARNING, query=query, error=f"{type(e).__name__}: {str(e)[:150]}",
-                      status=r.status_code if r is not None else None,
-                      final_url=str(r.url)[:120] if r is not None else None)
-            continue
-        rows = []
-        for it in root.iter("item"):
-            src = it.find("source")
-            domain = news_domain(src.get("url") if src is not None else None)
-            rows.append({"title": it.findtext("title"), "link": it.findtext("link"),
-                         "published": it.findtext("pubDate"), "source": it.findtext("source"),
-                         "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
-                         "query": query, "area": f"{city}, {state}"})
-        per_query.append(rows)
+        root = _feed(f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en", query)
+        if root is None:                  # rate-limited: the next query would wait out the same timeout
+            break
+        per_query.append(_google_items(root, query, area))
+    if not any(per_query):                # Google gave nothing: ask Bing the same searches
+        per_query = []
+        for query in queries:
+            if time.time() > deadline:
+                break
+            root = _feed(BING_NEWS.format(quote_plus(query)), query)
+            if root is not None:
+                per_query.append(_bing_items(root, query, area))
+        obs.event("news_fallback", source="bing", items=sum(len(x) for x in per_query))
     return merge_news(per_query)
 
 
