@@ -95,16 +95,8 @@ account; disagreements come from what she relays from her partner.
 | `timeline_gold.jsonl` | expected full event timeline **after each message** (versions, evidence, uncertain fields) |
 | `clarifications_gold.jsonl` | expected clarification / conflict questions and gold resolution |
 | `queries_gold.jsonl` | historical question + gold answer with evidence ids |
-| `photos_spec.jsonl` | hand-written, reviewed: one row per photo `{photo_id, message_id (null = profile photo), prompt, shows_pet, captured_offset_min, note}` |
-| `photos/*.jpg` | AI-generated (Imagen on Vertex AI, `tools/generate_photos.py`), 1024 px, EXIF `DateTimeOriginal` = the note's time + offset |
-| `photos_manifest.jsonl` | per photo: file, capture time, sha256, model, the full prompt, `ai_generated: true` |
 
-Regenerate gold: edit the case's `gold_spec.json`, then `python tools/build_gold.py data/observations/<case>`; check a case: `python tools/validate_case.py data/observations/<case>` - regenerate audio: `python tools/generate_audio.py data/observations/case01 --model-dir <kokoro files>` - evaluate the agent: `python tools/evaluate_case.py` - generate photos: `GCP_PROJECT=<project> uv run --no-project --with google-genai --with pillow python tools/generate_photos.py data/observations/case*` (only missing ones; `--only ph03 --force` to redo one).
-
-Photos are evidence attached to notes, so they change nothing in the gold files: `pet.appearance` keeps the pet
-looking the same across its photos, and some photos were taken hours before their note was sent (or show the same
-thing from two caregivers, or a scale display that settles a correction) to exercise capture time and corroboration.
-Every image is AI-generated and reviewed before it is committed.
+Regenerate gold: edit the case's `gold_spec.json`, then `python tools/build_gold.py data/observations/<case>`; check a case: `python tools/validate_case.py data/observations/<case>` - regenerate audio: `python tools/generate_audio.py data/observations/case01 --model-dir <kokoro files>` - evaluate the agent: `python tools/evaluate_case.py`.
 
 ## Event schema
 

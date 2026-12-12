@@ -116,7 +116,7 @@ bash src/deployment/deploy_cloudrun.sh first
 ```
 
 `first` runs these steps in order; each can also be run on its own, and later deploys use `all` (the same
-without `seed`, and with `migrate_check` before `api`):
+without `seed`):
 
 | Step | What happens | Takes |
 |---|---|---|
@@ -126,7 +126,6 @@ without `seed`, and with `migrate_check` before `api`):
 | `kb` | manual, not in `first`/`all`: reload the KB into the running bp-chromadb instance with the job `bp-kb-load` (lost when Cloud Run replaces the instance) | 2–4 min |
 | `api` | allow `bp-api` → `bp-rag`; deploy `bp-api` with Cloud SQL, bucket, Speech-to-Text, Gemini, `DATABASE_URL` secret | 1–2 min |
 | `frontend` | deploy `bp-frontend` with `API_URL` = the bp-api URL | 1 min |
-| `migrate_check` | `all` only, before `api`: run the job `betterpaws-migrate-check` with the new api image; stop the deploy if the database is missing a migration, so the old bp-api keeps serving | 1 min |
 | `seed` | create/update the job `betterpaws-seed` and run it (below) | 2–5 min |
 | `urls` | print the URLs | |
 | `smoke` | `curl` `/health`, `/api/auth/config`, `/api/me` (with sign-in: 401 first, then as the demo owner), `/api/ask` | |
@@ -177,8 +176,7 @@ bash src/deployment/deploy_cloudrun.sh smoke                    # /health, /api/
 
 | What changed | Command | What it does |
 |---|---|---|
-| `src/api-service/`, `src/frontend-app/` | `deploy_cloudrun.sh build migrate_check api frontend` | new images, new revisions of bp-api and bp-frontend; stops first if the database is behind |
-| a new `db/init/00N_*.sql` migration | `deploy_cloudrun.sh build migrate migrate_check api frontend` | apply the migration, confirm it, then deploy the code that needs it (migrations are additive, so the old revision keeps working in between) |
+| `src/api-service/`, `src/frontend-app/` | `deploy_cloudrun.sh build api frontend` | new images, new revisions of bp-api and bp-frontend |
 | `src/rag-service/` | `deploy_cloudrun.sh build rag` | new image, new bp-rag revision (it loads its models during startup, ~20 s) |
 | `knowledge_base/`, `src/data-processor/` | `deploy_cloudrun.sh build chroma rag` | rebuild the chroma image with the new collection, deploy it, and restart bp-rag so it picks up the new collection |
 | `db/init/` (schema) or the agent's decisions | `SEED_RESET=1 deploy_cloudrun.sh seed` | replay the demo case into Cloud SQL from scratch |
@@ -364,10 +362,7 @@ bash src/deployment/deploy_cloudrun.sh migrate         # apply it - schema only,
 curl -s "$(gcloud run services describe bp-api --region=us-central1 --format='value(status.url)')/health/ready"
 ```
 
-`migrate` is not part of `all` or `first`. `all` runs `migrate_check` before it deploys `bp-api`: if the
-database is behind, the deploy stops there, the running revision keeps serving, and the message tells you to
-run `migrate`. Steps named by hand (`build api frontend`) skip that check; the `ready_gate` stage still fails
-afterwards, but by then the new revision already has the traffic, so name `migrate_check` before `api`.
+`migrate` is not part of `all` or `first`. The deployment's `ready_gate` stage fails and tells you to run it.
 
 ## Production state (last verified 2026-12-03)
 

@@ -126,32 +126,6 @@ def validate(case: Path) -> list[str]:
         ids.append(mid)
     sent = {m["message_id"]: iso(m["submitted_at"]) for m in msgs if "submitted_at" in m}
 
-    # ---- photos (optional): photos_spec.jsonl rows -> photos/<photo_id>.jpg made by tools/generate_photos.py
-    spec_path = case / "photos_spec.jsonl"
-    if spec_path.exists():
-        rows = [json.loads(line) for line in spec_path.read_text().splitlines() if line.strip()]
-        pids = [r.get("photo_id") for r in rows]
-        if len(set(pids)) != len(pids):
-            E("photos_spec: duplicate photo_id")
-        if sum(1 for r in rows if not r.get("message_id")) > 1:
-            E("photos_spec: more than one profile photo (message_id null)")
-        per_msg: dict[str, int] = {}
-        for r in rows:
-            mid = r.get("message_id")
-            if mid and mid not in ids:
-                E(f"photo {r.get('photo_id')}: message {mid} is not in messages.jsonl")
-            if mid:
-                per_msg[mid] = per_msg.get(mid, 0) + 1
-            if not str(r.get("prompt", "")).strip():
-                E(f"photo {r.get('photo_id')}: empty prompt")
-            if not (case / "photos" / f"{r.get('photo_id')}.jpg").exists():
-                E(f"photo {r.get('photo_id')}: photos/{r.get('photo_id')}.jpg not generated (tools/generate_photos.py)")
-        for mid, n in per_msg.items():
-            if n > 4:
-                E(f"{mid}: {n} photos, the app takes at most 4 per note")
-        if not pet.get("appearance"):
-            E("pet.appearance missing (every photo prompt that shows the pet uses it)")
-
     # ---- gold spec
     try:
         spec = json.loads((case / "gold_spec.json").read_text())["messages"]

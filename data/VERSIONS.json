@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-11",
+  "generated": "2026-11-13",
   "algorithm": "sha256(relpath + sha256(file)), 12 hex",
   "datasets": {
     "care_kb": {
@@ -199,9 +199,9 @@
     },
     "case01": {
       "path": "data/observations/case01",
-      "snapshot_id": "case-affbc4bbe41b",
-      "files": 29,
-      "bytes": 4183472,
+      "snapshot_id": "case-a023d57ea13f",
+      "files": 20,
+      "bytes": 2840988,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -296,53 +296,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "dc7847083fde1e62",
-          "bytes": 1390
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "8512acd4aa0633fb",
-          "bytes": 250391
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "35bade9690f7552c",
-          "bytes": 161119
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "2217de66c33fd391",
-          "bytes": 217866
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "127b554aeef5a31d",
-          "bytes": 172271
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "9ada39d2be64fc90",
-          "bytes": 183020
-        },
-        {
-          "path": "photos/ph06.jpg",
-          "sha256": "2e4e686708155645",
-          "bytes": 164563
-        },
-        {
-          "path": "photos/ph07.jpg",
-          "sha256": "34049a970c2ab076",
-          "bytes": 186466
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "359839721f59d884",
-          "bytes": 4922
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "595bc9221a85cf3f",
-          "bytes": 1763
+          "sha256": "74ffff61d4d60bcd",
+          "bytes": 1287
         },
         {
           "path": "queries_gold.jsonl",
@@ -358,9 +313,9 @@
     },
     "case02": {
       "path": "data/observations/case02",
-      "snapshot_id": "case-c8b69eed7fba",
-      "files": 27,
-      "bytes": 3217180,
+      "snapshot_id": "case-73af85159425",
+      "files": 19,
+      "bytes": 2084885,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -450,48 +405,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "a981e041e47385bf",
-          "bytes": 1479
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "ae8780273f6173df",
-          "bytes": 288469
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "d2b671ff4bf98d0d",
-          "bytes": 97227
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "dac050f8a061a08b",
-          "bytes": 171356
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "6f12a709ba7bea0c",
-          "bytes": 230624
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "339e99179f60634e",
-          "bytes": 121643
-        },
-        {
-          "path": "photos/ph06.jpg",
-          "sha256": "77c1be51c11ec557",
-          "bytes": 217427
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "ac6ed3a85c9fa306",
-          "bytes": 4107
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "01a8f165fffe4f5c",
-          "bytes": 1343
+          "sha256": "342653b938f0bdd1",
+          "bytes": 1380
         },
         {
           "path": "queries_gold.jsonl",
@@ -507,9 +422,9 @@
     },
     "case03": {
       "path": "data/observations/case03",
-      "snapshot_id": "case-791139b544e6",
-      "files": 30,
-      "bytes": 4976902,
+      "snapshot_id": "case-b98e60e6ec0e",
+      "files": 23,
+      "bytes": 3978072,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -619,43 +534,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "82c79f81d2983174",
-          "bytes": 2086
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "6c5cf00f3ac97478",
-          "bytes": 306907
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "ca69d603f1ce31a7",
-          "bytes": 121166
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "e5ec087e7e1731ba",
-          "bytes": 139342
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "f3ca5264e3a7c785",
-          "bytes": 224042
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "11b8c5d52c8f8f84",
-          "bytes": 202783
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "6ff68f2f6055c38e",
-          "bytes": 3392
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "528ca9a9996cf547",
-          "bytes": 1127
+          "sha256": "1bb55fc058bf1791",
+          "bytes": 2015
         },
         {
           "path": "queries_gold.jsonl",
@@ -671,9 +551,9 @@
     },
     "case04": {
       "path": "data/observations/case04",
-      "snapshot_id": "case-a495b8d7f7d2",
-      "files": 21,
-      "bytes": 2466602,
+      "snapshot_id": "case-3d0221beb0f5",
+      "files": 15,
+      "bytes": 1732310,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -743,38 +623,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "607390664f3dd259",
-          "bytes": 1590
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "0bf13ea04c8f56f1",
-          "bytes": 159291
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "f39a3391a4bfed71",
-          "bytes": 188182
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "318f1a126c98ff66",
-          "bytes": 268567
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "4dc374cb7a38aed4",
-          "bytes": 114545
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "204214fe692ea3b3",
-          "bytes": 2784
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "b2f5375e60987d00",
-          "bytes": 837
+          "sha256": "d1adb33177761dc4",
+          "bytes": 1504
         },
         {
           "path": "queries_gold.jsonl",
@@ -790,9 +640,9 @@
     },
     "case05": {
       "path": "data/observations/case05",
-      "snapshot_id": "case-04dab085ade7",
-      "files": 29,
-      "bytes": 6126816,
+      "snapshot_id": "case-00ba4a5aa794",
+      "files": 22,
+      "bytes": 5049692,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -897,43 +747,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "5204d5813b3540f9",
-          "bytes": 1775
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "bf1750b9809c7dc6",
-          "bytes": 307480
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "60769dbe69a13bfb",
-          "bytes": 211897
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "de8b6e9891ce3371",
-          "bytes": 210408
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "1d100512057ef0cc",
-          "bytes": 161695
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "b6e72cba6b6c5861",
-          "bytes": 181009
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "4108ef8c149d530d",
-          "bytes": 3496
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "2d7d70be09dd4087",
-          "bytes": 1050
+          "sha256": "2ef6cc258c226112",
+          "bytes": 1686
         },
         {
           "path": "queries_gold.jsonl",
@@ -949,9 +764,9 @@
     },
     "case06": {
       "path": "data/observations/case06",
-      "snapshot_id": "case-4504bc8ec19f",
-      "files": 23,
-      "bytes": 2408357,
+      "snapshot_id": "case-4b9d64b4663a",
+      "files": 17,
+      "bytes": 1691158,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1031,38 +846,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "d9a34ccbeeafa895",
-          "bytes": 1743
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "d0c71d9a47e63e44",
-          "bytes": 248817
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "56eb86e859f072eb",
-          "bytes": 121344
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "ac9879096d434ed5",
-          "bytes": 134344
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "ed96aebb4ff01c7a",
-          "bytes": 209092
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "70e55ec446edd60a",
-          "bytes": 2671
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "b3c1d3894f57e874",
-          "bytes": 848
+          "sha256": "f7b770e0ad5c6e63",
+          "bytes": 1660
         },
         {
           "path": "queries_gold.jsonl",
@@ -1078,9 +863,9 @@
     },
     "case07": {
       "path": "data/observations/case07",
-      "snapshot_id": "case-16de5e8d5c99",
-      "files": 23,
-      "bytes": 2567218,
+      "snapshot_id": "case-bf17c0cf3b94",
+      "files": 16,
+      "bytes": 1800425,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1155,43 +940,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "27acdf3b32db59ea",
-          "bytes": 1759
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "435ef5ed6e09ecf8",
-          "bytes": 193780
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "b95e719b0b5f33ea",
-          "bytes": 152583
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "4250649b54659eea",
-          "bytes": 144005
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "e0f685ddf1a1ca2d",
-          "bytes": 132820
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "09a0cc7464d801ce",
-          "bytes": 138937
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "9e5c5a880ca663a6",
-          "bytes": 3494
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "ccd5c2ba0bb79b62",
-          "bytes": 1095
+          "sha256": "9c58620c7227a45f",
+          "bytes": 1680
         },
         {
           "path": "queries_gold.jsonl",
@@ -1207,9 +957,9 @@
     },
     "case08": {
       "path": "data/observations/case08",
-      "snapshot_id": "case-77f5f11efbf1",
-      "files": 26,
-      "bytes": 3832742,
+      "snapshot_id": "case-4e0f3785fa2a",
+      "files": 19,
+      "bytes": 2827369,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1299,43 +1049,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "6ce1999f5041ea51",
-          "bytes": 1687
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "4f7de7dba354c11a",
-          "bytes": 223329
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "83b5f221380029b5",
-          "bytes": 230397
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "bdaae3e547c198ad",
-          "bytes": 189102
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "6548fe1fb7ee26f8",
-          "bytes": 214405
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "81128aee07a8c8bd",
-          "bytes": 143560
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "3c47ce020ff5650b",
-          "bytes": 3363
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "9aeb34f1c392a57d",
-          "bytes": 1123
+          "sha256": "3c49e378766c9789",
+          "bytes": 1593
         },
         {
           "path": "queries_gold.jsonl",
@@ -1351,9 +1066,9 @@
     },
     "case09": {
       "path": "data/observations/case09",
-      "snapshot_id": "case-da4f676b13ac",
-      "files": 25,
-      "bytes": 3379503,
+      "snapshot_id": "case-cb8cd8276f5e",
+      "files": 18,
+      "bytes": 2538249,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1438,43 +1153,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "850ddf80a53e045d",
-          "bytes": 1797
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "d67a65644f2931ed",
-          "bytes": 267595
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "6a6199ae992f4740",
-          "bytes": 164668
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "9d03e0804d3baa0e",
-          "bytes": 112348
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "ee28a69dd44e2ad1",
-          "bytes": 158586
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "37ef01d6a9984b07",
-          "bytes": 133350
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "80fe7fe8de490926",
-          "bytes": 3548
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "24e3310b502d7a4d",
-          "bytes": 1087
+          "sha256": "513ec93648afbc51",
+          "bytes": 1725
         },
         {
           "path": "queries_gold.jsonl",
@@ -1490,9 +1170,9 @@
     },
     "case10": {
       "path": "data/observations/case10",
-      "snapshot_id": "case-2ad2fce90d32",
-      "files": 31,
-      "bytes": 4385044,
+      "snapshot_id": "case-9b91d5ae49c3",
+      "files": 24,
+      "bytes": 3407889,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1607,43 +1287,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "83ecd153a88d5651",
-          "bytes": 1781
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "ae2a22d9e3bd81cf",
-          "bytes": 236998
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "741f79c71d7af296",
-          "bytes": 149635
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "3053aec0d0ce633b",
-          "bytes": 153849
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "a0332f1fde476db8",
-          "bytes": 270521
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "aff2f158c7f5ee27",
-          "bytes": 161982
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "82413607fecea56c",
-          "bytes": 3138
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "4096dde9f53f867f",
-          "bytes": 957
+          "sha256": "a0bd837e1a28427c",
+          "bytes": 1706
         },
         {
           "path": "queries_gold.jsonl",
@@ -1659,9 +1304,9 @@
     },
     "case11": {
       "path": "data/observations/case11",
-      "snapshot_id": "case-0079b04c6a04",
-      "files": 14,
-      "bytes": 888266,
+      "snapshot_id": "case-1cc0621b1a77",
+      "files": 7,
+      "bytes": 58875,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1690,43 +1335,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "61080fc014cd37da",
-          "bytes": 1863
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "2c850d0a9bdff3a1",
-          "bytes": 177540
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "e3f8402bd13a84a5",
-          "bytes": 184955
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "912749feb2796edb",
-          "bytes": 144795
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "2e3337fbc05d147a",
-          "bytes": 107115
-        },
-        {
-          "path": "photos/ph05.jpg",
-          "sha256": "b54de2918cc7ad62",
-          "bytes": 210549
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "11c77020c887e193",
-          "bytes": 3276
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "24495b0c4084b53e",
-          "bytes": 1074
+          "sha256": "89eef0aed4c87a35",
+          "bytes": 1776
         },
         {
           "path": "queries_gold.jsonl",
@@ -1742,9 +1352,9 @@
     },
     "case12": {
       "path": "data/observations/case12",
-      "snapshot_id": "case-6cef58a73b8b",
-      "files": 13,
-      "bytes": 858969,
+      "snapshot_id": "case-653e327b8bc1",
+      "files": 7,
+      "bytes": 47192,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1773,38 +1383,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "912108effb5801d1",
-          "bytes": 1728
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "5ddc13b8d1c308f5",
-          "bytes": 261499
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "a224672d8c485133",
-          "bytes": 132981
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "16ad179c26e2b9b3",
-          "bytes": 178609
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "d269daf41cfcdaa1",
-          "bytes": 235114
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "f7dca8f5b56ad4b9",
-          "bytes": 2674
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "0cfe78f3913ec6f7",
-          "bytes": 815
+          "sha256": "3efc0ce520bd9a54",
+          "bytes": 1643
         },
         {
           "path": "queries_gold.jsonl",
@@ -1820,9 +1400,9 @@
     },
     "case13": {
       "path": "data/observations/case13",
-      "snapshot_id": "case-a803e659d8e9",
-      "files": 13,
-      "bytes": 886034,
+      "snapshot_id": "case-a82e53b3799d",
+      "files": 7,
+      "bytes": 47633,
       "consumed_by": [
         "api-service: case-ingest (SEED_CASE)",
         "tools/evaluate_case.py",
@@ -1851,38 +1431,8 @@
         },
         {
           "path": "pet_profile.json",
-          "sha256": "cc0a6cc71cd811ce",
-          "bytes": 1850
-        },
-        {
-          "path": "photos/ph01.jpg",
-          "sha256": "2b572ab1077bfab7",
-          "bytes": 318565
-        },
-        {
-          "path": "photos/ph02.jpg",
-          "sha256": "f6b93a5249f649bf",
-          "bytes": 134162
-        },
-        {
-          "path": "photos/ph03.jpg",
-          "sha256": "87d6a0a24b7dc417",
-          "bytes": 216614
-        },
-        {
-          "path": "photos/ph04.jpg",
-          "sha256": "53914d30e23bbd7d",
-          "bytes": 165262
-        },
-        {
-          "path": "photos_manifest.jsonl",
-          "sha256": "b75f6bfd83a7b45c",
-          "bytes": 2832
-        },
-        {
-          "path": "photos_spec.jsonl",
-          "sha256": "adbb0a2ea522ec66",
-          "bytes": 890
+          "sha256": "ea3bc7d5f79c561f",
+          "bytes": 1774
         },
         {
           "path": "queries_gold.jsonl",

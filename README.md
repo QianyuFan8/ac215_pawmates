@@ -416,8 +416,6 @@ changed the event since the proposal was made, applying it is a 409 (discarding 
 | POST | `/api/invites/accept` | join a pet with a code |
 | POST | `/api/pets/{pet_id}/observations/text` | a typed note → Record & Reconcile agent → decision for each fact (editor) |
 | POST | `/api/pets/{pet_id}/observations/audio` | a voice note (multipart `file`) → Cloud Storage → Speech-to-Text → agent (editor) |
-| POST, GET, DELETE | `/api/pets/{pet_id}/photos[/{image_id}]` | stage a photo (EXIF stripped, resized), fetch it or its `?size=thumb`, remove an unsent one; sent with a note via `photo_ids` |
-| POST, DELETE | `/api/pets/{pet_id}/photo` | the pet's profile photo; without one the app draws an avatar from the name and species (editor) |
 | GET | `/api/pets/{pet_id}/pending` | questions and confirmations, with who wrote the note and `can_resolve` for the caller |
 | POST | `/api/pets/{pet_id}/pending/{pending_id}` | answer one: `confirm`, `discard`, `keep_existing`, `use_new`, `mark_uncertain` |
 | GET | `/api/pets/{pet_id}/timeline` | confirmed events, newest first, each with the notes and authors it came from (`limit`, `offset`) |

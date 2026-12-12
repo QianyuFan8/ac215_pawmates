@@ -17,9 +17,9 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
-from . import conditions, config, llm, obs, photos, storage
+from . import conditions, config, llm, obs, storage
 from .agent.timeparse import when_text
 from .db import J, q
 
@@ -74,9 +74,7 @@ def collect(pet_id: str, start: date, end: date) -> dict:
                     FROM messages m JOIN users u ON u.user_id = m.user_id
                          LEFT JOIN pet_caregivers c ON c.pet_id = m.pet_id AND c.user_id = m.user_id
                     WHERE m.message_id = ANY(%s) ORDER BY m.submitted_at""", (cited,)) if cited else []
-    # photos sent with those notes: shown under the observations they support, embedded in the PDF's Evidence
-    return {"pet": pet, "events": events, "pending": pending, "messages": messages, "start": start, "end": end,
-            "photos": photos.by_message(cited)}
+    return {"pet": pet, "events": events, "pending": pending, "messages": messages, "start": start, "end": end}
 
 
 def _names(names: list[str]) -> str:
@@ -100,9 +98,6 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
                 s += f" _(revised {e['current_version'] - 1}x)_"
             if len(e.get("reporters") or []) > 1:
                 s += f" _(reported by {_names(e['reporters'])})_"
-            n_photos = sum(len(d.get("photos", {}).get(m, [])) for m in e["msgs"])
-            if n_photos:
-                s += f" _({n_photos} photo{'' if n_photos == 1 else 's'})_"
             lines.append(s)
             evidence[e["event_id"]] = e["msgs"]
     unc = [e for e in d["events"] if e.get("uncertain_fields")] + []
@@ -220,20 +215,19 @@ def build(pet_id: str, start: date, end: date) -> dict:
           f"## Summary\n{summary}\n\n{facts}\n\n_Caregiver-reported observations; not a diagnosis. "
           f"Bracketed ids link to the original voice notes._")
     rid = "rp_" + uuid.uuid4().hex[:8]
-    pdf = render_pdf(md, d["messages"], d["photos"])
-    photo_ids = {m: [p["image_id"] for p in ps] for m, ps in d["photos"].items()}
+    pdf = render_pdf(md, d["messages"])
     key = f"reports/pets/{pet_id}/{rid}.pdf"
     storage.put_bytes(config.GCS_BUCKET_FILES, key, pdf, "application/pdf")
     q("""INSERT INTO reports(report_id, pet_id, period_start, period_end, summary_md, evidence_map, pdf_bucket, pdf_key)
-         VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (rid, pet_id, start, end, md, J({**evidence, "_photos": photo_ids}), config.GCS_BUCKET_FILES, key))
-    return {"report_id": rid, "markdown": md, "evidence": evidence, "photos": photo_ids, "pdf_key": key}
+         VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (rid, pet_id, start, end, md, J(evidence), config.GCS_BUCKET_FILES, key))
+    return {"report_id": rid, "markdown": md, "evidence": evidence, "pdf_key": key}
 
 
 def _xml_escape(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def evidence_markdown(messages: list[dict], photos_by_msg: dict | None = None) -> str:
+def evidence_markdown(messages: list[dict]) -> str:
     """An appendix carrying the note behind every [m..] marker.
 
     The PDF leaves the app - it goes to a vet, by email or on paper - so a citation that only works
@@ -250,39 +244,11 @@ def evidence_markdown(messages: list[dict], photos_by_msg: dict | None = None) -
         lines.append(f"ANCHOR:{m['message_id']}|{who}{m['submitted_at'].astimezone(config.TZ):%a %-d %b, %-I:%M %p} "
                      f"- {kind}{conf}")
         lines.append(f'> {(m["transcript"] or "(no transcript)").strip()}')
-        if (photos_by_msg or {}).get(m["message_id"]):
-            lines.append(f"PHOTOS:{m['message_id']}")
         lines.append("")
     return "\n".join(lines)
 
 
-PHOTO_W = 2.1 * inch
-
-
-def _photo_cell(p: dict, style):
-    """One photo with its time under it; the thumbnail (400 px) is sharp enough at this size and keeps the PDF small.
-    A photo that cannot be read becomes a note, never a failed report."""
-    when = p.get("captured_at") or p.get("uploaded_at")
-    label = f"{'taken' if p.get('captured_at') else 'sent'} {when.astimezone(config.TZ):%a %-d %b, %-I:%M %p}" if when else ""
-    try:
-        data = storage.get_bytes(p["bucket"], p["thumb_key"])
-        w, h = p.get("width") or 4, p.get("height") or 3
-        img = Image(io.BytesIO(data), width=PHOTO_W, height=PHOTO_W * h / w)
-    except Exception as e:
-        obs.event("report_photo_missing", logging.WARNING, image_id=p.get("image_id"), error=type(e).__name__)
-        return [Paragraph("(photo unavailable)", style)]
-    return [img, Paragraph(label, style)]
-
-
-def _photo_row(ps: list[dict], style) -> Table:
-    t = Table([[_photo_cell(p, style) for p in ps[i:i + 3]] for i in range(0, len(ps), 3)],
-              colWidths=[PHOTO_W + 8] * min(3, len(ps)), hAlign="LEFT")
-    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                           ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
-    return t
-
-
-def render_pdf(md: str, messages: list[dict] | None = None, photos_by_msg: dict | None = None) -> bytes:
+def render_pdf(md: str, messages: list[dict] | None = None) -> bytes:
     ss = getSampleStyleSheet()
     quote = ParagraphStyle("quote", parent=ss["Normal"], leftIndent=14, textColor=colors.HexColor("#333333"),
                            spaceBefore=2, spaceAfter=8, fontName="Helvetica-Oblique")
@@ -290,8 +256,7 @@ def render_pdf(md: str, messages: list[dict] | None = None, photos_by_msg: dict 
     doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=0.8 * inch, rightMargin=0.8 * inch, topMargin=0.7 * inch,
                             title="Visit report", author="BetterPaws")
     flow = []
-    caption = ParagraphStyle("caption", parent=ss["Normal"], fontSize=7, textColor=colors.HexColor("#6b7b75"))
-    for line in (md + evidence_markdown(messages or [], photos_by_msg)).splitlines():
+    for line in (md + evidence_markdown(messages or [])).splitlines():
         if not line.strip():
             flow.append(Spacer(1, 6)); continue
         html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", line)
@@ -299,9 +264,6 @@ def render_pdf(md: str, messages: list[dict] | None = None, photos_by_msg: dict 
         # [m01] jumps to the matching entry in the Evidence appendix, inside the PDF, with no server needed
         html = re.sub(r"\[(m[\w-]+)\]",
                       r'<link href="#\1" color="#2a7f62"><font size="8">[\1]</font></link>', html)
-        if line.startswith("PHOTOS:"):
-            flow.append(_photo_row((photos_by_msg or {}).get(line[len("PHOTOS:"):], []), caption))
-            continue
         if line.startswith("ANCHOR:"):
             mid, _, label = line[len("ANCHOR:"):].partition("|")
             flow.append(Paragraph(f'<a name="{mid}"/><b>[{mid}]</b> <font size="8" color="#6b7b75">'

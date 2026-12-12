@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .. import config, obs, photos, storage, stt
+from .. import config, obs, storage, stt
 from ..access import PetAccess, active, can_resolve, check, pet_role
 from ..agent import pipeline
 from ..agent.pg_store import PgStore
@@ -97,10 +97,8 @@ def _check_reply_to(pet_id: str, reply_to: str | None):
 
 
 @router.post("/observations/audio")
-async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(None),
-                     photo_ids: str | None = Form(None), acc: PetAccess = editor):
+async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(None), acc: PetAccess = editor):
     _check_reply_to(acc.pet_id, reply_to)
-    pids = photos.check_attachable(acc.pet_id, acc.user_id, (photo_ids or "").split(","))
     data = await file.read()
     mid = "msg_" + uuid.uuid4().hex[:8]
     now = datetime.now(config.TZ)
@@ -119,8 +117,7 @@ async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(N
               confidence=asr.get("confidence"), low_confidence_words=len(asr.get("low_confidence_words", [])))
     save_message(mid, acc.pet_id, now, "audio", asr["text"], aid, reply_to, asr.get("model"), asr.get("confidence"),
                  user_id=acc.user_id)
-    photos.attach(mid, acc.pet_id, acc.user_id, pids)
-    head = {"transcript": asr["text"], "low_confidence_words": asr.get("low_confidence_words", []), "photos": pids}
+    head = {"transcript": asr["text"], "low_confidence_words": asr.get("low_confidence_words", [])}
     held = None if reply_to else _hold_for_wrong_pet(acc, mid, asr["text"])
     if held:
         return {**head, **held}
@@ -131,21 +128,18 @@ async def post_audio(file: UploadFile = File(...), reply_to: str | None = Form(N
 class TextIn(BaseModel):
     text: str
     reply_to: str | None = None
-    photo_ids: list[str] = []         # staged photos (POST /photos) to send with this note
 
 
 @router.post("/observations/text")
 def post_text(body: TextIn, acc: PetAccess = editor):
     _check_reply_to(acc.pet_id, body.reply_to)
-    pids = photos.check_attachable(acc.pet_id, acc.user_id, body.photo_ids)
     mid = "msg_" + uuid.uuid4().hex[:8]
     now = datetime.now(config.TZ)
     save_message(mid, acc.pet_id, now, "text", body.text, reply_to=body.reply_to, user_id=acc.user_id)
-    photos.attach(mid, acc.pet_id, acc.user_id, pids)
     held = None if body.reply_to else _hold_for_wrong_pet(acc, mid, body.text)
     if held:
-        return {"transcript": body.text, "photos": pids, **held}
-    return {"transcript": body.text, "photos": pids, **run_agent(mid, acc.pet_id, body.text, now, body.reply_to, user_id=acc.user_id,
+        return {"transcript": body.text, **held}
+    return {"transcript": body.text, **run_agent(mid, acc.pet_id, body.text, now, body.reply_to, user_id=acc.user_id,
                                                     author_name=acc.user["display_name"])}
 
 
@@ -167,7 +161,6 @@ def process_held(message_id: str, body: ProcessIn, acc: PetAccess = editor):
     if body.to_pet_id and body.to_pet_id != acc.pet_id:
         target = check(body.to_pet_id, acc.user, "editor")
         q("UPDATE messages SET pet_id=%s, reply_to=NULL WHERE message_id=%s", (target.pet_id, message_id))
-        q("UPDATE image_files SET pet_id=%s WHERE message_id=%s", (target.pet_id, message_id))   # photos go with it
     obs.event("wrong_pet_resolved", moved=target is not acc)
     return {"transcript": m["transcript"], "pet_id": target.pet_id,
             **run_agent(message_id, target.pet_id, m["transcript"], m["submitted_at"], None, modality=m["modality"],
@@ -219,10 +212,7 @@ def timeline(limit: int = 50, offset: int = 0, acc: PetAccess = viewer):
                        e.attributes, e.uncertain_fields, e.current_version,
                        json_agg(json_build_object('message_id', ev.message_id, 'relation', ev.relation,
                                                   'user_id', m.user_id, 'author', u.display_name)
-                                ORDER BY m.submitted_at) AS evidence,
-                       COALESCE((SELECT json_agg(i.image_id ORDER BY i.uploaded_at, i.image_id)
-                                 FROM event_evidence ev2 JOIN image_files i ON i.message_id = ev2.message_id
-                                 WHERE ev2.event_id = e.event_id), '[]') AS photos
+                                ORDER BY m.submitted_at) AS evidence
                 FROM events e JOIN event_evidence ev USING (event_id)
                      JOIN messages m ON m.message_id = ev.message_id JOIN users u ON u.user_id = m.user_id
                 WHERE e.pet_id=%s AND e.status='confirmed'
@@ -243,9 +233,7 @@ def versions(event_id: str, acc: PetAccess = viewer):
 @router.get("/messages")
 def messages(limit: int = 50, acc: PetAccess = viewer):
     return q("""SELECT m.message_id, m.submitted_at, m.modality, m.transcript, m.status, m.reply_to, a.object_key,
-                       m.user_id, u.display_name AS author,
-                       COALESCE((SELECT json_agg(i.image_id ORDER BY i.uploaded_at, i.image_id) FROM image_files i
-                                 WHERE i.message_id = m.message_id), '[]') AS photos
+                       m.user_id, u.display_name AS author
                 FROM messages m LEFT JOIN audio_files a USING (audio_id) JOIN users u ON u.user_id = m.user_id
                 WHERE m.pet_id=%s ORDER BY m.submitted_at DESC LIMIT %s""", (acc.pet_id, limit))
 
@@ -254,9 +242,7 @@ def messages(limit: int = 50, acc: PetAccess = viewer):
 def message(message_id: str, acc: PetAccess = viewer):
     """One message for the evidence view: who said what, when, and whether there is audio to play."""
     r = q("""SELECT m.message_id, m.submitted_at, m.modality, m.transcript, m.status, m.reply_to,
-                    m.audio_id IS NOT NULL AS has_audio, m.user_id, u.display_name AS author, c.relation,
-                    COALESCE((SELECT json_agg(i.image_id ORDER BY i.uploaded_at, i.image_id) FROM image_files i
-                                 WHERE i.message_id = m.message_id), '[]') AS photos
+                    m.audio_id IS NOT NULL AS has_audio, m.user_id, u.display_name AS author, c.relation
              FROM messages m JOIN users u ON u.user_id = m.user_id
                   LEFT JOIN pet_caregivers c ON c.pet_id = m.pet_id AND c.user_id = m.user_id
              WHERE m.message_id=%s AND m.pet_id=%s""", (message_id, acc.pet_id), one=True)
@@ -276,35 +262,3 @@ def message_audio(message_id: str, acc: PetAccess = viewer):
     if not r:
         raise HTTPException(404)
     return Response(storage.get_bytes(r["bucket"], r["object_key"]), media_type=r["content_type"])
-
-
-# ---------------- photos ----------------
-@router.post("/photos", status_code=201)
-async def upload_photo(file: UploadFile = File(...), acc: PetAccess = editor):
-    """Stage a photo: stored now, attached when the note it goes with is sent (photo_ids on /observations/*)."""
-    row = photos.store(acc.pet_id, acc.user_id, await file.read())
-    obs.event("photo_upload", kind="observation", has_capture_time=bool(row["captured_at"]))
-    return row
-
-
-@router.get("/photos/{image_id}")
-def get_photo(image_id: str, size: str = "full", acc: PetAccess = viewer):
-    """Streams a photo or its thumbnail through the API (buckets stay private, no signed URLs). Stored photos
-    never change, so the browser may keep them for a day."""
-    r = q("SELECT bucket, object_key, thumb_key FROM image_files WHERE image_id=%s AND pet_id=%s",
-          (image_id, acc.pet_id), one=True)
-    if not r:
-        raise HTTPException(404, "photo not found")
-    key = r["thumb_key"] if size == "thumb" else r["object_key"]
-    return Response(storage.get_bytes(r["bucket"], key), media_type="image/jpeg",
-                    headers={"Cache-Control": "private, max-age=86400"})
-
-
-@router.delete("/photos/{image_id}", status_code=204)
-def delete_photo(image_id: str, acc: PetAccess = editor):
-    """Remove a staged photo before it is sent. A photo already sent with a note is evidence and stays."""
-    r = q("""DELETE FROM image_files WHERE image_id=%s AND pet_id=%s AND uploaded_by=%s AND message_id IS NULL
-             AND kind='observation' RETURNING image_id""", (image_id, acc.pet_id, acc.user_id), one=True)
-    if not r:
-        raise HTTPException(409, "only your own photos that were not sent yet can be removed")
-    return Response(status_code=204)
