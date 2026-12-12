@@ -119,6 +119,11 @@ button:disabled, .btn[aria-disabled="true"] { opacity:.5; cursor:not-allowed; }
 input, select, textarea { width:100%; min-height:44px; padding:9px 12px; border:1px solid var(--line); border-radius:12px;
                           background:var(--card); color:var(--ink); font:inherit; min-width:0; }
 textarea { min-height:70px; resize:vertical; }
+/* iPhone Safari zooms the page into any form field whose text is under 16px the moment it is focused (opening
+   Add a pet / Join focuses the first field, so the sheet jumped in). On touch screens every field is 16px;
+   `!important` because some fields set a smaller size of their own (select.role, the composer). Zoom itself
+   stays enabled in the viewport tag: people who need to pinch-zoom still can. */
+@media (pointer: coarse) { input, select, textarea { font-size:max(16px, 1em) !important; } }
 label.field, div.field { display:block; font-size:13px; color:var(--muted); margin:8px 0 2px; }
 select.role { width:auto; min-height:36px; padding:4px 28px 4px 12px; border-radius:10px; font-weight:700; font-size:14px;
               background:var(--card); color:var(--ink); }
