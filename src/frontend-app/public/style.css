@@ -210,7 +210,12 @@ button.li.tap > svg:last-child { color:var(--muted); width:18px; height:18px; ma
 .cs_dates input[type=date] { -webkit-appearance:none; appearance:none; display:block; min-width:0; text-align:left; }
 .cs_presets { display:flex; gap:6px; flex-wrap:wrap; }
 .cs_presets .chip { min-height:32px; padding:2px 12px; font-size:13px; font-weight:700; border-radius:999px; background:var(--surface); color:var(--primary-dark); border:1px solid var(--line); }
-#carersheet:focus { outline:none; }
+#carersheet:focus, #accesssheet:focus { outline:none; }
+/* "Your access": label / value rows */
+.facts { display:flex; flex-direction:column; gap:10px; margin:10px 0 6px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+.facts > div { display:grid; grid-template-columns:72px 1fr; column-gap:10px; align-items:baseline; }
+.facts > div > .small { grid-column:2; }
+.access-note { margin:12px 0 0; }
 /* Record: the pet switcher, like Home's (avatar, name, chevron; the select is invisible on top) */
 .petpick { position:relative; display:inline-flex; align-items:center; gap:8px; padding:4px 12px 4px 4px; border:1px solid var(--line);
            border-radius:999px; background:var(--card); cursor:pointer; max-width:100%; }
