@@ -26,10 +26,13 @@
 #   status     list the deployed services and jobs with their image tags
 #   cleanup    delete the services and jobs and stop Cloud SQL (asks first)
 #   first      = build chroma rag api frontend seed urls ready_gate smoke
-#   all        = build chroma rag api frontend urls ready_gate smoke
+#   all        = build chroma rag migrate_check api frontend urls ready_gate smoke
 #
-# `migrate` is NOT part of `all` or `first`: a deployment checks the schema, it never changes it. If
-# ready_gate reports "schema": "behind", run `migrate` yourself and then re-run `all`.
+# `migrate` is NOT part of `all` or `first`: a deployment checks the schema, it never changes it. `all` runs
+# migrate_check BEFORE `api`, so a database that is behind stops the deploy while the old bp-api revision
+# still serves; run `migrate` yourself and then re-run `all`. (ready_gate, after `api`, would only notice once
+# the new revision already had the traffic.) `first` has no migrate_check: on a fresh database `seed` creates
+# the schema.
 #
 # Settings (environment variables): PROJECT_ID REGION TAG SEED_CASE SEED_USE_ASR SEED_RESET (1 = replay the case from scratch)
 #   GOOGLE_CLIENT_ID  OAuth web client id for Sign in with Google (DEPLOY.md "Sign in with Google"); set = AUTH_MODE=google
@@ -177,7 +180,19 @@ migrate_check() {
     --set-cloudsql-instances="$CLOUDSQL" \
     --set-env-vars="$(api_env)" \
     --set-secrets="DATABASE_URL=betterpaws-db-url:latest"
-  $G run jobs execute betterpaws-migrate-check --region="$REGION" --wait
+  if ! $G run jobs execute betterpaws-migrate-check --region="$REGION" --wait; then
+    cat <<'MSG'
+
+   The database is behind this code (or the check could not run; the job's log says which). Nothing has
+   been deployed past this point, so the running bp-api revision is untouched. Apply the migrations
+   explicitly, then deploy again:
+
+       bash src/deployment/deploy_cloudrun.sh migrate
+       bash src/deployment/deploy_cloudrun.sh all
+
+MSG
+    return 1
+  fi
 }
 
 seed() {
@@ -288,7 +303,7 @@ STEPS=()
 for a in "$@"; do
   case "$a" in
     first) STEPS+=(build chroma rag api frontend seed urls ready_gate smoke) ;;
-    all) STEPS+=(build chroma rag api frontend urls ready_gate smoke) ;;
+    all) STEPS+=(build chroma rag migrate_check api frontend urls ready_gate smoke) ;;
     build|chroma|rag|kb|api|frontend|migrate|migrate_check|ready_gate|seed|urls|smoke|status|cleanup) STEPS+=("$a") ;;
     *) echo "unknown step: $a" >&2; usage ;;
   esac
