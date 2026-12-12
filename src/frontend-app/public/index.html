@@ -147,32 +147,51 @@
   <div id="convlist"></div>
   <div class="center"><button id="moreconv" class="ghost sm hidden">Load more</button></div>
 </dialog>
-<dialog id="settingssheet" class="sheet" aria-label="Settings">
+<dialog id="settingssheet" class="sheet" aria-label="Settings" tabindex="-1">
   <div class="shead"><h2>Settings</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
   <label class="field" for="usersel">Signed in as</label>
   <div class="row"><select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select><span id="whoami" class="hidden"></span>
     <button id="signout" class="ghost sm hidden">Sign out</button></div>
   <label class="field" for="petsel">Pet</label>
   <select id="petsel" aria-label="Pet" class="hidden"></select>
-  <details id="joinbox"><summary>Join a pet with a code</summary>
-    <div class="row"><input id="joincode" placeholder="ABCD-EFGH" autocomplete="off" style="flex:1;width:auto"><button id="joinbtn">Join</button></div>
-    <div class="small muted">The pet's owner creates the code under Manage Access.</div>
-  </details>
-  <details id="addbox"><summary>Add a pet</summary>
-    <label class="field" for="newname">Name</label><input id="newname" placeholder="Name">
-    <label class="field" for="newbreed">Breed (optional)</label><input id="newbreed" placeholder="Breed">
-    <label class="field" for="newborn">Born</label><input type="date" id="newborn">
-    <label class="field" for="newphoto">Photo (optional)</label>
-    <input type="file" id="newphoto" accept="image/jpeg,image/png,image/webp">
-    <div id="newconds" class="conds small"></div>
-    <div class="row" style="margin-top:8px"><button id="addpet">Add pet</button></div>
-  </details>
+  <!-- each opens its own sheet, so Settings stays one screen long -->
+  <div class="setlist">
+    <button id="openadd" class="rowbtn white"><span data-icon="plus"></span><span class="grow">Add a pet</span><span data-icon="chevR"></span></button>
+    <button id="openjoin" class="rowbtn white"><span data-icon="userplus"></span><span class="grow">Join a pet with a code</span><span data-icon="chevR"></span></button>
+  </div>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
 </dialog>
 <!-- evidence: the caregiver message behind a citation -->
 <dialog id="evidence" class="sheet" aria-label="Source"></dialog>
 <dialog id="previewdlg" class="full" aria-label="Report preview"></dialog>
 <dialog id="confirmdlg" class="modal"></dialog>
+<!-- add a pet, or (owner) edit its details: the same form -->
+<dialog id="petformsheet" class="sheet" aria-labelledby="pf_title" tabindex="-1">
+  <div class="shead"><h2 id="pf_title">Add a pet</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+  <form id="petform" class="petform" novalidate>
+    <label class="field" for="pf_name">Name</label><input id="pf_name" maxlength="60" autocomplete="off">
+    <div class="grid2">
+      <div><label class="field" for="pf_sex">Sex</label>
+        <select id="pf_sex"><option value="">Not set</option><option>female (spayed)</option><option>female (intact)</option>
+          <option>male (neutered)</option><option>male (intact)</option></select></div>
+      <div><label class="field" for="pf_born">Born</label><input type="date" id="pf_born"></div>
+    </div>
+    <label class="field" for="pf_breed">Breed (optional)</label><input id="pf_breed" maxlength="80">
+    <div class="field">Conditions</div><div id="pf_conds" class="conds small"></div>
+    <label class="field" for="pf_plan">Care plan from the vet (optional)</label>
+    <textarea id="pf_plan" rows="4" placeholder="One instruction per line, for example:&#10;Renal diet, wet and dry&#10;Subcutaneous fluids 100 mL every other evening"></textarea>
+    <div class="small muted">One instruction per line. BetterPaws uses it to recognise this pet's medicines and routines in your notes.</div>
+    <div id="pf_photowrap"><label class="field" for="pf_photo">Photo (optional)</label>
+      <input type="file" id="pf_photo" accept="image/jpeg,image/png,image/webp"></div>
+    <button id="pf_save" type="submit" class="block" style="margin-top:16px">Add pet</button>
+  </form>
+</dialog>
+<dialog id="joinsheet" class="sheet" aria-label="Join a pet">
+  <div class="shead"><h2>Join a pet</h2><button class="iconbtn" data-close aria-label="Close" data-icon="x"></button></div>
+  <label class="field" for="joincode">Code from the pet's owner</label>
+  <div class="row"><input id="joincode" placeholder="ABCD-EFGH" autocomplete="off" style="flex:1;width:auto"><button id="joinbtn">Join</button></div>
+  <p class="small muted">The owner creates the code under Manage Access.</p>
+</dialog>
 <dialog id="petphotosheet" class="sheet" aria-label="Pet photo" tabindex="-1"></dialog>
 <dialog id="lightbox" class="lightbox" aria-label="Photo"></dialog>
 <input type="file" id="petphotoin" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="Choose a profile photo">
