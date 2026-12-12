@@ -303,17 +303,33 @@ let CARERS = [];
 // profile photo: tap the avatar. No photo yet -> straight to the file picker; otherwise change or remove.
 function petPhotoMenu(p) {
   if (!p.photo_id) { $("#petphotoin").click(); return; }
-  const dlg = $("#confirmdlg");
-  dlg.innerHTML = `<div class="center">${petAvatar(p, "lg")}</div><p class="center"><b>${esc(p.name)}'s photo</b></p>
-    <div class="row" style="justify-content:center"><button id="pp_change">Change photo</button>
-    <button id="pp_remove" class="ghost">Remove</button><button id="pp_cancel" class="ghost">Cancel</button></div>`;
+  // an action sheet: the photo large, then one full-width row per action; removing takes a second tap
+  const dlg = $("#petphotosheet");
+  dlg.innerHTML = `<div class="ppsheet">
+      <img class="pphoto" src="${photoUrl(p.photo_id, "full")}" alt="${esc(p.name)}'s photo">
+      <h2>${esc(p.name)}'s photo</h2>
+      <div class="ppactions">
+        <button type="button" id="pp_change" class="rowbtn white">${icon("camera")}<span class="grow">Choose a new photo</span></button>
+        <button type="button" id="pp_remove" class="rowbtn white danger">${icon("trash")}<span class="grow">Remove photo</span></button>
+      </div>
+      <button type="button" id="pp_cancel" class="plain block">Cancel</button>
+    </div>`;
   dlg.showModal();
+  dlg.focus();         // not the first button: a focus ring on "Choose a new photo" read as a selection
   $("#pp_cancel").onclick = () => dlg.close();
   $("#pp_change").onclick = () => { dlg.close(); $("#petphotoin").click(); };
-  $("#pp_remove").onclick = () => busy($("#pp_remove"), "Removing", async () => {
-    try { await api(P("/photo"), { method: "DELETE" }); PET.photo_id = null; dlg.close(); loadHome(); }
-    catch (e) { toast(e.message); }
-  });
+  $("#pp_remove").onclick = () => {
+    const b = $("#pp_remove");
+    if (!b.classList.contains("armed")) {
+      b.classList.add("armed");
+      b.querySelector(".grow").textContent = `Tap again to remove ${p.name}'s photo`;
+      return;
+    }
+    busy(b, "Removing", async () => {
+      try { await api(P("/photo"), { method: "DELETE" }); PET.photo_id = null; dlg.close(); loadHome(); }
+      catch (e) { toast(e.message); }
+    });
+  };
 }
 async function uploadPetPhoto(file, petId = PET.pet_id) {
   const fd = new FormData(); fd.append("file", file, file.name);
