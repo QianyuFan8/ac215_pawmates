@@ -40,8 +40,23 @@ const ICON_PATHS = {
   cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
   dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  // the logo's mark: sage toe beans and a coral heart for the pad (filled, not stroked)
+  pawheart: '<g stroke="none"><circle cx="5.6" cy="9.4" r="2.2" style="fill:var(--primary)"/><circle cx="9.6" cy="5.6" r="2.3" style="fill:var(--primary)"/>'
+    + '<circle cx="14.4" cy="5.6" r="2.3" style="fill:var(--primary)"/><circle cx="18.4" cy="9.4" r="2.2" style="fill:var(--primary)"/>'
+    + '<path d="M12 21.5c-4.6-3.1-6.6-5.6-5.6-8 .8-1.9 3.3-2.3 4.6-.4l1 1.3 1-1.3c1.3-1.9 3.8-1.5 4.6.4 1 2.4-1 4.9-5.6 8z" style="fill:var(--accent)"/></g>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+// Every sheet takes the focus itself when it opens. Left to the browser, the first focusable element (usually the
+// close x) gets it and a focus ring on opening reads as a selection. Code that wants a field focused (Join's
+// code, Add a pet's name) calls .focus() right after showModal, which still wins.
+{
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    showModal.call(this);
+    if (!this.hasAttribute("tabindex")) this.tabIndex = -1;
+    this.focus();
+  };
+}
 function paintIcons(root = document) {
   root.querySelectorAll("[data-icon]:not([data-painted])").forEach((el) => {
     el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));

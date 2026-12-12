@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#138A8A">
+<meta name="theme-color" content="#FCF4EC">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%233D7A5C'%3E%3Ccircle cx='5.6' cy='9.4' r='2.2'/%3E%3Ccircle cx='9.6' cy='5.6' r='2.3'/%3E%3Ccircle cx='14.4' cy='5.6' r='2.3'/%3E%3Ccircle cx='18.4' cy='9.4' r='2.2'/%3E%3C/g%3E%3Cpath fill='%23D9783F' d='M12 21.5c-4.6-3.1-6.6-5.6-5.6-8 .8-1.9 3.3-2.3 4.6-.4l1 1.3 1-1.3c1.3-1.9 3.8-1.5 4.6.4 1 2.4-1 4.9-5.6 8z'/%3E%3C/svg%3E">
 <title>BetterPaws</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,7 +13,8 @@
 
 <!-- sign in (AUTH_MODE=google): shown instead of the app when there is no session -->
 <section id="login" class="hidden">
-  <div class="logo" data-icon="paw" data-label="BetterPaws"></div>
+  <!-- the logo artwork carries the wordmark, so no separate .logo here -->
+  <img class="hero" src="brand/hero.webp" width="800" height="450" alt="BetterPaws: caregivers sharing one cat's care record">
   <div class="card center">
     <h2>Sign in to BetterPaws</h2>
     <p class="muted small">One health record for your cat, shared with everyone who cares for them.</p>
@@ -32,7 +34,7 @@
   <section id="home" class="tab active" aria-label="Home">
     <header class="hdr brand">
       <span></span>
-      <div class="logo" data-icon="paw" data-label="BetterPaws"></div>
+      <div class="logo" data-icon="pawheart" data-label="BetterPaws"></div>
       <button id="settingsbtn" class="iconbtn right" aria-label="Settings" data-icon="gear"></button>
     </header>
     <div class="card" id="profile"><div class="empty"><span class="spin"></span>Loading...</div></div>
