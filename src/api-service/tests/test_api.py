@@ -309,3 +309,58 @@ def test_geo_zip_outside_the_us_is_404_a_failed_lookup_502_a_bad_point_422(clien
     assert r.status_code == 502 and "ZIP" in r.json()["detail"]
     assert client.get("/api/geo/zip?lat=95&lon=0").status_code == 422
     assert client.get("/api/geo/zip?lat=42.36").status_code == 422
+
+
+# ---------------- newsletter: Bing News when Google News is rate-limited ----------------
+BING_RSS = """<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss">
+<channel><title>x</title>
+<item><title>Animal Rescue League of Boston hosts Home for the Holidays event</title>
+<link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=abc&amp;url=https%3a%2f%2fwww.wcvb.com%2farticle%2farl-holidays%2f1&amp;c=1</link>
+<description>Dedham shelter celebrates pets.</description><pubDate>Mon, 30 Nov 2026 09:31:00 GMT</pubDate>
+<News:Source>WCVB Channel 5 on MSN</News:Source><News:Image>http://www.bing.com/th?id=ONUT.3xd2Txje8zABa2hLnXpN0A&amp;pid=News</News:Image></item>
+<item><title>No picture, odd link</title><link>javascript:alert(1)</link><pubDate>Mon, 30 Nov 2026 09:31:00 GMT</pubDate>
+<News:Source>Somewhere</News:Source><News:Image>http://www.bing.com/th?id=../../etc&amp;pid=News</News:Image></item>
+</channel></rss>"""
+
+
+def test_bing_items_link_the_article_and_its_outlet():
+    import xml.etree.ElementTree as ET
+    a, b = misc._bing_items(ET.fromstring(BING_RSS), "animal shelter Boston MA", "Boston, MA")
+    assert a["link"] == "https://www.wcvb.com/article/arl-holidays/1"                 # the article, not Bing's click URL
+    assert a["source"] == "WCVB Channel 5 on MSN" and a["logo"] == "/api/newsletter/logo?domain=wcvb.com"
+    assert a["via"] == "bing" and "image" not in a                                  # Bing's pictures are not reliable
+    assert b["logo"] is None and b["link"] == "javascript:alert(1)"                 # kept as text, never fetched
+
+
+def test_news_falls_back_to_bing_and_stops_waiting_on_a_rate_limited_google(monkeypatch):
+    calls = []
+
+    def get(url, timeout=None, follow_redirects=None):
+        calls.append(url.split("/")[2])
+        req = httpx.Request("GET", url)
+        if "zippopotam" in url:
+            return httpx.Response(200, request=req, json={"places": [{"place name": "Boston", "state abbreviation": "MA", "state": "Massachusetts"}]})
+        if "news.google.com" in url:
+            raise httpx.ReadTimeout("The read operation timed out")
+        return httpx.Response(200, request=req, text=BING_RSS)
+    monkeypatch.setattr(misc.httpx, "get", get)
+    items = misc._fetch_news("02115", 10)
+    assert calls.count("news.google.com") == 1                    # one timeout, then straight to Bing
+    assert calls.count("www.bing.com") == len(misc.news_queries("Boston", "MA", "Massachusetts", 10))
+    assert items and items[0]["via"] == "bing" and items[0]["logo"]
+
+
+def test_news_uses_google_when_it_answers(monkeypatch):
+    google = """<rss><channel><item><title>Shelter news</title><link>https://news.google.com/rss/articles/x</link>
+      <pubDate>Mon, 30 Nov 2026 09:31:00 GMT</pubDate><source url="https://www.cbsnews.com">CBS News</source></item></channel></rss>"""
+    calls = []
+
+    def get(url, timeout=None, follow_redirects=None):
+        calls.append(url.split("/")[2])
+        req = httpx.Request("GET", url)
+        if "zippopotam" in url:
+            return httpx.Response(200, request=req, json={"places": [{"place name": "Boston", "state abbreviation": "MA", "state": "Massachusetts"}]})
+        return httpx.Response(200, request=req, text=google)
+    monkeypatch.setattr(misc.httpx, "get", get)
+    items = misc._fetch_news("02115", 10)
+    assert "www.bing.com" not in calls and items[0]["via"] == "google"
