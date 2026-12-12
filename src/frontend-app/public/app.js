@@ -66,7 +66,8 @@ function paintIcons(root = document) {
 }
 paintIcons();
 const avatar = (name, cls = "") => `<span class="av ${cls}" aria-hidden="true">${esc(initials(name))}</span>`;
-const pawAvatar = (cls = "") => `<span class="av paw ${cls}" aria-hidden="true">${icon("paw")}</span>`;
+// BetterPaws itself (Ask answers, the agent's replies on Record, Home before a pet exists): the logo's paw-heart mark
+const pawAvatar = (cls = "") => `<span class="av paw ${cls}" aria-hidden="true">${icon("pawheart")}</span>`;
 
 // ---------- photos ----------
 // Photos stream through the API (GET /api/pets/{pet}/photos/{id}); the browser caches them for a day.
