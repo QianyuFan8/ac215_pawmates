@@ -197,6 +197,13 @@ test, db-tests and e2e have all passed:
 4. **`k8s.sh up`.** The `db-check-<tag>` Job runs first, then every Deployment gets a rolling update.
 5. **`k8s.sh smoke`** against the public URL. The job fails if any check fails.
 
+**No gap during a rollout.** On the first CD run, the public page answered 502 for about a minute. The new
+frontend pod had landed in a zone the load balancer could not reach yet, and the old pod was already gone. Now:
+
+* a new api or frontend pod must stay ready for 90 s (`minReadySeconds`) before the old one is removed;
+* a pod being removed keeps serving for 20 s (`preStop` sleep) while the load balancer drains it;
+* `k8s.sh smoke` retries a 5xx (or no answer) for up to 3 minutes. Any other wrong status fails at once.
+
 Runs on `main` are never cancelled, and two deployments never overlap (`concurrency: deploy-production`). Pull
 requests run the four test jobs once per push. A newer push cancels the older run, and nothing is deployed.
 
