@@ -5,21 +5,21 @@ multiple caregivers per pet, on Google Cloud (`ac215-project-509923`). Caregiver
 roles. People sign in with Google, or try the app as a seeded demo caregiver. Modules: Record & Reconcile agent,
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
-* **[DEPLOY.md](DEPLOY.md)**: Milestone 4 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
-* **[DEPLOY_K8S.md](DEPLOY_K8S.md)**: Milestone 5 deployment on Kubernetes (GKE Autopilot) with Pulumi: setup, deploy, migrations, manual scaling, cleanup. Live at https://34.110.197.213.sslip.io
-* **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery record, completed deployment verification, and remaining improvements
-* **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
-* **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
-* **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
+**Live:** https://34.110.197.213.sslip.io (Kubernetes on GKE Autopilot), API documentation at
+https://34.110.197.213.sslip.io/docs. Every merge to `main` is tested, built
+and deployed there automatically (documentation-only merges skip the deploy), so the site runs the latest code
+on `main`.
 
-**Live (Milestone 4):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
-([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The frontend, API and RAG services scale to zero when idle, so the first request after a quiet period takes approximately 20 seconds longer. ChromaDB maintains a minimum of one running instance.
-
-What is live is commit **`63eaf67`** — revisions `bp-frontend-00005-cxt`, `bp-api-00006-48x`,
-`bp-rag-00005-862`, `bp-chromadb-00003-kh9`. That is the Milestone 4 deployment, verified end to end on
-2026-12-03 ([DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03)). The `milestone4` branch has
-since moved ahead of it, so the newest commits on the branch are **not** what the URLs above serve; anything
-merged after `63eaf67` is listed as such in [docs/BACKLOG.md](docs/BACKLOG.md).
+| Guide | What it covers |
+|---|---|
+| [DEPLOY_K8S.md](DEPLOY_K8S.md) | **Milestone 5 production:** Kubernetes with Pulumi, continuous deployment, migrations, scaling, rollback, cleanup |
+| [src/model-training/README.md](src/model-training/README.md) | Scope classifier: training, evaluation, automatic retraining and the deployment gate |
+| [docs/TESTING.md](docs/TESTING.md) | What CI runs, coverage, how to run each test suite locally |
+| [docs/DESIGN.md](docs/DESIGN.md) | Architecture, data flow, sequence diagrams, API contract, code organization |
+| [DEPLOY.md](DEPLOY.md) | Milestone 4 deployment on Cloud Run (still running, see below), monitoring |
+| [SETUP.md](SETUP.md) | Creating the GCP VM and running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini |
+| [PIPELINE.md](PIPELINE.md) | Data pipeline design, run instructions, data versions, RAG design and experiments |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | Milestone 4 production record and remaining improvements |
 
 The web app opens on a sign-in page with two ways in:
 * **Sign in with Google** creates your own account with no pets. Add a pet, or join one with a code from its
@@ -28,8 +28,26 @@ The web app opens on a sign-in page with two ways in:
   Leo owns Bramble, which Ana edits and Mia views; Kenji owns Juniper, which Omar views. Demo data is shared
   with every visitor.
 
-See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.html) and
-[terms of service](https://bp-frontend-6yhcjibbna-uc.a.run.app/terms.html).
+See the [privacy policy](https://34.110.197.213.sslip.io/privacy.html) and
+[terms of service](https://34.110.197.213.sslip.io/terms.html).
+
+**The Milestone 4 deployment on Cloud Run is still running** as a fallback: web app
+https://bp-frontend-6yhcjibbna-uc.a.run.app, API https://bp-api-6yhcjibbna-uc.a.run.app
+([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). It shares the Cloud SQL database with GKE but
+is **not** updated by CD: it serves api `ea161b9`, frontend `b4c296d`, rag `63eaf67` and chromadb `6a1bbcb`
+(checked 2026-12-13), and its services scale to zero, so the first request after a quiet period takes about 20
+seconds longer.
+
+## Milestone 5 deliverables: where to find them
+
+| Requirement | Where |
+|---|---|
+| GitHub repository: modular code, README with prerequisites, setup, deployment, usage, known issues | This README: [Quick start](#quick-start) (prerequisites and setup), [Usage](#usage), [Deployment](#deployment), [Known issues and limitations](#known-issues-and-limitations), [Repo layout](#repo-layout). One folder per service under `src/`, each with its own Dockerfile, `pyproject.toml` + `uv.lock`, README and tests |
+| Kubernetes deployment with Pulumi (GKE Autopilot, HTTPS Ingress, manual scaling) | [DEPLOY_K8S.md](DEPLOY_K8S.md), [`k8s/infra.py`](src/deployment/k8s/infra.py), [`k8s/k8s.sh`](src/deployment/k8s/k8s.sh), tests [`test_k8s_infra.py`](src/deployment/tests/test_k8s_infra.py); scaling demo [output](docs/k8s/), screenshots [workloads](docs/screenshots/26_k8s_workloads.png), [api 3 pods](docs/screenshots/25_k8s_api_3_pods.png) |
+| CI/CD: every PR and push runs lint, unit, integration and e2e tests; every merge to main is built and deployed to GKE, signing in with Workload Identity Federation (no JSON key) | [DEPLOY_K8S.md → Continuous deployment](DEPLOY_K8S.md#continuous-deployment), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`setup_cd.sh`](src/deployment/k8s/setup_cd.sh), [docs/TESTING.md](docs/TESTING.md) |
+| Test coverage of at least 70% in every Python container, enforced in CI | `[tool.coverage]` in each `src/<service>/pyproject.toml`; [docs/TESTING.md](docs/TESTING.md) |
+| ML workflow: automatic retraining on new data, a deployment gate, versioned models, deployed by CD | [`src/model-training/README.md` → Automatic retraining](src/model-training/README.md#automatic-retraining-milestone-5), [`gate.py`](src/model-training/gate.py), [`publish_model.sh`](src/model-training/publish_model.sh), job `retrain` in [`ci.yml`](.github/workflows/ci.yml); [Vertex AI pipeline](#vertex-ai-ml-pipeline) for training in the cloud by hand |
+| Production monitoring of the GKE deployment: uptime, readiness, alerts, dashboard, logs | [Monitoring](#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py), tests [`test_monitoring.py`](src/deployment/tests/test_monitoring.py) |
 
 ## Milestone 4 deliverables: where to find them
 
@@ -46,14 +64,11 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 
 | Requirement | Where |
 |---|---|
-| CD: every merge to main is tested, built and deployed to GKE, signing in with Workload Identity Federation (no JSON key) | [DEPLOY_K8S.md → Continuous deployment](DEPLOY_K8S.md#continuous-deployment), job `deploy` in [`ci.yml`](.github/workflows/ci.yml), [`setup_cd.sh`](src/deployment/k8s/setup_cd.sh) |
-| Kubernetes deployment with Pulumi (GKE Autopilot, HTTPS Ingress, manual scaling) | [DEPLOY_K8S.md](DEPLOY_K8S.md), [`k8s/infra.py`](src/deployment/k8s/infra.py), [`k8s/k8s.sh`](src/deployment/k8s/k8s.sh), tests [`test_k8s_infra.py`](src/deployment/tests/test_k8s_infra.py); scaling demo [output](docs/k8s/), screenshots [workloads](docs/screenshots/26_k8s_workloads.png), [api 3 pods](docs/screenshots/25_k8s_api_3_pods.png) |
 | Cloud Run deployment (scripts, step-by-step) | [DEPLOY.md](DEPLOY.md), [`setup_gcp.sh`](src/deployment/setup_gcp.sh), [`deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh); screenshots [services](docs/screenshots/09_cloudrun_services.png), [jobs](docs/screenshots/10_cloudrun_jobs.png), [revisions](docs/screenshots/11_cloudrun_revisions.png) |
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |
 | Working API + documentation + tests | [API section below](#api), live [`/docs`](https://bp-api-6yhcjibbna-uc.a.run.app/docs), [API tests](#api-tests) (endpoint tests in CI, integration tests against Cloud Run); [curl against Cloud Run](docs/screenshots/16_cloud_curl.png) |
 | Advanced training and experiment tracking | [Training below](#scope-classifier-training), [`src/model-training/README.md`](src/model-training/README.md), [final evaluation](src/model-training/FINAL_EVALUATION.md), [W&B final run](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/1hbpsmjt), W&B runs of the Vertex AI training: [train](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl), [evaluate](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) |
-| Automatic retraining on new data: retrain, gate (val floors, no regression; held-out sets untouched), version in GCS, deploy | [`src/model-training/README.md` → Automatic retraining](src/model-training/README.md#automatic-retraining-milestone-5), [`gate.py`](src/model-training/gate.py), [`publish_model.sh`](src/model-training/publish_model.sh), job `retrain` in [`ci.yml`](.github/workflows/ci.yml) |
 | Vertex AI ML workflow | [Pipeline below](#vertex-ai-ml-pipeline), [`src/workflow/README.md`](src/workflow/README.md), [successful run](src/workflow/RESULTS.md), [committed run artifacts](src/workflow/runs/scope-20261113-190508/), [W&B train step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/tub9nvhl), [W&B evaluate step](https://wandb.ai/xutx-lavinia2003-harvard-university/betterpaws-scope-classifier/runs/8fpikt43) |
 | RAG pipeline on Vertex AI (preprocessing, indexing, retrieval evaluation) | [RAG pipeline below](#vertex-ai-rag-data-pipeline), [screenshot](docs/screenshots/24_vertex_rag_pipeline.png), [`src/workflow/rag_pipeline.py`](src/workflow/rag_pipeline.py), [`run_rag_pipeline.sh`](src/workflow/run_rag_pipeline.sh), [successful run](src/workflow/RAG_RESULTS.md), [committed run artifacts](src/workflow/runs/rag-20261113-190041/) |
 | Record & Reconcile agent evaluated on 13 cases | [docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md) (`python tools/evaluate_agent.py`), backlog [docs/BACKLOG_AGENT.md](docs/BACKLOG_AGENT.md) |
@@ -79,7 +94,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 Prerequisites: Docker with Compose v2 (and Git). Nothing else.
 
 ```bash
-git clone -b milestone4 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+git clone https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
 docker compose up                       # ONE command: builds the images, runs the whole pipeline, keeps the app up
 docker compose ps -a                    # (2nd terminal) 7 jobs Exited (0), 5 services Up
 ```
@@ -96,7 +111,41 @@ Storage, copy `.env.example` to `.env` and fill in the keys ([SETUP.md](SETUP.md
 | PostgreSQL | localhost:5432 |
 | ChromaDB | http://localhost:8001 |
 
-**Using the app locally.** Open http://localhost:8080. Locally there is no sign-in: you start as Rita, with her
+Common commands: `docker compose logs -f <service>` · `docker compose down` · `docker compose down -v`
+(also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
+the current code. Every job writes its output and log to `artifacts/`.
+
+The default seed (`SEED_CASE=case01+case11+case12+case13`) loads the demo pets and caregivers
+(4 pets, 9 people): Rita owns Mimi and Pepper (Dan editor, Sam an expired pet sitter), Leo owns Bramble (Ana
+editor, Mia viewer) and Kenji owns Juniper (Bea an expired pet sitter, Omar viewer). Use the web app's user
+switcher to try their roles. Dataset details and how to select other cases are in
+[data/observations/README.md](data/observations/README.md).
+
+## Usage
+
+### The live app
+
+Open https://34.110.197.213.sslip.io and choose **Try the demo** (or sign in with Google). The tabs work as in
+the local walk-through below, with Gemini answers and speech-to-text turned on. Demo data is shared, so other
+visitors' notes may appear.
+
+The API is served under the same address at `/api/*`:
+
+```bash
+B=https://34.110.197.213.sslip.io
+curl -s $B/api/auth/config                                              # public: which sign-in methods are on
+curl -s -c demo.jar -X POST $B/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id": "u_rita"}'
+curl -s -b demo.jar $B/api/me                                           # Rita and her pets
+curl -s -b demo.jar -X POST $B/api/ask -H 'Content-Type: application/json' \
+  -d '{"pet_id": "p_mimi", "question": "How can I get my cat with kidney disease to drink more water?"}'
+```
+
+More endpoints and examples are in [API](#api). Every endpoint can also be tried from the browser in the
+interactive documentation: https://34.110.197.213.sslip.io/docs.
+
+### The local app
+
+Open http://localhost:8080. Locally there is no sign-in: you start as Rita, with her
 pet Mimi. Both switches live in the **Settings** panel, which opens from the button in the top right of the
 header:
 
@@ -115,17 +164,18 @@ Then:
    answer with numbered sources; with an LLM key, a Gemini answer. Dosing or emergency questions get a referral.
 4. **Groups**: support groups and, on its second tab, the local Newsletter.
 
-The API can be tried directly at http://localhost:8000/docs ([API](#api) has curl examples).
 
-Common commands: `docker compose logs -f <service>` · `docker compose down` · `docker compose down -v`
-(also deletes the database volumes). Our images use `pull_policy: build`, so `up` always rebuilds them from
-the current code. Every job writes its output and log to `artifacts/`.
+### Retraining the scope classifier with new data
 
-The default seed (`SEED_CASE=case01+case11+case12+case13`) loads the demo pets and caregivers
-(4 pets, 9 people): Rita owns Mimi and Pepper (Dan editor, Sam an expired pet sitter), Leo owns Bramble (Ana
-editor, Mia viewer) and Kenji owns Juniper (Bea an expired pet sitter, Omar viewer). Use the web app's user
-switcher to try their roles. Dataset details and how to select other cases are in
-[data/observations/README.md](data/observations/README.md).
+Change the labelled questions in `data/scope/` (or the training code in `src/model-training/`) and open a PR.
+CI retrains the model, runs the gate and shows the verdict on the run page. After the merge, a model that passes
+is stored as a new version in `gs://ac215-project-509923-models` and the deployment switches rag to it. Details
+and rollback: [src/model-training/README.md → Automatic retraining](src/model-training/README.md#automatic-retraining-milestone-5).
+
+### Running the tests
+
+Each container's tests run with `uv run pytest` in its folder; CI runs them all, plus the database integration
+tests and the browser end-to-end tests. Commands for each suite: [docs/TESTING.md](docs/TESTING.md).
 
 ## Changes since Milestone 2
 
@@ -361,10 +411,12 @@ Project setup (`bash src/workflow/run_pipeline.sh setup`) is shared with the tra
 
 ## API
 
-FastAPI service `bp-api`. Base URL on Cloud Run: **https://bp-api-6yhcjibbna-uc.a.run.app** (locally
-`http://localhost:8000`). Interactive documentation, generated from the code, where every endpoint can be tried
-from the browser: **`/docs`** (Swagger UI) and **`/redoc`**; the schema is at `/openapi.json`. Requests and
-responses are JSON.
+FastAPI service `api`. In production (GKE) every `/api/*` path, `/docs` and `/openapi.json` are served at
+**https://34.110.197.213.sslip.io**; `/health` and `/redoc` are not routed there. Locally the base URL is `http://localhost:8000`, and on the
+Cloud Run fallback **https://bp-api-6yhcjibbna-uc.a.run.app**. Interactive documentation, generated from the code,
+where every endpoint can be tried from the browser: **`/docs`** (Swagger UI) and **`/redoc`**; the schema is at
+`/openapi.json`. Requests and responses are JSON. The examples below were run against Cloud Run; on GKE the same
+`/api/*` calls work unchanged.
 
 **Who is calling, which pet.** One person can care for many pets, and each pet has many caregivers with a role
 (`db/init/003_multi_caregiver.sql`, `app/access.py`): **viewer** reads the record, **editor** also records notes,
@@ -539,8 +591,54 @@ The integration tests only read, apart from one chat-log row per Ask, so they ar
 
 ## Deployment
 
-Production runs on Cloud Run in `us-central1` (project `ac215-project-509923`), deployed by hand with two scripts.
-The full guide is [DEPLOY.md](DEPLOY.md).
+Production runs on **GKE Autopilot** in `us-central1` (project `ac215-project-509923`), described as code in a
+Pulumi program ([`src/deployment/k8s/infra.py`](src/deployment/k8s/infra.py)). The full guide is
+[DEPLOY_K8S.md](DEPLOY_K8S.md).
+
+```
+Internet ─► Ingress (static IP, Google-managed HTTPS certificate for 34.110.197.213.sslip.io)
+              ├─ /api/*, /docs, /openapi.json ─► api   FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
+              └─ /*     ─► frontend  nginx with the web app
+             api ─► rag (scope classifier + retrieval + Gemini) ─► chromadb (knowledge base built into the image)
+```
+
+| Piece | How |
+|---|---|
+| Cluster, Ingress, Deployments, Services, NetworkPolicies, Secrets | Pulumi (Python), state in a versioned GCS bucket, secrets encrypted with Cloud KMS |
+| Identity | Workload Identity for the pods; Workload Identity Federation for GitHub Actions. No JSON keys anywhere |
+| Database | Shared Cloud SQL; a schema-check Job runs before each api update and stops the rollout if the database is behind |
+| Rollouts | One extra pod at a time, none removed until the new one has been ready for 90 s behind the load balancer |
+| Scope classifier | rag downloads the approved model version from GCS and checks its sha256 |
+
+**Prerequisites:** Docker and a Google account with Owner on the project. Everything else (gcloud, Pulumi,
+kubectl) is inside the deployment container. The first deployment by hand, following
+[DEPLOY_K8S.md](DEPLOY_K8S.md) steps 1-3:
+
+```bash
+bash src/deployment/deploy_cloudrun.sh build                 # on the team VM: build and push the images, tagged with the commit
+docker compose --profile deploy run --rm deployment          # a shell in the deployment container
+gcloud auth login && gcloud auth application-default login   # inside it: gcloud, and credentials for Pulumi
+bash src/deployment/k8s/k8s.sh setup                         # once: APIs, Pulumi state bucket, KMS key, stack
+bash src/deployment/k8s/k8s.sh preview                       # what would change
+bash src/deployment/k8s/k8s.sh up                            # create or update everything (pulumi up)
+bash src/deployment/k8s/k8s.sh smoke                         # check the public URL
+bash src/deployment/k8s/setup_cd.sh                          # once: Workload Identity Federation for GitHub Actions
+```
+
+**Redeploy:** merge to `main`. The `deploy` job in [`ci.yml`](.github/workflows/ci.yml) waits for every test job
+and the retrain job, builds the images tagged with the commit, runs `pulumi up` and a smoke test against the
+public URL. By hand, the same is `k8s.sh up`. Rollback, scaling and cleanup:
+[DEPLOY_K8S.md](DEPLOY_K8S.md#rollback).
+
+```bash
+bash src/deployment/k8s/k8s.sh status                        # pods, services, ingress, certificate
+bash src/deployment/k8s/k8s.sh scale api 3                   # manual scaling
+```
+
+### Cloud Run (Milestone 4)
+
+The Milestone 4 deployment, deployed by hand with two scripts and still running as a fallback. It is not
+updated by CD. The full guide is [DEPLOY.md](DEPLOY.md).
 
 | Service / job | Image | Access | Size |
 |---|---|---|---|
@@ -574,30 +672,38 @@ bash src/deployment/deploy_cloudrun.sh smoke                # check /health, /ap
 
 ## Monitoring
 
-Full details: [DEPLOY.md → Monitoring](DEPLOY.md#monitoring). Everything is created by
-[`setup_monitoring.py`](src/deployment/setup_monitoring.py).
-The monitoring configuration was successfully applied to `ac215-project-509923` on November 13, 2026. It includes six log-based metrics, three uptime checks (`bp-api /health`, `bp-api /health/ready`, and `bp-frontend /`), six alert policies, and the "BetterPaws production" dashboard. Alert incidents are available in Google Cloud Monitoring; email notifications have not been configured.
+Production monitoring is code: [`setup_monitoring.py`](src/deployment/setup_monitoring.py) creates or updates
+everything below for the GKE deployment, and is safe to run again
+([DEPLOY_K8S.md → Monitoring](DEPLOY_K8S.md#monitoring)).
 
-The readiness check covers Cloud SQL and schema migrations. Use python tools/check_live_kb.py to verify knowledge-base consistency and the live API tests to check end-to-end answers.
+```bash
+python3 src/deployment/setup_monitoring.py                     # after k8s.sh up; add --email you@example.com for alert emails
+python3 src/deployment/setup_monitoring.py --host <new name>   # after moving to a domain name: re-points the uptime checks
+```
 
 | What is monitored | How | Where to look |
 |---|---|---|
-| Every Ask (end-to-end time, time per stage: retrieval, rerank, Gemini), every note and agent decision, speech-to-text, reports, Gemini fallbacks, server errors | structured JSON logs in **Cloud Logging**, one event per line (`jsonPayload.event`) | Logs Explorer, query e.g. `jsonPayload.event="ask"`; or Cloud Run → service → Logs |
-| Ask latency (p50/p95), Gemini and rerank time, agent decisions by type, Gemini fallbacks, error lines | 6 log-based metrics | dashboard "BetterPaws production" |
-| Request rate by response class, request latency, instances per service, Cloud SQL CPU | Cloud Run and Cloud SQL built-in metrics | same dashboard |
-| The API and the web app are up | uptime checks every 5 min from several regions | Monitoring → Uptime checks |
-| Cloud SQL is reachable and the schema matches the deployed code | deployed uptime check on `/health/ready`, which returns 503 when either check fails | Monitoring → Uptime checks; alert "database or schema unavailable" |
-| Service down, database or schema unavailable, 5xx errors, slow answers (p95 > 15 s), Gemini failing, error bursts | 6 alert policies, each with a runbook | Monitoring → Alerting |
+| Every Ask (end-to-end time, time per stage: retrieval, rerank, Gemini), every note and agent decision, speech-to-text, reports, Gemini fallbacks, server errors | structured JSON logs from the pods in **Cloud Logging**, one event per line (`jsonPayload.event`) | Logs Explorer, e.g. `resource.type="k8s_container" AND jsonPayload.event="ask"` |
+| Ask latency (p50/p95), Gemini and rerank time, agent decisions by type, Gemini fallbacks, error lines | 6 log-based metrics, counted only from the services' own structured lines | dashboard "BetterPaws production" |
+| API requests by response class and latency; running containers, CPU and memory per service; Cloud SQL CPU | load balancer, GKE and Cloud SQL built-in metrics | same dashboard |
+| The API and the web app are up | uptime checks on `/health` and `/` of the public address, every 5 min from several regions; the API checks also require the API's response body | Monitoring → Uptime checks |
+| Cloud SQL is reachable and the schema matches the deployed code | uptime check on `/health/ready`, which returns 503 when either fails | Monitoring → Uptime checks; alert "database or schema unavailable" |
+| Service down, database or schema unavailable, API 5xx errors, slow answers (p95 > 15 s), Gemini failing, error bursts, pods restarting | 7 alert policies, each with a runbook | Monitoring → Alerting |
+
+Alerts open incidents in the console; emails go out only if the script was run with `--email`. The live API tests
+and `python tools/check_live_kb.py` check end-to-end answers and the knowledge base.
 
 ```bash
-gcloud logging read 'jsonPayload.event="ask"' --limit 10 --format='value(jsonPayload.message)'                 # recent Ask timings
-gcloud logging read 'resource.type="cloud_run_revision" AND severity>=ERROR' --limit 20                          # errors
-gcloud run services logs read bp-api --region us-central1 --limit 50                                              # one service
+gcloud logging read 'resource.type="k8s_container" AND jsonPayload.event="ask"' --limit 10 --format='value(jsonPayload.message)'   # recent Ask timings
+gcloud logging read 'resource.type="k8s_container" AND resource.labels.namespace_name="betterpaws" AND jsonPayload.service:"bp-" AND severity>=ERROR' --limit 20   # app errors
 ```
 
 Console: [dashboard](https://console.cloud.google.com/monitoring/dashboards?project=ac215-project-509923),
 [alerts](https://console.cloud.google.com/monitoring/alerting?project=ac215-project-509923),
 [logs](https://console.cloud.google.com/logs/query?project=ac215-project-509923).
+
+Until Milestone 5 the same script monitored the Cloud Run deployment
+([DEPLOY.md → Monitoring](DEPLOY.md#monitoring), screenshots under Milestone 3 below).
 
 ## Containers
 
@@ -617,16 +723,18 @@ Console: [dashboard](https://console.cloud.google.com/monitoring/dashboards?proj
 | frontend | betterpaws-frontend | service :8080 | mobile web UI |
 | deployment | betterpaws-deployment | tool | gcloud + ssh for VMs and deploys (`docker compose run --rm --service-ports deployment`) |
 
-Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). The same images run on Cloud Run in production
-([Deployment](#deployment)).
+Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). The same images run on GKE in production, and
+on the Cloud Run fallback ([Deployment](#deployment)).
 
 ## Screenshots
 
 Files in [docs/screenshots/](docs/screenshots/). Every screenshot from Milestones 1-4 is kept, so each
 milestone can still be checked against the evidence submitted for it.
 
-**Read them by date, not as a picture of production today.** The `m4_*` images and the Milestone 4 evidence
-below are current. Everything filed under Milestone 1-3 is a historical record of that milestone: in
+**Read them by date, not as a picture of production today.** The Milestone 5 Kubernetes screenshots are
+[`25_k8s_api_3_pods.png`](docs/screenshots/25_k8s_api_3_pods.png) (manual scaling to 3 api pods) and
+[`26_k8s_workloads.png`](docs/screenshots/26_k8s_workloads.png) (the workloads in the cluster). The `m4_*`
+images and the Milestone 4 evidence below record the Cloud Run deployment. Everything filed under Milestone 1-3 is a historical record of that milestone: in
 particular the Cloud Run screenshots under "Milestone 3: Cloud Run" show the revisions and images that were
 live then (`api:b79f1c2`, `rag:6a1bbcb`, `frontend:4f4001b`), not the Milestone 4 revisions now serving the
 URLs above. The current deployment is recorded in
@@ -746,11 +854,38 @@ Cloud Run evidence for the same deployment is in
 
 Postgres stores only the location + sha256 of each audio file and report, not the file itself.
 
+## Known issues and limitations
+
+**Deployment**
+* **Migrations are not run by CD.** A schema-check Job stops a rollout when the database is behind, and a person
+  applies the migration with `k8s.sh migrate` ([DEPLOY_K8S.md](DEPLOY_K8S.md#database-migrations-are-deliberate)).
+* **One replica per service.** Autopilot restarts failed pods, but there is no autoscaler; scaling is manual.
+* **ChromaDB has no persistent storage.** The knowledge base is built into the `chroma` image, so changing it
+  means rebuilding that image.
+
+**Models and data**
+* **Synthetic, provisional labels.** The scope classifier is trained on 643 generated questions whose labels are
+  provisional until reviewed ([data/scope/README.md](data/scope/README.md)), so its scores measure agreement with
+  those labels. Production keeps the regex rules as a floor under the model.
+* **Retraining covers only the scope classifier.** Gemini is used through Vertex AI, not trained by us. The gate
+  checks validation data only; the held-out `challenge` and `gold` sets are scored by hand, once, for a report.
+* **Agent evaluation is small.** The Record & Reconcile agent is evaluated on 13 cases
+  ([docs/AGENT_EVALUATION.md](docs/AGENT_EVALUATION.md)). `tools/evaluate_case.py`'s rule-based extractor was
+  written against `case01`, so its 13/13 is a smoke test, not an independent result.
+
+**App**
+* **Demo data is shared.** Everyone who chooses Try the demo writes to the same pets.
+* **Not medical advice.** The system never diagnoses or gives doses; it refers dosing, diagnosis, treatment-change
+  and emergency questions to a vet, and answers others only from the curated knowledge base, with citations.
+
+Open work is tracked in [docs/BACKLOG.md](docs/BACKLOG.md).
+
 ## Repo layout
 
 ```
-docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md  DEPLOY.md
-.github/workflows/ci.yml         CI on every PR and push to main: lint, unit tests + coverage gate, DB integration, e2e; then CD to GKE on main
+docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md  DEPLOY.md  DEPLOY_K8S.md
+.github/workflows/ci.yml         CI on every PR and push to main: lint, unit tests + coverage gate, DB integration, e2e,
+                                 scope-classifier retrain + gate; then CD to GKE on main
 ruff.toml                        Python lint rules (CI and local)
 .pre-commit-config.yaml          checks before every commit: file checks, private keys, ruff, ESLint, frontend unit tests
 docs/DESIGN.md  docs/TESTING.md  M4 design document, test documentation
@@ -761,9 +896,11 @@ src/                             one folder per service (Dockerfile, pyproject.t
   rag-service/                           app.py, retrieval.py (BM25 + RRF + rerank), vectordb.py, pipeline/{retrieve_demo, eval_retrieval}.py
   api-service/                           app/{main, stt, storage, auth, report, obs}.py, agent/, conditions/ (packs), routers/, scripts/seed.py
   frontend-app/                          nginx template + public/{index.html, app.js, lib.js, style.css}; tests/unit/ (node:test), e2e/ (Playwright), eslint config
-  deployment/                            Dockerfile (gcloud), VM scripts; Cloud Run: setup_gcp.sh, deploy_cloudrun.sh, setup_monitoring.py
-  model-training/                        scope classifier: train.py, stages.py (the Vertex steps), scope_model.py
+  deployment/                            Dockerfile (gcloud, Pulumi, kubectl), VM scripts, setup_monitoring.py (GKE); Cloud Run: setup_gcp.sh, deploy_cloudrun.sh
+    k8s/                                 GKE: infra.py (Pulumi program), k8s.sh (setup, up, migrate, scale, smoke), setup_cd.sh
+  model-training/                        scope classifier: train.py, stages.py (the Vertex steps), scope_model.py, gate.py, publish_model.sh
   workflow/                              Vertex AI Pipelines: pipeline.py (training), rag_pipeline.py (RAG data), run scripts
+data/scope/                      scope classifier dataset (train, val, challenge; gold is knowledge_base/eval/scope_gold.jsonl), GOVERNANCE.md
 data/observations/case01..case13   13 cases: 10 voice-note + 3 multi-caregiver text cases, gold annotations; data/VERSIONS.json
 knowledge_base/                  docs/*.md (32 sources), sources.csv, eval/retrieval_gold.jsonl
 tools/                           ci_summary.py, data_version.py, evaluate_case.py, asr_wer_eval.py, generate_audio.py, build_gold.py, validate_case.py
@@ -772,8 +909,6 @@ docs/sample_run_vm/              outputs + logs of `docker compose up` on the GC
 
 ## Notes
 
-* `tools/evaluate_case.py`: the rule-based extractor was written against `case01`, so its 13/13 is a smoke test, not an independent evaluation result.
 * Knowledge base files are paraphrased summaries with source URLs; `COLLECT_MODE=full_text` (data-collector) can pull full text locally where each publisher's terms allow.
-* The system never diagnoses or gives doses; RAG answers cite sources or say the KB is insufficient.
 * LLM: Gemini on Vertex AI with the VM's service account (`LLM_API_KEY=adc`, no API key; our Google Cloud
   org disallows keys). Without it, the agent uses its rule-based extractor and RAG gives extractive answers.

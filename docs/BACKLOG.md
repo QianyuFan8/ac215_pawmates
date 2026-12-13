@@ -1,7 +1,10 @@
 # Production status and backlog
 
-Verified on 2026-12-03. Deployment configuration and commands:
-[DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03).
+Production moved to GKE in Milestone 5 and is deployed by CD from `main`: see
+[DEPLOY_K8S.md](../DEPLOY_K8S.md#production-state-2026-12-13). The state below is the Milestone 4 Cloud Run
+deployment, which still runs as a fallback, verified on 2026-12-03 (configuration and commands:
+[DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03)). Since then Cloud Run's api and frontend
+were updated (api `ea161b9`, frontend `b4c296d`) and migrations `005`-`006` applied.
 
 ## Current production state
 
