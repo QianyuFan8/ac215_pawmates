@@ -57,3 +57,28 @@ def test_server_errors_are_logged_with_the_route_template(caplog):
     assert r.status_code == 503
     ev = [x.fields for x in caplog.records if getattr(x, "fields", {}).get("event") == "server_error"]
     assert ev and ev[-1]["route"] == "/api/_test_boom/{item_id}" and ev[-1]["status"] == 503
+
+
+def test_setup_json_mode_sends_one_json_object_per_line(monkeypatch, capsys):
+    root = logging.getLogger()
+    saved_handlers, saved_level = root.handlers[:], root.level
+    monkeypatch.setenv("LOG_FORMAT", "json")
+    try:
+        obs.setup()
+        assert logging.getLogger("uvicorn.access").disabled
+        assert logging.getLogger("httpx").level == logging.WARNING
+        obs.event("ask", latency_ms=5, outcome=None)
+        line = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert line["event"] == "ask" and line["message"] == "ask latency_ms=5" and line["severity"] == "INFO"
+    finally:
+        root.handlers[:] = saved_handlers             # put pytest's own log capture back
+        root.setLevel(saved_level)
+        logging.getLogger("uvicorn.access").disabled = False
+
+
+def test_setup_text_mode_leaves_plain_logs(monkeypatch):
+    monkeypatch.setenv("LOG_FORMAT", "text")
+    root = logging.getLogger()
+    before = root.handlers[:]
+    obs.setup()
+    assert all(not isinstance(h.formatter, obs.JsonFormatter) for h in root.handlers if h not in before)

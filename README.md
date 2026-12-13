@@ -36,7 +36,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 |---|---|
 | Design document: user flow, solution and technical architecture, data flow, sequence diagrams, API contract, code organization | [docs/DESIGN.md](docs/DESIGN.md) |
 | APIs and frontend: containerized together, local URLs, setup and usage | [Quick start](#quick-start) (frontend http://localhost:8080, API http://localhost:8000, docs at `/docs`), [Containers](#containers), [API](#api), per-service READMEs in `src/<service>/README.md`; [desktop screenshots of the app talking to the API](#screenshots), including loading and error states |
-| CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
+| CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 70% in every Python container, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
 | Automated tests for the APIs and the frontend: unit and end-to-end | API: `src/api-service/tests/`, `src/rag-service/tests/`; frontend unit: [`src/frontend-app/tests/unit/`](src/frontend-app/tests/unit/lib.test.js); end-to-end: [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
 | Checks before every commit (pre-commit: YAML/JSON, private keys, large files, ruff, ESLint, frontend unit tests) | [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install once with `pip install pre-commit && pre-commit install` |
 | Deployed scope classifier: the trained model running in production | [The deployed scope classifier](#the-deployed-scope-classifier), [docs/DESIGN.md §7a](docs/DESIGN.md#7a-scope-classifier-at-runtime), [production state and verification](DEPLOY.md#production-state-last-verified-2026-12-03) |
@@ -668,7 +668,8 @@ was checked against the live logs for the deploy window.
 
 **Tests and coverage.** Validated counts, and what they exclude, are in
 [docs/TESTING.md](docs/TESTING.md#validated-test-counts): 582 passed / 63 skipped, api-service 65.94% and
-rag-service 73.96% coverage against a 50% gate.
+rag-service 73.96% coverage against a 50% gate. Since Milestone 5 every Python container must reach 70%; the
+current numbers are in [docs/TESTING.md](docs/TESTING.md#coverage).
 
 | The refusal, in the deployed web app | The decision, in Cloud Logging |
 |:---:|:---:|

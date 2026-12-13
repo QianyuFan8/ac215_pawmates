@@ -306,7 +306,9 @@ def main() -> int:
     ART.mkdir(parents=True, exist_ok=True)
     model.save(ART / "scope_model.json")
     (ART / "results.json").write_text(json.dumps(results, indent=2) + "\n")
-    print(f"\n  wrote {(ART / 'scope_model.json').relative_to(ROOT)} "
+    out = ART / "scope_model.json"
+    # the training image writes to /artifacts, outside BETTERPAWS_ROOT=/srv: show that path whole
+    print(f"\n  wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out} "
           f"({(ART / 'scope_model.json').stat().st_size // 1024} KB) and results.json")
 
     if not a.no_wandb:

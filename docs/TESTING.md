@@ -7,12 +7,12 @@ says what each level of test covers, how to run it locally, and what it does not
 | CI job | What runs | Fails when |
 |---|---|---|
 | `lint` | `ruff` on all Python (config: [`ruff.toml`](../ruff.toml)); ESLint on the frontend and the e2e tests (config: [`src/frontend-app/eslint.config.mjs`](../src/frontend-app/eslint.config.mjs)) | any lint error |
-| `test` | data and case checks, unit tests of every container, the API and RAG tests with coverage, frontend unit tests and static checks, Vertex pipeline compile | a test fails, or API / RAG coverage is below 50% |
+| `test` | data and case checks, unit tests of every container with coverage, frontend unit tests and static checks, Vertex pipeline compile | a test fails, or any Python container's coverage is below 70% |
 | `db-tests` | API integration tests and migrations against a throwaway Postgres 16 | a test fails or a migration is not idempotent |
 | `e2e` | builds every image, `docker compose up`, waits for the seed job and `/health/ready`, runs the live API tests over HTTP, then Playwright in Chromium at desktop and phone size | a browser test fails (the report, screenshots and container logs are uploaded) |
 
 **Where to see the results.** Every job ends with a table on the GitHub Actions run page (tests passed, failed
-and skipped per suite, and API/RAG coverage against the 50% gate), written by
+and skipped per suite, and each Python container's coverage against the 70% gate), written by
 [`tools/ci_summary.py`](../tools/ci_summary.py) from the JUnit and coverage XML files. The same files are kept as
 run artifacts: `unit-test-reports` (JUnit + `coverage.xml`) and `system-test-reports` (JUnit + the Playwright HTML
 report, with screenshots and traces of any failure).
@@ -42,15 +42,16 @@ Choices behind it:
   error and the button works again.
 * **Safety rules have their own labelled test sets.** Emergency, dosing, diagnosis and treatment-change questions
   must get a referral instead of an answer.
-* **Coverage gate: 50% on the API and RAG code** (`[tool.coverage] fail_under`). The frontend and the notebooks are
-  outside the gate, as the course allows. The frontend is covered by its unit tests and the end-to-end tests instead.
+* **Coverage gate: 70% of lines in every Python container** (`[tool.coverage] fail_under` in each
+  `pyproject.toml`): the API, the RAG service and the backend jobs (data collection and processing, model
+  training, the Vertex pipelines, the deployment scripts). The frontend is outside the gate, as the course allows. The frontend is covered by its unit tests and the end-to-end tests instead.
 
 ## Tools
 
 | Tool | Used for |
 |---|---|
 | [pytest](https://docs.pytest.org/) | all Python unit and integration tests |
-| pytest-cov (coverage.py) | API and RAG coverage, the 50% gate, `coverage.xml` |
+| pytest-cov (coverage.py) | coverage of every Python container, the 70% gate, `coverage.xml` |
 | FastAPI `TestClient` | calling every API route in-process, with the database stubbed or real |
 | Postgres 16 (GitHub Actions service container) | integration tests against a real, throwaway database |
 | ChromaDB (embedded) | RAG retrieval tests on a real vector store |
@@ -225,27 +226,47 @@ merged but not deployed.
 
 ## Coverage
 
-API and RAG run with `pytest-cov`; `[tool.coverage]` in each `pyproject.toml` sets the 50% gate and leaves the
-tests themselves out of the count.
+Every Python container runs its unit tests with `pytest-cov`. `[tool.coverage]` in each `pyproject.toml` sets
+`fail_under = 70` (the Milestone 5 requirement) and leaves the tests themselves out of the count, so CI fails
+if any container drops below 70% of lines. The run page shows all seven numbers.
 
 ```bash
 cd src/api-service && uv run pytest --cov=app --cov-report=term-missing
-cd src/rag-service && uv run pytest --cov=. --cov-report=term-missing
+cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest --cov=. --cov-report=term-missing   # as CI runs it
+cd src/<container> && uv run pytest --cov=. --cov-report=term-missing    # data-collector, data-processor,
+                                                                         # deployment, model-training, workflow
 ```
 
-| Service | Coverage (unit tests only) |
-|---|---|
-| api-service | 65.94% |
-| rag-service | 73.96% |
+| Container | Lines covered |
+|---|---:|
+| api-service | 75.5% |
+| rag-service | 78.0% |
+| data-collector | 98.2% |
+| data-processor | 94.6% |
+| deployment | 79.3% |
+| model-training | 83.0% |
+| workflow | 76.7% |
 
-Both figures are from the CI run on `94705e2`, where all four jobs passed; the 50% gate is met by both. See
-[Validated test counts](#validated-test-counts) for the full per-suite breakdown, the run link and the
-screenshots of these two numbers.
+Measured with CI's own commands on branch `m5-coverage` (2026-12-13). The numbers in
+[Validated test counts](#validated-test-counts) are from the earlier Milestone 4 run, when only the API and RAG
+were measured, against a 50% gate.
 
-The XML reports are kept as the `coverage` artifact of each CI run. In api-service the lowest numbers are the
-one-shot scripts (`seed.py`, `migrate.py`, exercised by the e2e and db-tests jobs instead), the Google
-Speech-to-Text client and the Postgres store (covered by the integration tests, which are not counted in the
-gate). In rag-service they are the offline evaluation jobs under `pipeline/`.
+### What is not unit-tested, and where it is tested instead
+
+Modules below 80%, and why:
+
+| Container | Module | Lines | Why it is low | Covered instead by |
+|---|---|---:|---|---|
+| api-service | `scripts/seed.py`, `scripts/migrate.py` | 0% | one-shot jobs that need a database | `migrate` runs in `db-tests` and at every stack start; `seed` is the `case-ingest` job in `e2e` |
+| api-service | `scripts/db_inspect.py` | 0% | a manual debugging tool | not tested |
+| api-service | `agent/pg_store.py` (27%), `db.py` (50%) | | the Postgres store and connection | the `db-tests` integration tests, which run against real Postgres but are not counted in the gate |
+| api-service | `routers/observations.py` (64%), `routers/pets.py` (73%) | | the parts that need a real database: invite acceptance, caregiver role changes, moving a note to another pet, audio upload | `db-tests`, the live API tests and the browser tests |
+| api-service | `auth.py` (23%), `storage.py` (77%), `signin.py` (77%) | | Cloud Run service-to-service ID tokens, the Cloud Storage backend, Google sign-in token checks | need Google credentials; checked by hand on Cloud Run |
+| rag-service | `pipeline/eval_scope.py`, `pipeline/retrieve_demo.py` (0%), `pipeline/eval_retrieval.py` (32%) | | offline evaluation jobs | run as the `scope-eval`, `retrieval-demo` and `retrieval-eval` compose jobs; their metrics are reported in [src/workflow/RAG_RESULTS.md](../src/workflow/RAG_RESULTS.md) |
+| rag-service | `vectordb.py` | 78% | the HTTP client to the ChromaDB container and its Cloud Run ID token | the compose stack (`e2e`) |
+| deployment | `setup_monitoring.py` | 79% | the calls that create alert policies in a live project | not tested beyond the generated commands |
+| model-training | `stages.py` (75%), `wandb_sync.py` (47%) | | the Vertex AI stage bodies and the W&B upload | need GCP and a W&B server |
+| workflow | `rag_pipeline.py` | 68% | submitting and running the Vertex AI RAG pipeline | compiled in CI (`pipeline.py compile`); run by hand on Vertex AI |
 
 ## Lint
 
