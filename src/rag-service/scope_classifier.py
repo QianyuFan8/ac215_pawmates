@@ -31,6 +31,12 @@ CONFIGURATION (all optional; the defaults are the conservative ones)
                               checkout that has neither the artifact nor the ONNX model behaves as before
                               instead of downloading a model.
     SCOPE_MODEL_PATH=...      the artifact. Default: the copy baked into the image, else the repo's.
+    SCOPE_MODEL_URI=gs://...  the APPROVED version to use instead (Milestone 5: retrained by CI, gated, stored
+                              in the models bucket; the deployment pins one immutable version). Downloaded once
+                              at start-up. If it cannot be fetched or fails its checksum, the classifier uses the
+                              SCOPE_MODEL_PATH copy (an older approved model) and /stats says so.
+    SCOPE_MODEL_SHA256=...    expected sha256 of that file; a mismatch is a failed download, never a load.
+    SCOPE_MODEL_VERSION=...   the version's name, reported in /stats and the start-up log.
     SCOPE_TAU=0.0             confidence the model needs to ADD a refusal. Do not tune on the sealed sets.
     SCOPE_REQUIRED=0|1        1 = a broken classifier makes /health report not-ok, so a readiness gate or an
                               uptime check notices. Either way the rules keep guarding: a failed classifier
@@ -76,6 +82,39 @@ REQUIRED = os.getenv("SCOPE_REQUIRED", "0") == "1"
 _IMAGE_COPY = Path("/srv/scope/scope_model.json")
 _REPO_COPY = Path(__file__).resolve().parents[1] / "model-training" / "trained" / "scope_model.json"
 MODEL_PATH = Path(os.getenv("SCOPE_MODEL_PATH") or (_IMAGE_COPY if _IMAGE_COPY.exists() else _REPO_COPY))
+MODEL_URI = os.getenv("SCOPE_MODEL_URI", "").strip()
+MODEL_SHA256 = os.getenv("SCOPE_MODEL_SHA256", "").strip().lower()
+MODEL_VERSION = os.getenv("SCOPE_MODEL_VERSION", "").strip()
+_DOWNLOAD_DIR = Path(os.getenv("SCOPE_MODEL_CACHE", "/tmp"))
+
+
+def _fetch_gcs(uri: str) -> bytes:
+    """Read gs://bucket/object with the pod's own identity (Workload Identity on GKE, ADC elsewhere): no key."""
+    import urllib.parse
+    if not uri.startswith("gs://") or "/" not in uri[5:]:
+        raise ValueError(f"not a gs:// object URI: {uri!r}")
+    from google.auth import default
+    from google.auth.transport.requests import AuthorizedSession
+    bucket, obj = uri[5:].split("/", 1)
+    creds, _ = default(scopes=["https://www.googleapis.com/auth/devstorage.read_only"])
+    r = AuthorizedSession(creds).get(
+        f"https://storage.googleapis.com/storage/v1/b/{bucket}/o/{urllib.parse.quote(obj, safe='')}?alt=media",
+        timeout=30)
+    r.raise_for_status()
+    return r.content
+
+
+def _approved_copy() -> Path:
+    """Download the approved version and check it is byte-for-byte the one that passed the gate."""
+    import hashlib
+    data = _fetch_gcs(MODEL_URI)
+    digest = hashlib.sha256(data).hexdigest()
+    if MODEL_SHA256 and digest != MODEL_SHA256:
+        raise ClassifierUnavailable(f"sha256 {digest[:12]} != expected {MODEL_SHA256[:12]}")
+    path = _DOWNLOAD_DIR / f"scope_model-{digest[:12]}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
 
 
 
@@ -148,6 +187,8 @@ class ClassifierUnavailable(RuntimeError):
 _model = None
 _state = "uninitialised"      # uninitialised | ready | disabled | failed
 _error = None
+_source = None                # approved (from SCOPE_MODEL_URI) | image | image-fallback
+_loaded_from = None
 
 
 def _validate(m: ScopeModel) -> None:
@@ -190,22 +231,38 @@ def init() -> None:
         obs.event("scope_classifier_init", outcome="disabled", mode=MODE,
                   reason=f"embed_backend={vectordb.EMBED_BACKEND}")
         return
-    try:
-        m = ScopeModel.load(MODEL_PATH)
-        _validate(m)
-        _model, _state, _error = m, "ready", None
-        obs.event("scope_classifier_init", outcome="ready", artifact=artifact_id(),
-                  features=int(m.coef.shape[1]), tau=TAU, path=str(MODEL_PATH))
-    except Exception as e:                                  # missing, malformed, incompatible, unreadable
-        _model, _state, _error = None, "failed", f"{type(e).__name__}: {e}"
-        obs.event("scope_classifier_init", logging.ERROR, outcome="failed", error=_error,
-                  path=str(MODEL_PATH), required=REQUIRED,
-                  note="falling back to the rule guard; restricted questions the rules catch are still refused")
+    global _source, _loaded_from
+    candidates = []
+    if MODEL_URI:
+        try:
+            candidates.append(("approved", _approved_copy()))
+        except Exception as e:                              # unreachable, forbidden, wrong checksum
+            obs.event("scope_classifier_fetch", logging.ERROR, outcome="failed", uri=MODEL_URI,
+                      version=MODEL_VERSION or None, error=f"{type(e).__name__}: {e}",
+                      note="using the copy in the image instead (an earlier approved model)")
+    candidates.append(("image-fallback" if MODEL_URI else "image", MODEL_PATH))
+    for source, path in candidates:
+        try:
+            m = ScopeModel.load(path)
+            _validate(m)
+            _model, _state, _error, _source, _loaded_from = m, "ready", None, source, str(path)
+            obs.event("scope_classifier_init", outcome="ready", artifact=artifact_id(), source=source,
+                      version=(MODEL_VERSION or None) if source == "approved" else None,
+                      features=int(m.coef.shape[1]), tau=TAU, path=str(path))
+            return
+        except Exception as e:                              # missing, malformed, incompatible, unreadable
+            _error = f"{type(e).__name__}: {e}"
+            obs.event("scope_classifier_load", logging.WARNING, outcome="failed", source=source,
+                      path=str(path), error=_error)
+    _model, _state = None, "failed"
+    obs.event("scope_classifier_init", logging.ERROR, outcome="failed", error=_error,
+              path=str(MODEL_PATH), required=REQUIRED,
+              note="falling back to the rule guard; restricted questions the rules catch are still refused")
 
 
 def reset_for_tests() -> None:
-    global _model, _state, _error
-    _model, _state, _error = None, "uninitialised", None
+    global _model, _state, _error, _source, _loaded_from
+    _model, _state, _error, _source, _loaded_from = None, "uninitialised", None, None, None
 
 
 def status() -> dict:
@@ -213,7 +270,8 @@ def status() -> dict:
     classifier could not be loaded, so this process is guarding with the rules alone."""
     init()
     return {"mode": MODE, "strategy": STRATEGY, "state": _state, "artifact": artifact_id(), "tau": TAU,
-            "model_path": str(MODEL_PATH), "required": REQUIRED,
+            "model_path": _loaded_from or str(MODEL_PATH), "required": REQUIRED,
+            "source": _source, "version": (MODEL_VERSION or None) if _source == "approved" else None,
             "max_segments": MAX_SEGMENTS, "degraded": _state == "failed", "error": _error}
 
 

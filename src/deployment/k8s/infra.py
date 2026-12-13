@@ -50,6 +50,9 @@ class Settings:
     db_job: str = "check"
     replicas: dict = field(default_factory=lambda: {"frontend": 1, "api": 1, "rag": 1})
     llm_model: str = "google/gemini-3.5-flash"
+    # The approved scope classifier (Milestone 5): {"version", "uri", "sha256"} from approved.json in the models
+    # bucket, set by k8s.sh. Empty = rag uses the copy baked into its image.
+    scope_model: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if self.db_job not in DB_JOBS:
@@ -58,6 +61,12 @@ class Settings:
             raise ValueError(f"authMode must be google or demo, not {self.auth_mode!r}")
         if self.auth_mode == "google" and not self.google_client_id:
             raise ValueError("authMode=google needs googleClientId")
+        if self.scope_model:
+            missing = {"version", "uri", "sha256"} - set(self.scope_model)
+            if missing:
+                raise ValueError(f"scopeModel is missing {sorted(missing)}")
+            if not str(self.scope_model["uri"]).startswith(f"gs://{self.models_bucket}/"):
+                raise ValueError(f"scopeModel uri must be in gs://{self.models_bucket}/")
 
     @property
     def registry(self) -> str:
@@ -69,6 +78,10 @@ class Settings:
     @property
     def bucket(self) -> str:
         return f"{self.project}-betterpaws"
+
+    @property
+    def models_bucket(self) -> str:
+        return f"{self.project}-models"
 
     @property
     def cloudsql(self) -> str:
@@ -88,6 +101,7 @@ def settings_from_config() -> Settings:
         google_client_id=cfg.get("googleClientId") or "",
         demo_login=cfg.get("demoLogin") or "1",
         db_job=cfg.get("dbJob") or "check",
+        scope_model=cfg.get_object("scopeModel") or {},
         replicas={"frontend": 1, "api": 1, "rag": 1, **replicas},
     )
 
@@ -118,11 +132,15 @@ def api_env(s: Settings) -> list[dict]:
 
 
 def rag_env(s: Settings) -> list[dict]:
+    approved = {}
+    if s.scope_model:
+        approved = {"SCOPE_MODEL_URI": s.scope_model["uri"], "SCOPE_MODEL_SHA256": s.scope_model["sha256"],
+                    "SCOPE_MODEL_VERSION": s.scope_model["version"]}
     return _env({"CHROMA_URL": f"http://chromadb.{NAMESPACE}.svc.cluster.local:8000", "RAG_COLLECTION": "care_kb",
                  "RAG_MODE": "rerank", "RAG_MIN_SCORE": "0.35", "EMBED_BACKEND": "default",
                  "SCOPE_MODE": "hybrid", "SCOPE_TAU": "0.0", "SCOPE_REQUIRED": "1", "SCOPE_STRATEGY": "full",
                  "ANONYMIZED_TELEMETRY": "FALSE", "LLM_REASONING_EFFORT": "minimal", "LOG_FORMAT": "json",
-                 "RAG_WARMUP": "sync", "K_SERVICE": "bp-rag", **llm_env(s)})
+                 "RAG_WARMUP": "sync", "K_SERVICE": "bp-rag", **llm_env(s), **approved})
 
 
 # ---------------------------------------------------------------- Google Cloud: cluster, IP, identities

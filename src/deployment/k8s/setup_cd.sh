@@ -18,6 +18,8 @@
 #                                          and copy it into the Kubernetes Secret
 #       project                            container.developer              Kubernetes objects in the cluster
 #       project                            serviceusage.serviceUsageConsumer  call the APIs as this project
+#       models bucket <project>-models     storage.objectAdmin              store retrained versions, approved.json
+#   * The models bucket itself (versioned, private), readable by bp-rag only (storage.objectViewer).
 #     Not granted on purpose: changing the cluster itself, the static IP or the Workload Identity bindings of
 #     bp-api and bp-rag. Those rarely change; when they do, a project owner runs k8s.sh up by hand.
 set -Eeuo pipefail
@@ -34,8 +36,10 @@ say() { printf '\n== %s\n' "$*"; }
 trap 'say "FAILED at line $LINENO: $BASH_COMMAND"' ERR
 
 PROJECT_NUMBER=$($G projects describe "$PROJECT_ID" --format='value(projectNumber)')
-# GitHub's numeric repository id: stays the same if the repo is renamed, and is not reused by a new repo with the old name
-REPO_ID="${REPO_ID:-$(curl -fsS "https://api.github.com/repos/$REPO" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')}"
+# GitHub's numeric repository id: stays the same if the repo is renamed, and is not reused by a new repo with the old name.
+# A private repo answers 404 to an anonymous request, so ask the signed-in gh first (or pass REPO_ID=...).
+REPO_ID="${REPO_ID:-$(gh api "repos/$REPO" --jq .id 2>/dev/null \
+  || curl -fsS "https://api.github.com/repos/$REPO" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')}"
 
 say "APIs"
 $G services enable iamcredentials.googleapis.com sts.googleapis.com
@@ -76,6 +80,16 @@ done
 for r in roles/container.developer roles/serviceusage.serviceUsageConsumer; do
   $G projects add-iam-policy-binding "$PROJECT_ID" --member="$M" --role="$r" --condition=None >/dev/null
 done
+
+say "models bucket gs://${PROJECT_ID}-models (approved scope-classifier versions; versioned, private)"
+MODELS="gs://${PROJECT_ID}-models"
+$G storage buckets describe "$MODELS" >/dev/null 2>&1 \
+  || $G storage buckets create "$MODELS" --location="$REGION" --uniform-bucket-level-access --public-access-prevention
+$G storage buckets update "$MODELS" --versioning
+# CI writes new versions and approved.json; rag only reads. Neither can see the app bucket (pet photos) through this.
+$G storage buckets add-iam-policy-binding "$MODELS" --member="$M" --role=roles/storage.objectAdmin >/dev/null
+$G storage buckets add-iam-policy-binding "$MODELS" \
+  --member="serviceAccount:bp-rag@${PROJECT_ID}.iam.gserviceaccount.com" --role=roles/storage.objectViewer >/dev/null
 
 say "done. The workflow (.github/workflows/ci.yml, job deploy) uses:"
 echo "  workload_identity_provider: projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/providers/$PROVIDER"

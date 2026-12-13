@@ -21,7 +21,10 @@ RUN python -c "from chromadb.utils.embedding_functions import DefaultEmbeddingFu
 COPY src/model-training/*.py /srv/src/model-training/
 # the rule baseline is the production guard itself, not a copy of it: a copy would drift from the thing
 # every reported comparison is against.
-COPY src/rag-service/app.py src/rag-service/retrieval.py src/rag-service/vectordb.py src/rag-service/obs.py /srv/src/rag-service/
+# app.py imports scope_classifier (Milestone 4); without it `prepare` crashed on `import app`. The training image
+# is now built and run by CI on every change to the dataset or this folder, so a missing file shows up at once.
+COPY src/rag-service/app.py src/rag-service/retrieval.py src/rag-service/vectordb.py src/rag-service/obs.py \
+     src/rag-service/scope_classifier.py /srv/src/rag-service/
 # the dataset's own checks, run by `stages.py prepare` before anything is embedded. These are the same two
 # tools CI runs on every push, so "valid dataset" has one definition.
 COPY tools/scope_build.py tools/scope_validate.py /srv/tools/

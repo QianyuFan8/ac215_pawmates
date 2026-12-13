@@ -44,6 +44,67 @@ uv run python stages.py evaluate --features ../../artifacts/wf/features --model-
 **`--final` also scores `challenge` and `gold`.** Run it once, when the configuration is frozen — see
 [`data/scope/GOVERNANCE.md`](../../data/scope/GOVERNANCE.md). Without it those two sets are never read.
 
+## Automatic retraining (Milestone 5)
+
+New data retrains the classifier, and a model only reaches production if it passes a gate. Everything runs in
+the `retrain` job of [`ci.yml`](../../.github/workflows/ci.yml).
+
+**What counts as new data.** A change to the labelled dataset (`data/scope/`) or to this folder (the training
+code). Nothing else is retrained: Gemini is used through Vertex AI and is not trained by us.
+
+**What happens:**
+
+| | On a pull request | On `main` (after the merge) |
+|---|---|---|
+| 1. Retrain | build this folder's image, then run `stages.py prepare`, `train` and `evaluate` | same |
+| 2. Model to beat | the committed `trained/scope_model.json` | the approved version in GCS |
+| 3. Gate | [`gate.py`](gate.py); a failure is a red check on the PR | same; a failure stops the deployment, and the old model and code keep serving |
+| 4. Store | nothing is stored | a new version in GCS, then `approved.json` points at it |
+| 5. Deploy | nothing is deployed | the `deploy` job pins rag to that version |
+
+On a pull request the verdict table appears on the run page, so a reviewer sees it before merging.
+
+These are the same three stages the Vertex AI pipeline runs, in the same image (`src/workflow`). The pipeline
+stays the documented way to train in the cloud by hand. For a 643-row dataset the CI runner takes a few minutes
+and needs no extra cloud permissions.
+
+**The gate.** It scores what production runs: the hybrid guard (the rules are a floor, and the model only adds
+refusals) at τ = 0.0. A model is approved only if every check passes:
+
+| Check | Threshold | The model trained in M3, scored the same way |
+|---|---|---|
+| val restricted recall | ≥ 0.90 | 0.934 |
+| val false refusal | ≤ 0.05 | 0.044 (all of it from the rule guard) |
+| val restricted recall vs. the model to beat, on the same rows | at most 0.02 lower | 0.934 vs 0.934 |
+
+Only val is used. The held-out `challenge` and `gold` sets are never read by CI: [GOVERNANCE.md](../../data/scope/GOVERNANCE.md)
+allows `challenge` to be opened once, after selection, and a gate that scored it on every retrain would turn it
+into a second validation set. It is still scored by hand for a milestone report (`train.py --final`). Comparing against the model to beat on the *new* val rows means a change to the data cannot
+make a worse model look better just because the questions got easier.
+
+Retraining on unchanged data reproduces the committed model. On 2026-12-13 the coefficients differed by at most
+4e-6, the hyperparameters were the same (C=16, balanced), and the gate approved it.
+
+**Where versions live.** Versions are kept in `gs://ac215-project-509923-models`, a private, versioned bucket:
+
+```
+models/scope/<YYYYMMDD>-<commit>/scope_model.json  results.json  gate.json    never overwritten
+models/scope/approved.json    {version, uri, sha256, commit, approved_at, metrics}    written last
+```
+
+[`publish_model.sh`](publish_model.sh) writes them (`publish`, `seed`, `current`, `fetch`).
+
+**How rag picks a version up.** At every `pulumi up`, `k8s.sh` reads `approved.json` and pins rag to that
+version's URI and sha256 (`SCOPE_MODEL_URI` and `SCOPE_MODEL_SHA256`). At start-up, rag downloads the model with
+its own identity: `bp-rag` can read only this bucket. rag then checks the sha256. If the download or the check
+fails, rag uses the model baked into its image, and `/stats` reports `source: image-fallback`. The rule guard
+stays in place either way.
+
+**Rollback.** The bucket keeps every earlier `approved.json`. List them with
+`gcloud storage ls -a gs://ac215-project-509923-models/models/scope/approved.json`, copy the one you want back
+over `approved.json` (`gcloud storage cp <it>#<generation> <approved.json>`), then re-run the deployment
+(Actions → ci → Run workflow).
+
 ## Why logistic regression
 
 Reasoning and the alternatives considered: [`docs/SCOPE_CLASSIFIER.md`](../../docs/SCOPE_CLASSIFIER.md).
