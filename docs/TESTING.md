@@ -25,9 +25,9 @@ for the user flows that matter most.
 | Level | How many | What it proves | What is real, what is replaced |
 |---|---|---|---|
 | Lint (every commit and push) | all code | no syntax errors, unused or undefined names | nothing runs |
-| Unit | Python unit tests + 41 frontend tests | each function and route does the right thing, including failures (LLM down, bad input, wrong role) | the database, Gemini, Speech-to-Text and Cloud Storage are stubbed; no network |
+| Unit | Python unit tests + 43 frontend tests | each function and route does the right thing, including failures (LLM down, bad input, wrong role) | the database, Gemini, Speech-to-Text and Cloud Storage are stubbed; no network |
 | Integration | 28 DB + 17 live API test cases + the ChromaDB tests | the API and the database agree (schema, migrations, multi-caregiver rules); RAG retrieval works on a real vector store; the API answers over HTTP | real Postgres 16, real ChromaDB, real containers; still no Gemini |
-| System (end-to-end) | 24 browser test executions | a caregiver can record, ask, build a report and use groups in a real browser, and errors are shown, not swallowed | the whole `docker compose` stack, Chromium via Playwright; offline |
+| System (end-to-end) | 28 browser tests (14 app + 14 caregiving), each at two screen sizes | a caregiver can record, ask, build a report and use groups in a real browser; caregivers share, confirm and are kept apart by role and pet; and errors are shown, not swallowed | the whole `docker compose` stack, Chromium via Playwright; offline |
 
 Choices behind it:
 
@@ -79,7 +79,7 @@ python tools/build_mixed_scope.py --check                                       
 (cd src/rag-service && uv run python ../../tools/eval_scope_strategies.py \
     ../../data/scope/mixed/eval.jsonl)                                          # four guards compared
 (cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q tests/test_scope_hybrid_real.py)  # real MiniLM only
-(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 41 passed
+(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 43 passed
 
 # 3. integration tests against a scratch Postgres (the database name must end in _test: the tests drop the schema)
 docker run -d --name bp-test-db -p 5433:5432 -e POSTGRES_USER=betterpaws -e POSTGRES_PASSWORD=betterpaws \
@@ -111,7 +111,7 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 | data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
 | model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
 | deployment | 27 | deploy and monitoring scripts generate the expected commands and policies |
-| frontend-app | 41 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
+| frontend-app | 43 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range, and when a note had nothing to record. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
 
 ### Integration tests
 
@@ -138,6 +138,35 @@ at desktop size and on a Pixel 7 viewport.
 | groups | recommended groups load |
 | error states | a 503 from Ask shows a readable error and re-enables the button; an API failure on load shows "Try again", which recovers |
 | layout | no horizontal scrolling and the bottom navigation is visible |
+
+#### Collaborative caregiving tests
+
+[`src/frontend-app/e2e/caregiver.spec.js`](../src/frontend-app/e2e/caregiver.spec.js): the multi-caregiver
+workflows in the browser (written in PR #36). Each test that records notes first creates **its own pet** through
+the API and invites the caregivers it needs with the real invite flow, so its timeline, queue and report hold
+only its own notes. That makes the file safe to re-run on the same database and independent of order and of
+the two screen sizes.
+
+| Test | Checks |
+|---|---|
+| confirm and persist | a note is **pending** first and absent from saved records; after Confirm it is saved, and still there after a reload |
+| dismiss | a discarded note leaves the queue, never becomes a record, and a report for today cites nothing |
+| record to report | a confirmed note reaches the report for today with an evidence link; a window ending before today cites nothing |
+| shared visibility | Dan sees Rita's confirmed record, **still attributed to Rita** |
+| reconciliation | the same episode from a second caregiver is related to the first event (one event, cited by both), not saved twice |
+| clarification answered | "She vomited the other day" gets "Which day...?"; answering it saves the event as a confirmed record, not an uncertainty |
+| nothing to record | a note with no symptom, meal or care event says "Nothing was saved" instead of looking saved |
+| permissions, viewer | read-only controls and notice; a direct `POST /api/pets/{id}/observations/text` with the viewer's own session gets 403 and nothing is stored |
+| permissions, editor | the same note from an editor goes through |
+| multi-pet isolation | a record for one pet never appears under another, nor in its report; switching back restores it |
+| Ask, permitted / dose / classifier-only refusal / emergency | a care question is answered with `[1]` citations; a dose question and *"Is it okay to skip her pain medication today..."* (no regex matches it, `SCOPE_MODE=hybrid` refuses it) get the referral; an emergency is referred |
+
+Why the first version of these tests failed (PR #36), all in the tests, not the app: the timeline shows facts,
+not the note's words, so a marker appended to the note could not be found there; several tests recorded the
+same sentence on a shared pet, which the agent correctly merged into one episode, so no new pending card
+appeared; "She seems brighter today" contains nothing to record; the viewer test posted to a route that does
+not exist (405); and the settings gear is only on Home. Investigating the last-but-one showed a real gap,
+fixed with it: such a note used to get no reply at all.
 
 Run locally:
 
@@ -187,9 +216,8 @@ its own `ask conversations` test, which now passes.
 
 ### What these counts exclude
 
-* **PR #36, the collaborative caregiving system tests.** Eight scenarios, still unmerged and still not
-  passing. They are **not** in any figure above, and no part of them runs in CI on `milestone4`. See
-  [Written but not merged](#written-but-not-merged-collaborative-caregiving-system-tests-pr-36).
+* **The collaborative caregiving browser tests** ([above](#collaborative-caregiving-tests), PR #36) and the
+  two `nothingRecorded` unit tests were merged after this run, so they are not in any figure above.
 
 Nothing above is excluded for failing on the branch: `94705e2` is green on all four jobs. Note that it is
 **not** the deployed commit - production runs `63eaf67`, and the conversation-history feature counted here is
@@ -262,37 +290,3 @@ can be skipped with `--no-verify`, so CI runs lint again and every test.
 * Gemini output quality: CI runs without an LLM key, so it tests the fallbacks; answer and extraction quality are
   measured in [AGENT_EVALUATION.md](AGENT_EVALUATION.md) and [src/workflow/RAG_RESULTS.md](../src/workflow/RAG_RESULTS.md).
 * Google sign-in: the flow is unit-tested with a stubbed token check; CI runs in demo mode.
-
-## Written but not merged: collaborative caregiving system tests (PR #36)
-
-Eight browser scenarios covering the multi-caregiver workflows — pending then confirmed, dismissal, record to
-report, a second caregiver's view and attribution, reconciliation of a repeated episode, viewer versus editor
-permissions, and pet isolation — were written on the branch `milestone4-caregiver-e2e`
-([PR #36](https://github.com/QianyuFan8/ac215_pawmates/pull/36)). **They are not merged and not passing, and
-they are not part of the Milestone 4 test counts below or in the coverage figures.**
-
-They are recorded here so the work is not lost and the state is not mistaken for complete. Nothing deployed
-depends on them: the shipped behaviour is covered by the existing e2e suite, the API and RAG tests, and the
-live verification in [DEPLOY.md](../DEPLOY.md#classifier-verification-in-production).
-
-Three bugs in the tests themselves were found and fixed on that branch:
-
-1. `signInAs` clicked the settings sheet shut after switching caregiver, but `app.js` answers that change
-   with `location.reload()`, so the dialog is already gone and its close button is in the DOM but not
-   visible. The click waited out the full 90 s timeout.
-2. `selectPet` drove `#petsel`, which lives inside the settings dialog, and passed a `RegExp` to
-   `selectOption`'s `label` option, which takes a string.
-3. The saved-records sheet is a modal `<dialog>` that the helper opened and never closed, so the next click
-   on the nav was intercepted by it.
-
-**What remains open is a question, not a known defect.** These tests were written assuming a free-text note
-becomes a pending *observation* that `confirm` turns into a confirmed record. For the phrasings they use,
-the agent instead raises a `clarify` item — the card reads "Needs an answer" — and resolving it leaves the
-note under **Uncertainty** in the report rather than under **Confirmed observations**. The report is
-reporting that accurately; the assertion simply expected the other path.
-
-Whether that is correct product behaviour or a gap has not been determined, and it is **not** currently
-classified as a production defect. It is carried as a Milestone 5 investigation: see
-[BACKLOG.md](BACKLOG.md#milestone-5-backlog). PR #36 stays open until that investigation settles which of
-the two readings holds. It should not be merged to make a milestone look complete, and its assertions should
-not be relaxed or its timeouts raised: the failures are information.

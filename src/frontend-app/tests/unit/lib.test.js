@@ -375,3 +375,17 @@ describe("newsTopic: the icon for a headline when the publisher has no logo", ()
     assert.equal(BP.newsTopic("Old dogma challenged"), "news");
   });
 });
+
+describe("nothingRecorded: a processed note with nothing to record is called out", () => {
+  test("a done note without items", () => {
+    assert.equal(BP.nothingRecorded({ status: "done", items: [] }), true);
+    assert.equal(BP.nothingRecorded({ status: "done" }), true);
+  });
+  test("a saved item, a question, an answer or a held note is not", () => {
+    assert.equal(BP.nothingRecorded({ status: "done", items: [{ decision: "new", event_id: "e1" }] }), false);
+    assert.equal(BP.nothingRecorded({ status: "needs_clarification", items: [{ decision: "clarify" }] }), false);
+    assert.equal(BP.nothingRecorded({ status: "query", answer: { text: "2 times" } }), false);
+    assert.equal(BP.nothingRecorded({ status: "wrong_pet", items: [] }), false);
+    assert.equal(BP.nothingRecorded(null), false);
+  });
+});
