@@ -1,15 +1,27 @@
-# CI: every push and pull request runs the jobs below (no GCP access needed). docs/TESTING.md explains them.
+# CI/CD. Pull requests and pushes to main run the four test jobs (no GCP access). docs/TESTING.md explains them.
 #   lint      ruff (Python, all services and tools) + ESLint (frontend and e2e tests)
 #   test      data checks + unit tests per container and the frontend; every Python container has a coverage gate (>= 70%)
 #   db-tests  integration tests and migrations against a throwaway Postgres
 #   e2e       builds every image, starts the whole stack with docker compose, runs Playwright in a browser
-# Deployment to Cloud Run is manual, like the course tutorial: src/deployment/deploy_cloudrun.sh (DEPLOY.md).
+#   deploy    main only, after all four pass: build + push the images, `pulumi up` to GKE, smoke test
+#             (DEPLOY_K8S.md "Continuous deployment"). Signs in to Google Cloud with Workload Identity Federation.
+# Cloud Run is still deployed by hand: src/deployment/deploy_cloudrun.sh (DEPLOY.md).
 name: ci
 
 on:
   push:
+    branches: [main]        # branches are tested through their pull request, so a push to one runs CI once, not twice
   pull_request:
-  workflow_dispatch:
+  workflow_dispatch:        # run by hand from the Actions page (on main this also deploys)
+
+# A new push to a pull request cancels its run still in progress. Runs on main are never cancelled: one of them
+# may be deploying.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -179,3 +191,81 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  # Continuous deployment to Kubernetes. No JSON key: GitHub gives this job an OIDC token, and Google's Workload
+  # Identity Federation exchanges it for a one-hour token of bp-deployer. The provider only accepts this repository
+  # and refs/heads/main (src/deployment/k8s/setup_cd.sh), so a pull request cannot deploy even if it edits this file.
+  # The database is never migrated here: if the code needs a migration, the db-check Job fails, Pulumi stops before
+  # the api is touched, and the old pods keep serving until someone runs `k8s.sh migrate`.
+  deploy:
+    needs: [lint, test, db-tests, e2e]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment:
+      name: production
+      url: https://34.110.197.213.sslip.io
+    concurrency: {group: deploy-production, cancel-in-progress: false}
+    permissions:
+      contents: read
+      id-token: write          # the OIDC token for Workload Identity Federation
+    env:
+      PROJECT_ID: ac215-project-509923
+      REGION: us-central1
+      PULUMI_VERSION: "3.280.0"   # must match the pulumi SDK in src/deployment/pyproject.toml
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Anything to deploy? (docs-only changes skip the deployment)
+        id: changes
+        run: |
+          echo "TAG=${GITHUB_SHA::7}" >> "$GITHUB_ENV"   # the image tag and the stack's imageTag
+          base="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" != push ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; echo "manual run or unknown base: deploy"; exit 0
+          fi
+          changed=$(git diff --name-only "$base" "$GITHUB_SHA")
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(src|db|data|knowledge_base)/'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "### Nothing to deploy: only files outside src/ db/ data/ knowledge_base/ changed" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - id: auth
+        if: steps.changes.outputs.deploy == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/950103066360/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: bp-deployer@ac215-project-509923.iam.gserviceaccount.com
+      - if: steps.changes.outputs.deploy == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          install_components: gke-gcloud-auth-plugin
+      - name: Build and push the images (linux/amd64, tagged with the commit)
+        if: steps.changes.outputs.deploy == 'true'
+        run: bash src/deployment/deploy_cloudrun.sh build
+      - uses: astral-sh/setup-uv@v5
+        if: steps.changes.outputs.deploy == 'true'
+      - name: Pulumi CLI and the program's Python packages
+        if: steps.changes.outputs.deploy == 'true'
+        run: |
+          curl -fsSL "https://get.pulumi.com/releases/sdk/pulumi-v${PULUMI_VERSION}-linux-x64.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/pulumi" >> "$GITHUB_PATH"
+          (cd src/deployment && uv sync --frozen --no-dev)
+          echo "$GITHUB_WORKSPACE/src/deployment/.venv/bin" >> "$GITHUB_PATH"   # the `python` Pulumi runs
+      - name: pulumi up (schema check Job first, then rolling updates)
+        if: steps.changes.outputs.deploy == 'true'
+        run: bash src/deployment/k8s/k8s.sh up
+      - name: Smoke test the public URL
+        if: steps.changes.outputs.deploy == 'true'
+        run: bash src/deployment/k8s/k8s.sh smoke
+      - name: Deployment summary
+        if: steps.changes.outputs.deploy == 'true' && always()
+        run: |
+          {
+            echo "### Deployment of \`$TAG\` to GKE: ${{ job.status }}"
+            echo
+            echo "https://34.110.197.213.sslip.io  -  \`kubectl -n betterpaws get pods\` after \`k8s.sh credentials\`"
+          } >> "$GITHUB_STEP_SUMMARY"
