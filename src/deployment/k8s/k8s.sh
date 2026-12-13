@@ -28,6 +28,7 @@ REGION="${REGION:-us-central1}"
 STACK="${STACK:-prod}"
 STATE_BUCKET="${PROJECT_ID}-pulumi-state"
 KMS_KEY="projects/${PROJECT_ID}/locations/${REGION}/keyRings/pulumi/cryptoKeys/state"
+APPROVED_MODEL="gs://${PROJECT_ID}-models/models/scope/approved.json"   # written by CI when a retrain passes the gate
 NS=betterpaws
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 G="gcloud --project=$PROJECT_ID --quiet"
@@ -83,7 +84,26 @@ deploy() {   # $1 = check | migrate | seed, $2 = up | preview
   say "pulumi $2 (images $tag, dbJob=$1)"
   pulumi_ config set imageTag "$tag"
   pulumi_ config set dbJob "$1"
+  approved_model
   if [ "$2" = preview ]; then pulumi_ preview --diff; else pulumi_ up --yes; fi
+}
+
+approved_model() {
+  # rag is pinned to the exact approved classifier version (URI + sha256), so the stack records which model runs.
+  # No approved.json yet = rag uses the copy in its image.
+  local json
+  if json=$($G storage cat "$APPROVED_MODEL" 2>/dev/null); then
+    local v u h
+    read -r v u h < <(printf '%s' "$json" | python3 -c \
+      'import json,sys; a=json.load(sys.stdin); print(a["version"], a["uri"], a["sha256"])')
+    say "scope classifier: approved version $v"
+    pulumi_ config set --path scopeModel.version "$v"
+    pulumi_ config set --path scopeModel.uri "$u"
+    pulumi_ config set --path scopeModel.sha256 "$h"
+  else
+    say "scope classifier: no $APPROVED_MODEL, rag uses the copy in its image"
+    pulumi_ config rm scopeModel 2>/dev/null || true
+  fi
 }
 
 credentials() {

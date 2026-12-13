@@ -3,7 +3,10 @@
 #   test      data checks + unit tests per container and the frontend; every Python container has a coverage gate (>= 70%)
 #   db-tests  integration tests and migrations against a throwaway Postgres
 #   e2e       builds every image, starts the whole stack with docker compose, runs Playwright in a browser
-#   deploy    main only, after all four pass: build + push the images, `pulumi up` to GKE, smoke test
+#   retrain   only when data/scope/ or src/model-training/ changed: retrain the scope classifier in its own image,
+#             gate it (src/model-training/gate.py). On a PR the gate is a check; on main a passing model is stored
+#             as a new version in GCS and approved (src/model-training/README.md "Automatic retraining").
+#   deploy    main only, after all the others pass: build + push the images, `pulumi up` to GKE, smoke test
 #             (DEPLOY_K8S.md "Continuous deployment"). Signs in to Google Cloud with Workload Identity Federation.
 # Cloud Run is still deployed by hand: src/deployment/deploy_cloudrun.sh (DEPLOY.md).
 name: ci
@@ -197,8 +200,91 @@ jobs:
   # and refs/heads/main (src/deployment/k8s/setup_cd.sh), so a pull request cannot deploy even if it edits this file.
   # The database is never migrated here: if the code needs a migration, the db-check Job fails, Pulumi stops before
   # the api is touched, and the old pods keep serving until someone runs `k8s.sh migrate`.
+  # Automatic retraining of the scope classifier, triggered by new data. "New data" = a change to the labelled
+  # dataset (data/scope/) or to the training code (src/model-training/); nothing else is retrained (Gemini is
+  # not trained by us). The same three stages the Vertex AI pipeline runs, in the same image, on this runner.
+  retrain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write          # main only: store the approved version in GCS (Workload Identity Federation)
+    env:
+      PROJECT_ID: ac215-project-509923
+      ML: ${{ github.workspace }}/ml-run
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Did the dataset or the training code change?
+        id: changes
+        run: |
+          case "${{ github.event_name }}" in
+            pull_request) base=$(git merge-base "origin/${{ github.base_ref }}" HEAD) ;;
+            push) base="${{ github.event.before }}" ;;
+            *) echo "run=true" >> "$GITHUB_OUTPUT"; echo "manual run: retrain"; exit 0 ;;
+          esac
+          if ! git cat-file -e "$base^{commit}" 2>/dev/null; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          changed=$(git diff --name-only "$base" HEAD -- data/scope src/model-training)
+          echo "$changed"
+          if [ -n "$changed" ]; then echo "run=true" >> "$GITHUB_OUTPUT"
+          else echo "run=false" >> "$GITHUB_OUTPUT"; echo "### Scope classifier: no new data, not retrained" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Build the training image
+        if: steps.changes.outputs.run == 'true'
+        run: docker build -f src/model-training/Dockerfile --build-arg GIT_SHA="${GITHUB_SHA::7}" -t model-training .
+      - name: prepare -> train -> evaluate (validate the dataset, embed, sweep, select on val)
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          mkdir -p "$ML"/features "$ML"/model "$ML"/results "$ML"/gate
+          run() { docker run --rm -v "$ML:/out" model-training python src/model-training/stages.py "$@"; }
+          run prepare --features /out/features
+          run train --features /out/features --model-dir /out/model --wandb-mode disabled --run-name "ci-${GITHUB_SHA::7}"
+          run evaluate --features /out/features --model-dir /out/model --results-dir /out/results \
+            --wandb-mode disabled --run-name "ci-${GITHUB_SHA::7}" --skip-latency
+      - id: auth
+        if: steps.changes.outputs.run == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/950103066360/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: bp-deployer@ac215-project-509923.iam.gserviceaccount.com
+      - if: steps.auth.outcome == 'success'
+        uses: google-github-actions/setup-gcloud@v2
+        with: {project_id: "${{ env.PROJECT_ID }}"}
+      - name: The model to beat (main - the approved version in GCS; a PR - the committed model)
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          if [ "${{ steps.auth.outcome }}" = success ] && bash src/model-training/publish_model.sh fetch "$ML/approved.json"; then
+            echo "baseline: the approved version"; bash src/model-training/publish_model.sh current
+          else
+            echo "baseline: src/model-training/trained/scope_model.json"
+            cp src/model-training/trained/scope_model.json "$ML/approved.json"
+          fi
+      - name: Gate (val floors, no regression against the model to beat; held-out sets untouched)
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          docker run --rm -v "$ML:/out" model-training python src/model-training/gate.py \
+            --features /out/features --model-dir /out/model --approved /out/approved.json \
+            --out /out/gate/gate.json --summary /out/gate/summary.md \
+            || { code=$?; cat "$ML/gate/summary.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null; exit $code; }
+          cat "$ML/gate/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the run (model, metrics, gate verdict)
+        if: steps.changes.outputs.run == 'true' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scope-classifier-run
+          path: |
+            ml-run/model/
+            ml-run/results/
+            ml-run/gate/
+      - name: Store the new version in GCS and approve it (main only)
+        if: steps.auth.outcome == 'success'
+        run: |
+          mkdir -p "$ML/publish"
+          cp "$ML/results/scope_model.json" "$ML/results/results.json" "$ML/gate/gate.json" "$ML/publish/"
+          bash src/model-training/publish_model.sh publish "$ML/publish"
+          echo "Approved and stored: $(python3 -c 'import json; print(json.load(open("ml-run/publish/approved.json"))["uri"])')" >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
-    needs: [lint, test, db-tests, e2e]
+    needs: [lint, test, db-tests, e2e, retrain]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     timeout-minutes: 75

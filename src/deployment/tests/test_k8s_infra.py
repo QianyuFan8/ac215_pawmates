@@ -225,3 +225,18 @@ def test_pods_behind_the_load_balancer_hand_over_without_a_gap(created):
         assert "minReadySeconds" not in created[("Deployment", name)]["spec"]
     job_app = _container(created[("Job", "db-job")]["spec"]["template"]["spec"], "api")
     assert "lifecycle" not in job_app                   # a Job that finishes has nothing to drain
+
+
+def test_rag_is_pinned_to_the_approved_scope_model():
+    approved = {"version": "20261213-abc1234", "sha256": "f" * 64,
+                "uri": "gs://proj-models/models/scope/20261213-abc1234/scope_model.json"}
+    s = infra.Settings(project="proj", region="us-central1", image_tag="t", auth_mode="demo", scope_model=approved)
+    env = {e["name"]: e["value"] for e in infra.rag_env(s)}
+    assert env["SCOPE_MODEL_URI"] == approved["uri"] and env["SCOPE_MODEL_SHA256"] == "f" * 64
+    assert env["SCOPE_MODEL_VERSION"] == "20261213-abc1234"
+    assert "SCOPE_MODEL_URI" not in {e["name"] for e in infra.rag_env(S)}          # none approved: the image copy
+    with pytest.raises(ValueError, match="missing"):
+        infra.Settings(project="p", region="r", image_tag="t", auth_mode="demo", scope_model={"version": "v"})
+    with pytest.raises(ValueError, match="gs://p-models/"):
+        infra.Settings(project="p", region="r", image_tag="t", auth_mode="demo",
+                       scope_model={**approved, "uri": "gs://someone-else/scope_model.json"})

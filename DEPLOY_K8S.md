@@ -185,7 +185,9 @@ The full terminal output is in [`docs/k8s/`](docs/k8s/):
 ## Continuous deployment
 
 Every merge to `main` deploys itself. The `deploy` job in [`ci.yml`](.github/workflows/ci.yml) runs after lint,
-test, db-tests and e2e have all passed:
+test, db-tests, e2e and retrain have all passed. retrain only does work when the scope classifier's data or code
+changed ([src/model-training/README.md → Automatic retraining](src/model-training/README.md#automatic-retraining-milestone-5)).
+If a new classifier version was approved, this deployment pins rag to it:
 
 1. **Anything to deploy?** If the merge changed nothing under `src/`, `db/`, `data/` or `knowledge_base/` (for
    example docs only), the job stops here and says so on the run page.
