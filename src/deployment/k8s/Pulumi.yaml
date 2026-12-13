@@ -1,0 +1,7 @@
+name: betterpaws-k8s
+description: BetterPaws on GKE Autopilot - the same images, service accounts and secrets as the Cloud Run deployment
+runtime:
+  name: python
+  # no virtualenv option: Pulumi uses the python on PATH, i.e. /opt/venv in the deployment image, where
+  # src/deployment/pyproject.toml installed pulumi, pulumi-gcp and pulumi-kubernetes
+main: __main__.py

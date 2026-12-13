@@ -1,0 +1,250 @@
+# Deploy to Kubernetes (GKE Autopilot, Pulumi)
+
+Milestone 5 runs BetterPaws on a GKE Autopilot cluster, created and updated by a Pulumi program:
+[`src/deployment/k8s/infra.py`](src/deployment/k8s/infra.py). It uses the same images, the same Cloud SQL
+database, the same runtime service accounts and the same Secret Manager secrets as the Cloud Run deployment in
+[DEPLOY.md](DEPLOY.md). Only the platform changes.
+
+## Production state (2026-12-13)
+
+| | |
+|---|---|
+| URL | https://34.110.197.213.sslip.io (static IP `betterpaws-ip`, 34.110.197.213) |
+| Cluster | `betterpaws`, GKE Autopilot, us-central1, Kubernetes 1.36 |
+| Images | `24d81c7` (main), built on the team VM with `deploy_cloudrun.sh build` |
+| First `up` | 29 resources created in 8 min 34 s. The certificate was Active 16 minutes later. |
+| Database | Shared Cloud SQL `betterpaws-pg`. The `db-check-24d81c7` Job reported "up to date" (001–006); 005 and 006 were applied on 2026-12-12 with the Cloud Run update. Backup `1797186668953` was taken before this deployment. |
+| Smoke test | `k8s.sh smoke`: all 7 checks passed (page, auth config, 401 without sign-in, demo sign-in, me, groups, Ask) |
+| Manual scaling | api 1 → 3 pods, ready in 31 s, then back to 1 in 5 s; every public request answered 200 throughout ([below](#scaling-demo-2026-12-13)) |
+
+## What runs where
+
+```
+Internet ─► Ingress "betterpaws": static IP betterpaws-ip, HTTPS with a Google-managed certificate
+            for <ip>.sslip.io, HTTP redirected to HTTPS
+              ├─ /api/* ─► api       Deployment, FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
+              └─ /*     ─► frontend  Deployment, nginx with the web app
+             api ─► rag (ClusterIP) ─► chromadb (ClusterIP, 1 replica, knowledge base built into the image)
+```
+
+All of it lives in the namespace `betterpaws`.
+
+| Cloud Run (DEPLOY.md) | Kubernetes (this guide) |
+|---|---|
+| Service identity bp-api, bp-rag | Workload Identity: Kubernetes service accounts `api` and `rag` act as bp-api and bp-rag. There is no JSON key. |
+| `--add-cloudsql-instances` | Cloud SQL Auth Proxy as a native sidecar. It serves the same `/cloudsql/<connection>` socket, so the `betterpaws-db-url` secret is unchanged. |
+| Private services and Run Invoker | ClusterIP services plus NetworkPolicies: only api reaches rag, only rag reaches chromadb, and only the load balancer reaches frontend and api. |
+| `--set-secrets` | A Kubernetes Secret `app-secrets`, filled from Secret Manager at `pulumi up`. Pulumi state holds it encrypted with Cloud KMS. |
+| `migrate_check` before `api` | A Job `db-check-<tag>` that the api Deployment waits for. If the database is behind, the update stops and the old pods keep serving. |
+| `deploy_cloudrun.sh all` | `k8s.sh up` (`pulumi up`) |
+
+## Step 1: build and push the images
+
+The cluster pulls the same images as Cloud Run, tagged with the git commit. Build them on the team VM:
+
+```bash
+bash src/deployment/deploy_cloudrun.sh build
+```
+
+## Step 2: one-time setup (project owner)
+
+Open the deployment container. It holds pulumi, kubectl, gcloud and the GKE auth plugin:
+
+```bash
+docker compose --profile deploy run --rm deployment
+```
+
+Inside it, sign in. The second login gives Pulumi Application Default Credentials, kept in your
+`~/.config/gcloud` outside the repository:
+
+```bash
+gcloud auth login
+```
+
+```bash
+gcloud auth application-default login
+```
+
+Then run the setup:
+
+```bash
+bash src/deployment/k8s/k8s.sh setup
+```
+
+`setup` does four things, and is safe to re-run:
+
+1. Enables the Kubernetes Engine, Compute, Cloud KMS and Storage APIs.
+2. Creates the state bucket `gs://ac215-project-509923-pulumi-state`, versioned and private.
+3. Creates the KMS key `pulumi/state` that encrypts secrets in the state.
+4. Creates the `prod` stack. Its settings are in [`Pulumi.prod.yaml`](src/deployment/k8s/Pulumi.prod.yaml).
+
+## Step 3: deploy
+
+Preview first. It changes nothing:
+
+```bash
+bash src/deployment/k8s/k8s.sh preview
+```
+
+Then deploy:
+
+```bash
+bash src/deployment/k8s/k8s.sh up
+```
+
+The first `up` takes about 15 minutes. Most of that is the cluster.
+
+The `up` output ends with `url: https://<ip>.sslip.io`. sslip.io is a public DNS name that resolves to the IP inside
+it, so the app gets a real hostname and a real certificate without a domain of our own.
+
+Google provisions the certificate only after the load balancer exists. It can take up to an hour; until then
+HTTPS fails. Watch it with:
+
+```bash
+bash src/deployment/k8s/k8s.sh status
+```
+
+The certificate is ready when `status` shows `certificate: Active`.
+
+Then run the smoke test:
+
+```bash
+bash src/deployment/k8s/k8s.sh smoke
+```
+
+### Sign in with Google: add the new origin (one time, in the console)
+
+The OAuth web client only accepts origins listed on it.
+
+1. Open APIs & Services → Credentials → "betterpaws-web".
+2. Under Authorized JavaScript origins, add `https://<ip>.sslip.io` (the `url` that `up` printed).
+3. Save. It takes a few minutes to apply.
+
+The Cloud Run origins stay on the list.
+
+## Database: migrations are deliberate
+
+`up` only checks the schema (`dbJob: check`). If the code needs migrations that the database does not have, the
+`db-check-<tag>` Job fails. Pulumi then stops before it touches the api, so the old pods keep serving.
+
+Back up first; [DEPLOY.md → Back up first](DEPLOY.md#back-up-first-project-owner-only) has the steps. Then apply the
+migrations:
+
+```bash
+bash src/deployment/k8s/k8s.sh migrate
+```
+
+`migrate` runs `pulumi up` with `dbJob: migrate`. That Job applies the migrations, then the api rolls out.
+
+On a fresh database, `seed` creates the schema and the demo households.
+
+Cloud Run and the cluster share one database. Migrations must stay additive (new tables, new nullable columns),
+so the code on the other platform keeps working.
+
+## Manual scaling
+
+Autopilot sizes the nodes to fit the pods. To change the number of pods for a deployment:
+
+```bash
+bash src/deployment/k8s/k8s.sh scale api 3
+```
+
+This runs `kubectl scale`, waits until the 3 pods are ready, and lists them with their nodes. Scale back the same
+way:
+
+```bash
+bash src/deployment/k8s/k8s.sh scale api 1
+```
+
+`kubectl scale` is a manual, temporary change. The next `up` puts back the replica counts from `Pulumi.prod.yaml`.
+To change them for good, edit `replicas` in that file.
+
+Do not scale chromadb. It runs exactly one replica, because the collection lives in that one pod.
+
+For plain kubectl, `k8s.sh credentials` sets it up:
+
+```bash
+kubectl -n betterpaws get pods -o wide
+```
+
+### Scaling demo (2026-12-13)
+
+The full terminal output is in [`docs/k8s/`](docs/k8s/):
+
+1. [Before](docs/k8s/scaling_0_before.txt): api 1/1, on 3 Autopilot nodes.
+2. [Scale to 3](docs/k8s/scaling_1_up_to_3.txt): `kubectl scale deployment/api --replicas=3`.
+   * All 3 pods were ready in 31 s, on the existing nodes, so no new node was needed.
+   * All 3 pod IPs appear in the api Service's endpoints, so the load balancer sends traffic to each of them.
+   * 12 requests to the public URL all answered 200.
+   * In the console: [Workloads](docs/screenshots/26_k8s_workloads.png) shows api 3/3, and
+     [the api's managed pods](docs/screenshots/25_k8s_api_3_pods.png) shows the original pod plus two created at
+     19:07 UTC (2:07 PM EST).
+3. [Back to 1](docs/k8s/scaling_2_back_to_1.txt): `--replicas=1`. The rollout finished in 5 s, and the original pod
+   kept serving. 12 more public requests all answered 200.
+
+## Redeploy after a change
+
+Build and push the images (step 1), then run `k8s.sh up`. Pulumi updates only what changed. A new image tag
+means a new `db-check-<tag>` Job and a rolling update of each Deployment. The readiness probe keeps a new api pod
+out of the load balancer until the database is reachable and the schema matches.
+
+## Rollback
+
+Set the old tag and redeploy. Images stay in Artifact Registry.
+
+```bash
+TAG=<old tag> bash src/deployment/k8s/k8s.sh up
+```
+
+## Configuration reference
+
+The settings are in [`Pulumi.prod.yaml`](src/deployment/k8s/Pulumi.prod.yaml):
+
+| Key | Meaning |
+|---|---|
+| `gcp:project`, `gcp:region` | ac215-project-509923, us-central1 |
+| `imageTag` | Images to run. `k8s.sh` sets it to the git commit (or `TAG`). |
+| `authMode` | `google` (Sign in with Google) or `demo` (anyone picks a demo caregiver). |
+| `googleClientId` | The OAuth web client. Not a secret. |
+| `demoLogin` | `1`/`0`: offer the demo caregivers at sign-in. |
+| `dbJob` | `check`, `migrate` or `seed`. `k8s.sh` sets it per step. |
+| `replicas` | Pod counts for frontend, api and rag. |
+
+The application settings (models, RAG mode, storage, speech) are the same as on Cloud Run. They are set in
+`api_env` and `rag_env` in `infra.py`.
+
+## Tests
+
+[`src/deployment/tests/test_k8s_infra.py`](src/deployment/tests/test_k8s_infra.py) runs the program on Pulumi's mock
+engine. It creates nothing: it records every resource and checks it. It covers:
+
+* the Autopilot cluster and Workload Identity;
+* the image tags and the Auth Proxy sidecar;
+* secrets coming from Secret Manager, marked secret;
+* the NetworkPolicies;
+* the Ingress, the certificate and the HTTPS redirect;
+* the per-tag schema Job.
+
+It runs in CI with the other deployment tests.
+
+## Known limitations
+
+* **Monitoring.** The dashboards and alerts from `setup_monitoring.py` read Cloud Run metrics and logs. On GKE, the
+  pod logs are in Cloud Logging under `resource.type="k8s_container"`, but the dashboards are not ported.
+* **The certificate waits for DNS.** sslip.io must resolve to the IP; if it is unreachable, Google cannot issue
+  the certificate.
+* **Shared database.** As above, migrations must stay additive while both platforms run.
+
+## Cost and cleanup
+
+Autopilot bills the pods' resource requests: about 3.9 vCPU and 4.4 GiB with one replica each (Autopilot may round them up). On top of that
+come the load balancer and the static IP. Cloud SQL is billed already.
+
+Delete it all when it is not needed:
+
+```bash
+bash src/deployment/k8s/k8s.sh destroy
+```
+
+`destroy` asks first. It removes the cluster, the IP and the Ingress. Cloud SQL, the buckets, the images and the
+secrets stay.

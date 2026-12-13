@@ -5,6 +5,8 @@ BetterPaws runs serverless on **Cloud Run**, deployed by hand the way the course
 `gcloud run deploy` it with a runtime service account and environment variables. Two scripts do every
 step; this page explains what each one does and how to check it.
 
+The same app also runs on Kubernetes (GKE Autopilot), deployed with Pulumi: see [DEPLOY_K8S.md](DEPLOY_K8S.md).
+
 | Script | Run | What it does |
 |---|---|---|
 | [`src/deployment/setup_gcp.sh`](src/deployment/setup_gcp.sh) | once, project owner | APIs, Artifact Registry, bucket, Cloud SQL, DB secret, runtime service accounts and their roles |

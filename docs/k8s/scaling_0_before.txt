@@ -1,0 +1,31 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+$ kubectl -n betterpaws get deployments
+NAME       READY   UP-TO-DATE   AVAILABLE   AGE
+api        1/1     1            1           14m
+chromadb   1/1     1            1           18m
+frontend   1/1     1            1           18m
+rag        1/1     1            1           18m
+
+$ kubectl -n betterpaws get pods -l app=api -o wide
+NAME                  READY   STATUS    RESTARTS   AGE   IP             NODE                                        NOMINATED NODE   READINESS GATES
+api-ddb96dcb6-rs9pr   2/2     Running   0          14m   10.38.128.21   gk3-betterpaws-nap-179wfnjw-c70ece6c-29z7   <none>           1/1
+
+$ kubectl get nodes
+NAME                                        STATUS   ROLES    AGE     VERSION
+gk3-betterpaws-nap-179wfnjw-0c64a3d1-4pq9   Ready    <none>   13m     v1.36.6-gke.1146000
+gk3-betterpaws-nap-179wfnjw-864d3045-9tbq   Ready    <none>   3m28s   v1.36.6-gke.1146000
+gk3-betterpaws-nap-179wfnjw-c70ece6c-29z7   Ready    <none>   16m     v1.36.6-gke.1146000
