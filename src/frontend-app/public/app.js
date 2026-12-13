@@ -6,7 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic } = BP;
+        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -870,6 +870,10 @@ function showAgent(r) {
     else if (it.candidate) body += `${esc(candTitle(it.candidate))} ${attrs(it.candidate.attributes)}`;
     else if (it.event_id) body += `<span class="small muted">saved to ${esc(it.event_id)}</span>`;
     body += "</div>";
+  }
+  if (nothingRecorded(r)) {
+    body += `<div id="norecord"><b>Nothing was saved.</b> I couldn't find a symptom, meal, drink, medicine or other care event in this note.
+      <div class="small muted">Say what happened, for example how much she ate or how many times she vomited.</div></div>`;
   }
   $("#agentout").innerHTML = `<div class="small muted" style="text-align:right;margin-top:12px">You said</div>
     <div class="msg me"><div class="bubble me">${esc(r.transcript)}${thumbs(r.photos, "inbubble")}</div>${avatar(ME.user.display_name, "sm")}</div>

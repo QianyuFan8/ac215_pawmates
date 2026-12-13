@@ -275,10 +275,15 @@ const BP = (() => {
       ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
   };
 
+  // ---------- record ----------
+  // A note the agent processed without finding anything to record (no symptom, meal, medicine ...): no item,
+  // no question, no answer. Without a word from the app it looks saved, so the caller says it is not.
+  const nothingRecorded = (r) => !!r && r.status === "done" && !(r.items || []).length;
+
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic };
+           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;
