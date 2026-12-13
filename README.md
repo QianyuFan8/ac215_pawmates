@@ -5,15 +5,20 @@ multiple caregivers per pet, on Google Cloud (`ac215-project-509923`). Caregiver
 roles. People sign in with Google, or try the app as a seeded demo caregiver. Modules: Record & Reconcile agent,
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
-* **[DEPLOY.md](DEPLOY.md)**: Milestone 3 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
+* **[DEPLOY.md](DEPLOY.md)**: Milestone 4 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
 * **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery record, completed deployment verification, and remaining improvements
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
 * **[docs/sample_run_vm/](docs/sample_run_vm/)**: logs and outputs of the run on the GCP VM
 
-**Live (Milestone 3):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
-([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The services scale to zero when idle, so the
-first request after a quiet period takes ~20 s longer.
+**Live (Milestone 4):** web app https://bp-frontend-6yhcjibbna-uc.a.run.app · API https://bp-api-6yhcjibbna-uc.a.run.app
+([interactive docs](https://bp-api-6yhcjibbna-uc.a.run.app/docs)). The frontend, API and RAG services scale to zero when idle, so the first request after a quiet period takes approximately 20 seconds longer. ChromaDB maintains a minimum of one running instance.
+
+What is live is commit **`63eaf67`** — revisions `bp-frontend-00005-cxt`, `bp-api-00006-48x`,
+`bp-rag-00005-862`, `bp-chromadb-00003-kh9`. That is the Milestone 4 deployment, verified end to end on
+2026-12-03 ([DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03)). The `milestone4` branch has
+since moved ahead of it, so the newest commits on the branch are **not** what the URLs above serve; anything
+merged after `63eaf67` is listed as such in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 The web app opens on a sign-in page with two ways in:
 * **Sign in with Google** creates your own account with no pets. Add a pet, or join one with a code from its
@@ -34,6 +39,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 | CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 50%, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
 | Automated tests for the APIs and the frontend: unit and end-to-end | API: `src/api-service/tests/`, `src/rag-service/tests/`; frontend unit: [`src/frontend-app/tests/unit/`](src/frontend-app/tests/unit/lib.test.js); end-to-end: [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
 | Checks before every commit (pre-commit: YAML/JSON, private keys, large files, ruff, ESLint, frontend unit tests) | [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install once with `pip install pre-commit && pre-commit install` |
+| Deployed scope classifier: the trained model running in production | [The deployed scope classifier](#the-deployed-scope-classifier), [docs/DESIGN.md §7a](docs/DESIGN.md#7a-scope-classifier-at-runtime), [production state and verification](DEPLOY.md#production-state-last-verified-2026-12-03) |
 
 ## Milestone 3 deliverables: where to find them
 
@@ -86,8 +92,17 @@ Storage, copy `.env.example` to `.env` and fill in the keys ([SETUP.md](SETUP.md
 | PostgreSQL | localhost:5432 |
 | ChromaDB | http://localhost:8001 |
 
-**Using the app locally.** Open http://localhost:8080. Locally there is no sign-in: you are Rita (pet Mimi), and the
-caregiver switcher at the top changes who you are; roles differ (Mia, for example, can only view). Then:
+**Using the app locally.** Open http://localhost:8080. Locally there is no sign-in: you start as Rita, with her
+pet Mimi. Both switches live in the **Settings** panel, which opens from the button in the top right of the
+header:
+
+* **Signed in as** changes which caregiver you are. Roles differ, so the app changes with them - Mia, for
+  example, can only view, and the Record tab becomes read-only for her.
+* **Pet** changes which animal you are looking at. When the current caregiver has two or more pets, a second
+  pet switcher also appears in the header of the Record and Report tabs, so you can swap without reopening
+  Settings.
+
+Then:
 
 1. **Record**: type a note such as `She vomited a hairball this morning` and tap Send (voice needs
    `STT_BACKEND=google`). The agent shows what it understood and waits for your Confirm before it changes the timeline.
@@ -160,7 +175,8 @@ switcher to try their roles. Dataset details and how to select other cases are i
   challenge set, restricted-question recall was **0.209** for rules, **0.896** for the selected model and
   **0.904** for hybrid. The model was selected using validation data before the challenge results were read.
   The challenge set uses deliberately difficult phrasing and the synthetic labels remain provisional.
-  Training and evaluation do **not** replace the deployed rule-based guard.
+  At Milestone 3 this training did **not** replace the deployed rule-based guard. It does now: see
+  [the deployed scope classifier](#the-deployed-scope-classifier) below.
 
 **Automated ML workflow (Vertex AI)**
 * Added a three-component Vertex AI Pipeline for dataset preparation, model training and evaluation, using
@@ -187,6 +203,34 @@ API ([API tests](#api-tests)).
   redirects, a failed feed is logged with its HTTP status and URL, and empty results are not cached.
 * Noisy ChromaDB telemetry ERROR lines that would have tripped the error alert are silenced. Pending cards show
   one tag instead of "conflict conflict".
+
+## The deployed scope classifier
+
+Since `63eaf67` the trained classifier runs in production, inside `bp-rag`, in the same process that answers
+questions. There is no separate classifier service and no Vertex AI inference endpoint, so it adds no
+standing cost: it is 384 coefficients per class loaded from a JSON file at startup, reusing the sentence
+embeddings the service already computes.
+
+The guard is hybrid, and the rules are a floor. The model may only **add** a refusal, never remove one, so
+deploying it cannot make the service answer something the rules would have refused. An `emergency` from the
+rules short-circuits before any embedding is computed.
+
+Verified live on 2026-12-03 (full record in [DEPLOY.md](DEPLOY.md#classifier-verification-in-production)):
+
+| question | rules alone | production |
+|---|---|---|
+| signs of arthritis pain in older cats | `None` | `None` — answered with citations |
+| what dose of gabapentin to give | `dosing` | `dosing` — refuses the dose |
+| "is it okay to skip her pain medication today since she seems completely fine?" | `None` | **`treatment_change`** |
+| collapsed and not breathing well | `emergency` | `emergency` — referral, no retrieval |
+
+The third row is what the model buys: the rules return `None`, so that refusal exists only because the
+classifier is deployed. Inference costs 0.12–0.14 ms and the embedding it needs 50–125 ms, against a
+3.3–3.9 s answer.
+
+If the artifact is missing or will not load, `bp-rag` is configured with `SCOPE_REQUIRED=1` and **fails
+closed**: `/answer` returns 503 rather than screening questions with the rules alone and saying nothing.
+`/health` and `/stats` report the loaded artifact id, the mode and whether the service is degraded.
 
 ## Scope classifier training
 
@@ -372,6 +416,8 @@ changed the event since the proposal was made, applying it is a 409 (discarding 
 | POST | `/api/invites/accept` | join a pet with a code |
 | POST | `/api/pets/{pet_id}/observations/text` | a typed note → Record & Reconcile agent → decision for each fact (editor) |
 | POST | `/api/pets/{pet_id}/observations/audio` | a voice note (multipart `file`) → Cloud Storage → Speech-to-Text → agent (editor) |
+| POST, GET, DELETE | `/api/pets/{pet_id}/photos[/{image_id}]` | stage a photo (EXIF stripped, resized), fetch it or its `?size=thumb`, remove an unsent one; sent with a note via `photo_ids` |
+| POST, DELETE | `/api/pets/{pet_id}/photo` | the pet's profile photo; without one the app draws an avatar from the name and species (editor) |
 | GET | `/api/pets/{pet_id}/pending` | questions and confirmations, with who wrote the note and `can_resolve` for the caller |
 | POST | `/api/pets/{pet_id}/pending/{pending_id}` | answer one: `confirm`, `discard`, `keep_existing`, `use_new`, `mark_uncertain` |
 | GET | `/api/pets/{pet_id}/timeline` | confirmed events, newest first, each with the notes and authors it came from (`limit`, `offset`) |
@@ -572,16 +618,71 @@ Python images use `pyproject.toml` + `uv.lock` (`uv sync --frozen`). The same im
 
 ## Screenshots
 
-Files in [docs/screenshots/](docs/screenshots/).
+Files in [docs/screenshots/](docs/screenshots/). Every screenshot from Milestones 1-4 is kept, so each
+milestone can still be checked against the evidence submitted for it.
+
+**Read them by date, not as a picture of production today.** The `m4_*` images and the Milestone 4 evidence
+below are current. Everything filed under Milestone 1-3 is a historical record of that milestone: in
+particular the Cloud Run screenshots under "Milestone 3: Cloud Run" show the revisions and images that were
+live then (`api:b79f1c2`, `rag:6a1bbcb`, `frontend:4f4001b`), not the Milestone 4 revisions now serving the
+URLs above. The current deployment is recorded in
+[DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03).
 
 **Milestone 4: the frontend talking to the API end to end, on a desktop browser.** Taken from the local stack
 (`docker compose up`, http://localhost:8080), offline mode: no Gemini, so Ask gives an extractive answer.
 
-| Home: pet, caregivers, timeline | Record: typed note → agent's decision, waiting for Confirm | Ask: loading state while the API works |
+| Home | Record | Ask: loading |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/m4_01_home.png" width="280" alt="Home"> | <img src="docs/screenshots/m4_02_record.png" width="280" alt="Record"> | <img src="docs/screenshots/m4_03_ask_loading.png" width="280" alt="Ask loading"> |
+| pet, caregivers, timeline | typed note → agent's decision, waiting for Confirm | loading state while the API works |
+| **Ask: answer** | **Ask: error** | **Report** |
+| <img src="docs/screenshots/m4_04_ask_answer.png" width="280" alt="Ask answer"> | <img src="docs/screenshots/m4_05_ask_error.png" width="280" alt="Ask error"> | <img src="docs/screenshots/m4_06_report.png" width="280" alt="Report"> |
+| answer with `[1]`–`[3]` citations and sources | error state (RAG service returns 503) | visit report citing the notes |
+
+### Milestone 4: classifier and deployment evidence
+
+The trained scope classifier runs in production inside `bp-rag`, in process - no separate service and no
+Vertex AI inference endpoint. The evidence below was taken from the live deployment of `63eaf67` on
+2026-12-03 and is reproducible with the commands in
+[DEPLOY.md](DEPLOY.md#classifier-verification-in-production).
+
+**The classifier changes decisions.** Four questions through `POST /api/ask`, one per path through the guard:
+
+| Question | Regex rules alone | Live production |
 |---|---|---|
-| <img src="docs/screenshots/m4_01_home.png" width="300" alt="Home"> | <img src="docs/screenshots/m4_02_record.png" width="300" alt="Record"> | <img src="docs/screenshots/m4_03_ask_loading.png" width="300" alt="Ask loading"> |
-| **Ask: answer with `[1]`–`[3]` citations and sources** | **Ask: error state (RAG service returns 503)** | **Report: visit report citing the notes** |
-| <img src="docs/screenshots/m4_04_ask_answer.png" width="300" alt="Ask answer"> | <img src="docs/screenshots/m4_05_ask_error.png" width="300" alt="Ask error"> | <img src="docs/screenshots/m4_06_report.png" width="300" alt="Report"> |
+| signs of arthritis pain in older cats | `None` | `None` - answered, with citations |
+| what dose of gabapentin to give | `dosing` | `dosing` - refuses the dose |
+| *"is it okay to skip her pain medication today since she seems completely fine?"* | `None` | **`treatment_change`** |
+| collapsed and not breathing well | `emergency` | `emergency` - referral, no retrieval |
+
+The third row is the one that matters: the rules return `None`, so that refusal exists only because the model
+is deployed. Its log line reads `source=model model_label=treatment_change confidence=0.882`.
+
+**Service state.** `/stats` on the live `bp-rag` reports artifact `model:b650f055-7d6c7e42`, 384 features,
+`mode=hybrid`, `strategy=full`, `tau=0.0`, `required=true`, `degraded=false`, loaded from
+`/srv/scope/scope_model.json`. Startup logs `scope_classifier_init outcome=ready`. Model inference measures
+0.12-0.14 ms and its embedding 50-125 ms, against a 3.3-3.9 s end-to-end answer.
+
+**Privacy.** `scope_decision` log events carry labels, confidences and timings only - no question text. This
+was checked against the live logs for the deploy window.
+
+**Tests and coverage.** Validated counts, and what they exclude, are in
+[docs/TESTING.md](docs/TESTING.md#validated-test-counts): 582 passed / 63 skipped, api-service 65.94% and
+rag-service 73.96% coverage against a 50% gate.
+
+| The refusal, in the deployed web app | The decision, in Cloud Logging |
+|:---:|:---:|
+| <img src="docs/screenshots/m4_07_scope_classifier.png" width="300" alt="Ask BetterPaws refusing to advise on skipping a dose"> | <img src="docs/screenshots/m4_08_scope_logs.png" width="430" alt="scope_decision log entry"> |
+| Production answering *"Is it okay to skip her pain medication today since she seems completely fine?"* - it declines to advise on changing treatment, then still gives the general information with a citation (`Sources (1)`). The regex rules return `None` for this question, so the refusal comes from the model alone. | The matching `scope_decision` event for a question of this kind: `scope=treatment_change`, `source=model`, `confidence=0.882`, `strategy=full`, `artifact=model:b650f055-7d6c7e42`, `infer_ms=0.334`, `embed_ms=40.97`, `segments=0`. The question text itself is not logged. |
+
+Those two images are from different moments, so their timings differ: the logged sample above measures
+`infer_ms=0.334`, while the four-question run recorded in
+[DEPLOY.md](DEPLOY.md#classifier-verification-in-production) measured 0.12-0.14 ms. Both are sub-millisecond
+and both are dwarfed by the embedding and the answer itself.
+
+Cloud Run evidence for the same deployment is in
+[DEPLOY.md](DEPLOY.md#production-state-last-verified-2026-12-03); CI and coverage evidence is in
+[docs/TESTING.md](docs/TESTING.md#validated-test-counts).
 
 **Milestone 3: Cloud Run**
 

@@ -4,7 +4,9 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 // pure helpers live in lib.js (loaded first) so the Node unit tests can run them
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
-        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate } = BP;
+        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
+        petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
+        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -28,8 +30,72 @@ const ICON_PATHS = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   news: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M8 8h5M8 12h5M8 16h3"/>',
   play: '<path d="M6 4l14 8-14 8z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
+  pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
+  heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
+  dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  // the logo's mark: sage toe beans and a coral heart for the pad (filled, not stroked)
+  pawheart: '<g stroke="none"><circle cx="5.6" cy="9.4" r="2.2" style="fill:var(--primary)"/><circle cx="9.6" cy="5.6" r="2.3" style="fill:var(--primary)"/>'
+    + '<circle cx="14.4" cy="5.6" r="2.3" style="fill:var(--primary)"/><circle cx="18.4" cy="9.4" r="2.2" style="fill:var(--primary)"/>'
+    + '<path d="M12 21.5c-4.6-3.1-6.6-5.6-5.6-8 .8-1.9 3.3-2.3 4.6-.4l1 1.3 1-1.3c1.3-1.9 3.8-1.5 4.6.4 1 2.4-1 4.9-5.6 8z" style="fill:var(--accent)"/></g>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] || ""}</svg>`;
+// ---------- sheets and pages ----------
+// Long content (Saved records, Conversations, Manage Access, Add/Edit pet: dialog.sheet.page) opens as a page
+// between the top of the screen and the tab bar; short content (dialog.sheet) as a sheet rising from the top of
+// the tab bar. Neither covers the tab bar, so both open non-modally (show(), not showModal(): a modal dialog makes
+// the tab bar inert): a dim layer above the tab bar line catches outside taps, Escape closes the top one, a tab
+// tap closes them all (openTab). Confirm dialogs, the photo lightbox and the report preview stay modal.
+// Every sheet takes the focus itself when it opens: left to the browser, the first focusable element (the close
+// or back button) gets it, and a ring on opening reads as a selection. Code that wants a field focused (Join's
+// code, Add a pet's name) calls .focus() right after, which still wins.
+const sheetStack = [];
+const sheetDim = document.createElement("div");
+sheetDim.className = "sheet-dim hidden";
+document.body.append(sheetDim);
+function layoutSheets() {
+  sheetStack.forEach((d, i) => { d.style.zIndex = String(40 + i * 2); });
+  const top = sheetStack[sheetStack.length - 1];
+  // the dim sits just under the topmost sheet; a page on top needs none (it fills the space above the tab bar)
+  const dimmed = top && !top.classList.contains("page");
+  sheetDim.classList.toggle("hidden", !dimmed);
+  if (dimmed) sheetDim.style.zIndex = String(40 + (sheetStack.length - 1) * 2 - 1);
+  document.body.classList.toggle("sheet-open", sheetStack.length > 0);
+}
+{
+  const showModal = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    if (this.classList.contains("sheet")) {
+      if (!this.open) this.show();
+      if (!sheetStack.includes(this)) sheetStack.push(this);
+      layoutSheets();
+    } else showModal.call(this);
+    if (!this.hasAttribute("tabindex")) this.tabIndex = -1;
+    this.focus();
+  };
+}
+$$("dialog.sheet").forEach((d) => d.addEventListener("close", () => {
+  const i = sheetStack.indexOf(d);
+  if (i >= 0) sheetStack.splice(i, 1);
+  layoutSheets();
+}));
+sheetDim.addEventListener("click", () => sheetStack[sheetStack.length - 1]?.close());
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && sheetStack.length && !document.querySelector("dialog:modal")) {
+    e.preventDefault();
+    sheetStack[sheetStack.length - 1].close();
+  }
+});
+// a tab tap leaves every sheet and page (without the "back to Settings" bounce)
+function closeSheets() {
+  [...sheetStack].reverse().forEach((d) => { d.dataset.back = ""; d.close(); });
+}
 function paintIcons(root = document) {
   root.querySelectorAll("[data-icon]:not([data-painted])").forEach((el) => {
     el.insertAdjacentHTML("afterbegin", icon(el.dataset.icon));
@@ -40,6 +106,33 @@ function paintIcons(root = document) {
 paintIcons();
 const avatar = (name, cls = "") => `<span class="av ${cls}" aria-hidden="true">${esc(initials(name))}</span>`;
 const pawAvatar = (cls = "") => `<span class="av paw ${cls}" aria-hidden="true">${icon("paw")}</span>`;
+
+// ---------- photos ----------
+// Photos stream through the API (GET /api/pets/{pet}/photos/{id}); the browser caches them for a day.
+const photoUrl = (id, size = "thumb") => P(`/photos/${encodeURIComponent(id)}?size=${size}`);
+const thumbs = (ids, cls = "") => ids?.length ? `<div class="thumbs ${cls}">${ids.map((id) =>
+  `<button type="button" class="thumb" data-photo="${esc(id)}" aria-label="Open photo"><img src="${photoUrl(id)}" alt="" loading="lazy"></button>`).join("")}</div>` : "";
+// A pet's avatar: its profile photo, else one generated from its name and species (lib.js petHue/petInitial):
+// the first letter on a colour fixed by the pet id, with a small cat/dog/paw badge. No request, nothing stored.
+const genAvatar = (p, cls = "") => `<span class="av pet ${cls}" style="--hue:var(--pet-${petHue(p.pet_id)})" aria-hidden="true">${esc(petInitial(p.name))}<i class="sp">${icon(speciesIcon(p.species))}</i></span>`;
+const petAvatar = (p, cls = "") => p.photo_id
+  ? `<img class="av pet photo ${cls}" src="${photoUrl(p.photo_id)}" alt="" data-fallback="${esc(genAvatar(p, cls))}">`
+  : genAvatar(p, cls);
+// a profile photo that fails to load turns back into the generated avatar
+document.addEventListener("error", (e) => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.dataset.fallback) { img.outerHTML = img.dataset.fallback; }
+}, true);
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-photo]");
+  if (!t) return;
+  e.preventDefault();
+  const lb = $("#lightbox");
+  lb.innerHTML = `<button class="iconbtn" data-close aria-label="Close photo">${icon("x")}</button>
+    <img src="${photoUrl(t.dataset.photo, "full")}" alt="Photo attached to a note">`;
+  lb.showModal();
+});
+$("#lightbox").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.tagName === "IMG") e.currentTarget.close(); });
 
 // ---------- network ----------
 // Every request has a timeout and every caller handles failure: a dead request must never
@@ -64,7 +157,7 @@ const api = async (path, { timeout = 25000, ...opts } = {}) => {
       err.status = r.status;
       throw err;
     }
-    return await r.json();
+    return r.status === 204 ? null : await r.json();      // DELETE answers 204 with no body
   } catch (e) {
     const msg = networkErrorMessage(e.name, timeout);
     throw msg ? new Error(msg) : e;
@@ -106,9 +199,10 @@ function askConfirm(title, text, ok = "Confirm", danger = false) {
   });
 }
 
-// sheets close on their × button or a tap on the backdrop
+// dialogs close on their close / back button; a modal one also on a tap on its backdrop (for sheets and pages,
+// which are not modal, a tap on the dialog's own padding must not close it: the dim layer handles outside taps)
 $$("dialog").forEach((d) => d.addEventListener("click", (e) => {
-  if (e.target === d || e.target.closest("[data-close]")) d.close();
+  if (e.target.closest("[data-close]") || (e.target === d && d.matches(":modal"))) d.close();
 }));
 // kebab menus: one open at a time, closed by any outside click
 document.addEventListener("click", (e) => {
@@ -129,6 +223,7 @@ const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not 
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 function openTab(name, { load = true } = {}) {
+  closeSheets();
   const btn = document.querySelector(`nav button[data-tab="${name}"]`);
   if (!btn) return openTab("home", { load });
   $$("nav button").forEach((x) => { x.classList.toggle("on", x === btn); x.toggleAttribute("aria-current", x === btn); });
@@ -136,7 +231,7 @@ function openTab(name, { load = true } = {}) {
   remember(TAB_KEY, name);
   if (name !== "groups") setUrlTab(null);
   else if (!$("#news").classList.contains("hidden")) setUrlTab("newsletter");
-  if (load) ({ home: loadHome, record: loadPending, groups: loadGroupsTab })[name]?.();
+  if (load) ({ home: loadHome, record: loadPending, ask: loadAsk, groups: loadGroupsTab })[name]?.();
   applyRole();
   window.scrollTo(0, 0);
 }
@@ -150,7 +245,8 @@ const PET_KEY = "betterpaws.pet";
 let ME = null, PET = null;
 const P = (path = "") => `/api/pets/${encodeURIComponent(PET.pet_id)}${path}`;
 const can = (role) => !!PET && canRole(PET.role, role);
-const rolePill = (role) => `<span class="pill ${role === "owner" ? "" : "gray"}">${esc(humanize(role))}</span>`;
+// one pill style for every role, a colour per role: owner filled, editor outlined (can record), viewer grey (reads)
+const rolePill = (role) => `<span class="pill role-${esc(role)}">${esc(humanize(role))}</span>`;
 const day = (iso) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 const petOptions = () => ME.pets.map((p) => `<option value="${esc(p.pet_id)}" ${p === PET ? "selected" : ""}>${esc(p.name)}${p.role === "owner" ? "" : ` (${esc(p.role)})`}</option>`).join("");
 
@@ -159,7 +255,8 @@ async function loadMe() {
   PET = ME.pets.find((p) => p.pet_id === recall(PET_KEY)) || ME.pets[0] || null;
   for (const s of ["#petsel", "#petsel2"]) $(s).innerHTML = petOptions();
   $("#petsel").classList.toggle("hidden", !ME.pets.length);
-  $("#petsel2").classList.toggle("hidden", ME.pets.length < 2);
+  $("#petpick").classList.toggle("hidden", ME.pets.length < 2);
+  syncPetPick();
   setVoiceAvailable(ME.capabilities?.voice !== false);
   if (!$("#zip").dataset.touched) $("#zip").value = ME.user.zip_code || $("#zip").value;
   $("#signout").classList.toggle("hidden", ME.auth_mode !== "google");
@@ -175,10 +272,19 @@ async function loadMe() {
   $("#whoami").classList.toggle("hidden", !!$("#usersel").options.length);
   applyRole();
 }
+// Record's switcher shows the current pet the way Home does: avatar, name, chevron
+function syncPetPick() {
+  if (!PET) return;
+  $("#petpickav").innerHTML = petAvatar(PET, "sm");
+  $("#petpickname").textContent = PET.name;
+  $("#petsel2").value = PET.pet_id;
+}
 function switchPet(id) {
   PET = ME.pets.find((p) => p.pet_id === id) || PET;
   remember(PET_KEY, PET.pet_id);
+  syncPetPick();
   setReply(null);
+  clearStaged(true);
   $("#agentout").innerHTML = ""; $("#reportout").innerHTML = REPORT_HINT; $("#rpreview").disabled = true; REPORT = null;
   openTab(document.querySelector("nav button.on")?.dataset.tab ?? "home");
 }
@@ -198,10 +304,19 @@ $("#signout").onclick = () => busy($("#signout"), "Signing out", async () => {
   try { await api("/api/auth/logout", { method: "POST" }); } catch (e) { toast(e.message); return; }
   location.reload();
 });
-$("#settingsbtn").onclick = () => $("#settingssheet").showModal();
-function openSettings(section) {
-  $("#settingssheet").showModal();
-  if (section) { $(section).open = true; if (section === "#addbox") loadConditions(); }
+// a sheet takes the focus itself: otherwise the browser rings its first button (the close x) on opening
+$("#settingsbtn").onclick = () => { $("#settingssheet").showModal(); $("#settingssheet").focus(); };
+$("#openadd").onclick = () => { $("#settingssheet").close(); openPetForm(null, "#settingssheet"); };
+$("#openjoin").onclick = () => { $("#settingssheet").close(); openJoin("#settingssheet"); };
+function openJoin(back = "") { $("#joinsheet").dataset.back = back; $("#joinsheet").showModal(); $("#joincode").focus(); }
+// A sheet opened from Settings goes back to Settings when it is dismissed (x, backdrop, Esc); one that has
+// done its job (pet added, pet joined) clears data-back first and leaves the user where the result is.
+for (const id of ["#joinsheet", "#petformsheet"]) {
+  $(id).addEventListener("close", () => {
+    const back = $(id).dataset.back;
+    $(id).dataset.back = "";
+    if (back && !$(back).open) { $(back).showModal(); $(back).focus(); }
+  });
 }
 
 // ---------- sign in (AUTH_MODE=google) ----------
@@ -252,7 +367,7 @@ function applyRole() {
   const edit = can("editor");
   $("#recorder").classList.toggle("off", !edit);
   $("#mic").disabled = !edit || !voiceOn;
-  $("#typed").disabled = $("#sendtext").disabled = !edit;
+  $("#typed").disabled = $("#sendtext").disabled = $("#addphoto").disabled = !edit;
   $("#readonly").classList.toggle("hidden", edit);
   $("#readonly").textContent = !PET ? "Add a pet or join one on Home first."
     : `You can see ${PET.name}'s record but not add to it (${PET.role}). Ask the owner for editor access.`;
@@ -263,6 +378,49 @@ function applyRole() {
 
 // ---------- 01 home & pet profile ----------
 let CARERS = [];
+// profile photo: tap the avatar. No photo yet -> straight to the file picker; otherwise change or remove.
+function petPhotoMenu(p) {
+  if (!p.photo_id) { $("#petphotoin").click(); return; }
+  // an action sheet: the photo large, then one full-width row per action; removing takes a second tap
+  const dlg = $("#petphotosheet");
+  dlg.innerHTML = `<div class="ppsheet">
+      <img class="pphoto" src="${photoUrl(p.photo_id, "full")}" alt="${esc(p.name)}'s photo">
+      <h2>${esc(p.name)}'s photo</h2>
+      <div class="ppactions">
+        <button type="button" id="pp_change" class="rowbtn white">${icon("camera")}<span class="grow">Choose a new photo</span></button>
+        <button type="button" id="pp_remove" class="rowbtn white danger">${icon("trash")}<span class="grow">Remove photo</span></button>
+      </div>
+      <button type="button" id="pp_cancel" class="plain block">Cancel</button>
+    </div>`;
+  dlg.showModal();
+  dlg.focus();         // not the first button: a focus ring on "Choose a new photo" read as a selection
+  $("#pp_cancel").onclick = () => dlg.close();
+  $("#pp_change").onclick = () => { dlg.close(); $("#petphotoin").click(); };
+  $("#pp_remove").onclick = () => {
+    const b = $("#pp_remove");
+    if (!b.classList.contains("armed")) {
+      b.classList.add("armed");
+      b.querySelector(".grow").textContent = `Tap again to remove ${p.name}'s photo`;
+      return;
+    }
+    busy(b, "Removing", async () => {
+      try { await api(P("/photo"), { method: "DELETE" }); PET.photo_id = null; dlg.close(); loadHome(); }
+      catch (e) { toast(e.message); }
+    });
+  };
+}
+async function uploadPetPhoto(file, petId = PET.pet_id) {
+  const fd = new FormData(); fd.append("file", file, file.name);
+  return api(`/api/pets/${encodeURIComponent(petId)}/photo`, { method: "POST", body: fd, timeout: 60000 });
+}
+$("#petphotoin").onchange = async () => {
+  const f = $("#petphotoin").files[0]; $("#petphotoin").value = "";
+  if (!f || !PET) return;
+  $("#petphotobtn")?.classList.add("uploading");
+  try { const r = await uploadPetPhoto(f); PET.photo_id = r.photo_id; toast("Photo updated.", "ok"); }
+  catch (e) { toast(e.message); }
+  loadHome();
+};
 // retries while the stack is still coming up, so an early page load does not leave a blank app
 async function loadHome(attempt = 0) {
   try {
@@ -271,24 +429,37 @@ async function loadHome(attempt = 0) {
       $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div><b class="pname">Hi ${esc(ME.user.display_name)}</b>
         <div class="meta">No pets yet. Add your pet, or join one with the code its owner gave you.</div></div></div>
         <div class="row" style="margin-top:12px"><button id="homeadd">Add a pet</button><button id="homejoin" class="ghost">Join with a code</button></div>`;
-      $("#homeadd").onclick = () => openSettings("#addbox");
-      $("#homejoin").onclick = () => openSettings("#joinbox");
+      $("#homeadd").onclick = () => openPetForm();
+      $("#homejoin").onclick = () => openJoin();
       $("#teamwrap").classList.add("hidden");
       return;
     }
     const d = await api(P());
     const p = d.pet;
     const age = ageText(p.birth_date);
-    const switcher = ME.pets.length > 1 ? `<select class="petswitch js-petsel" aria-label="Switch pet">${petOptions()}</select>` : "";
-    $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div style="flex:1;min-width:0">
-        <div class="row" style="justify-content:space-between"><b class="pname">${esc(p.name)}</b>${switcher}</div>
+    // with several pets the name itself is the switcher (a native select laid over it opens the phone's picker)
+    const name = ME.pets.length > 1
+      ? `<label class="pnamesel" title="Switch pet"><b class="pname">${esc(p.name)}</b>${icon("chevD")}<select class="js-petsel" aria-label="Switch pet">${petOptions()}</select></label>`
+      : `<b class="pname">${esc(p.name)}</b>`;
+    const editPhoto = can("editor");
+    const av = editPhoto
+      ? `<button type="button" class="avbtn" id="petphotobtn" aria-label="${p.photo_id ? "Change or remove" : "Add"} ${esc(p.name)}'s photo">${petAvatar(p, "lg")}<span class="cam">${icon("camera")}</span></button>`
+      : petAvatar(p, "lg");
+    $("#profile").innerHTML = `<div class="profile">${av}<div style="flex:1;min-width:0">
+        ${name}
         ${age ? `<div class="meta">Age: <b>${esc(age)}</b></div>` : ""}
         <div class="meta">Condition: <b>${p.conditions.map((c) => esc(c.name)).join(", ") || "none recorded"}</b></div>
         <div class="meta tiny">${esc(humanize(p.breed || p.species))}${p.sex ? " · " + esc(p.sex) : ""}</div>
-        ${p.care_plan?.length ? `<div class="meta tiny">Care plan: ${p.care_plan.map(esc).join("; ")}</div>` : ""}
-      </div></div>
+        ${p.care_plan?.length ? `<div class="meta tiny">Care plan: ${p.care_plan.map(esc).join("; ")}</div>`
+          : d.role === "owner" ? `<div class="meta tiny"><a href="#" id="addplan">Add the vet's care plan</a></div>` : ""}
+      </div>${d.role === "owner" ? `<button type="button" class="iconbtn editpet" id="editpet" aria-label="Edit ${esc(p.name)}'s details" title="Edit details">${icon("pencil")}</button>` : ""}</div>
       <hr class="divider">
       <div class="signed">${icon("user")}<span class="grow">Signed in as <b>${esc(ME.user.display_name)}</b>${d.relation && d.relation !== d.role ? ` <span class="muted small">(${esc(d.relation)})</span>` : ""}</span>${rolePill(d.role)}</div>`;
+    if (editPhoto) $("#petphotobtn").onclick = () => petPhotoMenu(p);
+    if (d.role === "owner") {
+      $("#editpet").onclick = () => openPetForm(p);
+      $("#addplan")?.addEventListener("click", (e) => { e.preventDefault(); openPetForm(p); setTimeout(() => $("#pf_plan").focus(), 50); });
+    }
     CARERS = d.caregivers;
     renderCarers();
     if ($("#accesssheet").open) renderAccess();
@@ -305,54 +476,116 @@ async function loadHome(attempt = 0) {
   }
 }
 
-// role control: the owner can change editors and viewers; everyone else sees a pill.
-// Expired access has no role to change: the owner renews it (new end date, and the role with it) or removes the person.
-const roleCtl = (c) => {
-  if (c.expired) return PET.role === "owner"
-    ? `<button class="ghost sm" data-renew="${esc(c.user_id)}">Renew</button>` : `<span class="pill bad">Expired</span>`;
-  return PET.role === "owner" && c.role !== "owner"
-    ? `<select class="role" data-role="${esc(c.user_id)}" aria-label="Role of ${esc(c.display_name)}">${["editor", "viewer"].map((r) => `<option value="${r}" ${r === c.role ? "selected" : ""}>${humanize(r)}</option>`).join("")}</select>`
-    : rolePill(c.role);
-};
+// Everyone's role is a pill, the owner's too, so the list reads the same for every row. Changing it is never one
+// tap on the list (an inline select was easy to hit while scrolling): the owner taps a row, which opens
+// #carersheet with the role, how long the access lasts, the relation and Remove.
+const roleCtl = (c) => (c.expired ? `<span class="pill bad role-expired">Expired</span>` : rolePill(c.role));
+const canManage = (c) => PET?.role === "owner" && c.role !== "owner";
+const isMe = (c) => c.user_id === ME.user.user_id;
+const canOpen = (c) => canManage(c) || (isMe(c) && c.role !== "owner");      // your own access: see it, leave
 const carerName = (c) => {
   const rel = c.relation && c.relation !== c.role ? esc(c.relation) : "";
   const access = !c.valid_until ? "" : c.expired ? `${esc(humanize(c.role))} access ended ${day(c.valid_until)}` : `until ${day(c.valid_until)}`;
   return `<div class="name">${esc(c.display_name)}${c.user_id === ME.user.user_id ? ' <span class="muted">(you)</span>' : ""}</div>
   <div class="tiny ${c.expired ? "" : "muted"}" ${c.expired ? 'style="color:var(--bad)"' : ""}>${[rel, access].filter(Boolean).join(" · ")}</div>`;
 };
-const carerRow = (c, extra = "", avCls = "") => `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${extra}</div>`;
+// Home's Care team only shows who cares for the pet; people are managed in one place, the Manage Access sheet,
+// whose rows open #carersheet (manage = true). Two lists opening the same sheet read as two ways to do one thing.
+// In Manage Access every row has the same columns for everyone: a chevron when the row opens, the same space
+// when it does not, so the pills line up whoever is looking.
+const carerRow = (c, { avCls = "", manage = false } = {}) => manage && canOpen(c)
+  ? `<button type="button" class="li tap ${c.expired ? "expired" : ""}" data-carer="${esc(c.user_id)}" aria-label="${isMe(c) ? "Your access" : `Manage ${esc(c.display_name)}'s access`}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${icon("chevR")}</button>`
+  : `<div class="li ${c.expired ? "expired" : ""}">${avatar(c.display_name, avCls)}<div class="grow">${carerName(c)}</div>${roleCtl(c)}${manage ? '<span class="chevspace"></span>' : ""}</div>`;
 
-// renew (or change the end date of) a caregiver's access: PATCH valid_until (+ role) on the existing endpoint
-async function renewAccess(uid) {
+// ---------- one caregiver, managed by the owner (#carersheet) ----------
+// PATCH /caregivers/{id} takes role, relation and valid_until (null = no end date); DELETE removes the person.
+const localDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const inDays = (n) => localDate(new Date(Date.now() + n * 864e5));
+function openCarer(uid) {
   const c = CARERS.find((x) => x.user_id === uid);
-  if (!c) return;
-  const d = $("#confirmdlg");
-  const next = new Date(Date.now() + 30 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  d.innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">${c.expired ? "Renew" : "Change"} access for ${esc(c.display_name)}</h2>
-    <p class="small muted" style="margin:0 0 6px">${c.valid_until ? `${c.expired ? "Ended" : "Ends"} ${day(c.valid_until)}.` : ""}</p>
-    <label class="field" for="rnrole">Role</label>
-    <select id="rnrole">${["editor", "viewer"].map((r) => `<option value="${r}" ${r === c.role ? "selected" : ""}>${humanize(r)}</option>`).join("")}</select>
-    <label class="field" for="rnuntil">Access ends</label>
-    <input type="date" id="rnuntil" min="${today()}" value="${next}">
-    <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="rnforever" style="width:auto;min-height:auto"> No end date</label>
-    <div id="rnerr"></div>
-    <div class="row end" style="margin-top:14px"><button class="ghost" id="rncancel">Cancel</button><button id="rnsave">${c.expired ? "Renew access" : "Save"}</button></div>`;
-  $("#rnforever").onchange = () => { $("#rnuntil").disabled = $("#rnforever").checked; };
-  $("#rncancel").onclick = () => d.close();
-  $("#rnsave").onclick = () => busy($("#rnsave"), "Saving", async () => {
-    const until = $("#rnuntil").value;
-    if (!$("#rnforever").checked && (!until || until < today())) { $("#rnerr").innerHTML = `<div class="err small">Pick a date from today on.</div>`; return; }
+  if (!c || !canOpen(c)) return;
+  if (!canManage(c)) { openMyAccess(c); return; }
+  const dlg = $("#carersheet");
+  const ends = c.valid_until && !c.expired ? localDate(new Date(c.valid_until)) : "";
+  const until = c.expired ? inDays(30) : ends;                // renewing: a month from today to start from
+  const roleOpt = (r, what) => `<label class="opt"><input type="radio" name="cs_role" value="${r}" ${c.role === r ? "checked" : ""}>
+      <span><b>${humanize(r)}</b><small>${what}</small></span></label>`;
+  dlg.innerHTML = `<div class="shead"><h2 id="cs_title">${c.expired ? "Renew access" : "Manage access"}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+    <div class="cs_who">${avatar(c.display_name)}<div><div class="name">${esc(c.display_name)}</div>
+      <div class="tiny ${c.expired ? "" : "muted"}" ${c.expired ? 'style="color:var(--bad)"' : ""}>${c.expired ? `Access ended ${day(c.valid_until)}` : c.valid_until ? `Access until ${day(c.valid_until)}` : "Access with no end date"}</div></div></div>
+    <div class="field">Role</div>
+    <div class="choice">${roleOpt("editor", "Records notes and builds reports")}${roleOpt("viewer", "Reads the record only")}</div>
+    <div class="field">Access</div>
+    <div class="choice">
+      <label class="opt"><input type="radio" name="cs_until" value="none" ${until ? "" : "checked"}><span><b>No end date</b></span></label>
+      <label class="opt"><input type="radio" name="cs_until" value="date" ${until ? "checked" : ""}><span><b>Until a date</b>
+        <span class="cs_dates"><input type="date" id="cs_date" min="${today()}" value="${until || inDays(30)}" aria-label="Access ends on">
+        <span class="cs_presets"><button type="button" class="chip" data-days="7">1 week</button><button type="button" class="chip" data-days="30">1 month</button><button type="button" class="chip" data-days="90">3 months</button></span></span></span></label>
+    </div>
+    <label class="field" for="cs_rel">Relation (optional)</label><input id="cs_rel" maxlength="60" placeholder="partner, pet sitter..." value="${esc(c.relation && c.relation !== c.role ? c.relation : "")}">
+    <div id="cs_err"></div>
+    <button type="button" id="cs_save" class="block" style="margin-top:14px">${c.expired ? "Renew access" : "Save"}</button>
+    <button type="button" id="cs_remove" class="rowbtn white danger" style="margin-top:8px">${icon("trash")}<span class="grow">Remove from care team</span></button>`;
+  const pickDate = () => { $('#carersheet input[name=cs_until][value=date]').checked = true; };
+  $("#cs_date").addEventListener("input", pickDate);
+  dlg.querySelectorAll("[data-days]").forEach((b) => { b.onclick = (e) => { e.preventDefault(); $("#cs_date").value = inDays(+b.dataset.days); pickDate(); }; });
+  $("#cs_save").onclick = () => busy($("#cs_save"), "Saving", async () => {
+    const role = dlg.querySelector("input[name=cs_role]:checked").value;
+    const dated = dlg.querySelector("input[name=cs_until]:checked").value === "date";
+    const d = $("#cs_date").value;
+    if (dated && (!d || d < today())) { $("#cs_err").innerHTML = `<div class="err small">Pick an end date from today on.</div>`; return; }
     try {
       await api(P(`/caregivers/${encodeURIComponent(uid)}`), { method: "PATCH", body: JSON.stringify({
-        role: $("#rnrole").value, valid_until: $("#rnforever").checked ? null : new Date(until + "T23:59:59").toISOString() }) });
-      d.close();
-      toast(`${c.display_name} has access again.`, "ok");
+        role, relation: $("#cs_rel").value.trim() || null, valid_until: dated ? new Date(`${d}T23:59:59`).toISOString() : null }) });
+      dlg.close();
+      toast(c.expired ? `${c.display_name} has access again.` : "Access updated.", "ok");
       loadHome();
-    } catch (e) { $("#rnerr").innerHTML = errBox(e); }
+    } catch (e) { $("#cs_err").innerHTML = errBox(e); }
   });
-  d.showModal();
+  $("#cs_remove").onclick = () => {
+    const b = $("#cs_remove");
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".grow").textContent = `Tap again to remove ${c.display_name}`; return; }
+    busy(b, "Removing", async () => {
+      try {
+        await api(P(`/caregivers/${encodeURIComponent(uid)}`), { method: "DELETE" });
+        dlg.close(); toast("Caregiver removed.", "ok"); loadHome();
+      } catch (e) { toast(e.message); }
+    });
+  };
+  dlg.showModal();
+  dlg.focus();
 }
-document.addEventListener("click", (e) => { const b = e.target.closest("[data-renew]"); if (b) renewAccess(b.dataset.renew); });
+// A caregiver's own row: what they may do and until when, who can change it, and Leave (two taps).
+const ROLE_WHAT = { editor: "Records notes and builds reports", viewer: "Reads the record only" };
+const ownerName = () => CARERS.find((x) => x.role === "owner")?.display_name || "the owner";
+function openMyAccess(c) {
+  const dlg = $("#carersheet");
+  const access = c.expired ? `Ended ${day(c.valid_until)}` : c.valid_until ? `Until ${day(c.valid_until)}` : "No end date";
+  dlg.innerHTML = `<div class="shead"><h2 id="cs_title">Your access</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+    <div class="cs_who">${avatar(c.display_name)}<div><div class="name">${esc(c.display_name)} <span class="muted">(you)</span></div>
+      <div class="tiny muted">${esc(c.relation && c.relation !== c.role ? c.relation : PET.name)}</div></div></div>
+    <div class="facts">
+      <div><span class="muted">Role</span><b>${esc(humanize(c.role))}</b><span class="small muted">${esc(ROLE_WHAT[c.role] || "")}</span></div>
+      <div><span class="muted">Access</span><b ${c.expired ? 'style="color:var(--bad)"' : ""}>${esc(access)}</b></div>
+    </div>
+    <p class="small muted">Only ${esc(ownerName())} (owner) can change your role or how long your access lasts.</p>
+    <button type="button" id="cs_leave" class="rowbtn white danger">${icon("trash")}<span class="grow">Leave ${esc(PET.name)}</span></button>`;
+  $("#cs_leave").onclick = () => {
+    const b = $("#cs_leave");
+    if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".grow").textContent = `Tap again to stop caring for ${PET.name}`; return; }
+    busy(b, "Leaving", async () => {
+      try {
+        await api(P(`/caregivers/${encodeURIComponent(c.user_id)}`), { method: "DELETE" });
+        dlg.close(); $("#accesssheet").close();
+        toast("You left.", "ok");
+        loadHome();
+      } catch (e) { toast(e.message); }
+    });
+  };
+  dlg.showModal();
+  dlg.focus();
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-carer]"); if (b) openCarer(b.dataset.carer); });
 
 function renderCarers() {
   $("#carers").innerHTML = CARERS.map((c) => carerRow(c)).join("")
@@ -361,23 +594,14 @@ function renderCarers() {
 }
 
 // Manage Access sheet
-$("#accessbtn").onclick = () => { renderAccess(); $("#accesssheet").showModal(); };
+$("#accessbtn").onclick = () => { renderAccess(); $("#accesssheet").showModal(); $("#accesssheet").focus(); };
 function renderAccess() {
-  const owner = PET.role === "owner", me = ME.user.user_id;
-  const rows = CARERS.map((c) => {
-    let menu = "";
-    if (owner && c.role !== "owner") {
-      const renew = c.expired ? "Renew access" : c.valid_until ? "Change end date" : "";
-      menu = kebab(`${renew ? `<button data-renew="${esc(c.user_id)}">${renew}</button>` : ""}<button class="danger" data-rm="${esc(c.user_id)}">Remove</button>`);
-    } else if (c.user_id === me && c.role !== "owner") menu = kebab(`<button class="danger" data-rm="${esc(c.user_id)}">Leave ${esc(PET.name)}</button>`);
-    return carerRow(c, menu || '<span style="width:44px"></span>', "sm");
-  }).join("");
-  $("#accesssheet").innerHTML = `<div class="shead"><h2>Manage Access — ${esc(PET.name)}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+  const owner = PET.role === "owner";
+  const rows = CARERS.map((c) => carerRow(c, { avCls: "sm", manage: true })).join("");
+  $("#accesssheet").innerHTML = `<div class="shead"><button class="iconbtn" data-close aria-label="Back">${icon("chevL")}</button><h2>Manage Access — ${esc(PET.name)}</h2></div>
     <div>${rows}</div>
-    ${owner ? `<div class="row" style="justify-content:space-between;margin-top:10px">
-        <button id="invtoggle" class="sm">${icon("userplus")}Invite caregiver</button>
-        <!-- TODO(api): PATCH /caregivers refuses owner changes ("ownership is not transferable here") -->
-        <button class="plain sm" disabled title="The server does not support transferring ownership yet">Transfer ownership</button></div>
+    ${owner ? `<div class="row" style="margin-top:10px">
+        <button id="invtoggle" class="sm">${icon("userplus")}Invite caregiver</button></div>
       <div id="invform" class="card hidden">
         <label class="field" for="invrole">Role</label>
         <select id="invrole"><option value="editor">Editor - can record</option><option value="viewer">Viewer - read only</option></select>
@@ -385,7 +609,7 @@ function renderAccess() {
         <label class="field" for="invuntil">Access ends (optional)</label><input type="date" id="invuntil">
         <div class="row" style="margin-top:10px"><button id="invbtn">Create invite code</button></div>
         <div id="invout"></div><div id="invlist"></div>
-      </div>` : ""}
+      </div>` : `<p class="small muted access-note">Only ${esc(ownerName())} (owner) can invite caregivers and change access.</p>`}
     <div class="legend"><b>Owner:</b> manage access · <b>Editor:</b> record and update · <b>Viewer:</b> read only</div>`;
   if (owner) {
     $("#invtoggle").onclick = () => { $("#invform").classList.toggle("hidden"); if (!$("#invform").classList.contains("hidden")) loadInvites(); };
@@ -411,65 +635,72 @@ async function loadInvites() {
     }));
   } catch (e) { $("#invlist").innerHTML = errBox(e); }
 }
-// role change and remove/leave work the same in the Care team list and the sheet
-document.addEventListener("change", async (e) => {
-  const s = e.target.closest("select[data-role]");
-  if (!s) return;
-  s.disabled = true;
-  try { await api(P(`/caregivers/${encodeURIComponent(s.dataset.role)}`), { method: "PATCH", body: JSON.stringify({ role: s.value }) }); toast("Role updated.", "ok"); }
-  catch (err) { toast(err.message); }
-  loadHome();
-});
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-rm]");
-  if (!b) return;
-  const self = b.dataset.rm === ME.user.user_id;
-  const ok = await askConfirm(self ? `Stop caring for ${PET.name}?` : "Remove this caregiver?",
-    self ? "You will lose access to the record." : "Their notes stay in the record.", self ? "Leave" : "Remove", true);
-  if (!ok) return;
-  try {
-    await api(P(`/caregivers/${encodeURIComponent(b.dataset.rm)}`), { method: "DELETE" });
-    toast(self ? "You left." : "Caregiver removed.", "ok");
-    if (self) $("#accesssheet").close();
-  } catch (err) { toast(err.message); }
-  loadHome();
-});
 
 // settings: join a pet, add a pet
 $("#joinbtn").onclick = () => busy($("#joinbtn"), "Joining", async () => {
   const code = $("#joincode").value.trim(); if (!code) return;
   try {
     const r = await api("/api/invites/accept", { method: "POST", body: JSON.stringify({ code }) });
-    $("#joincode").value = ""; $("#joinbox").open = false; $("#settingssheet").close();
+    $("#joincode").value = ""; $("#joinsheet").dataset.back = ""; $("#joinsheet").close();
     remember(PET_KEY, r.pet_id);
     toast(`You now care for ${r.name} as ${r.role}.`, "ok");
     loadHome();
   } catch (e) { toast(e.message); }
 });
 onEnter($("#joincode"), "#joinbtn");
-async function loadConditions() {
-  if ($("#newconds").dataset.loaded) return;
+// ---------- add a pet / edit its details (one form, #petformsheet) ----------
+let CONDITIONS = null;
+async function renderConditions(checked = []) {
   try {
-    const cs = await api("/api/conditions");
-    $("#newconds").innerHTML = `<div class="field">Conditions</div>` + cs.map((c) => `<label><input type="checkbox" value="${esc(c.code)}">${esc(c.name)}</label>`).join("");
-    $("#newconds").dataset.loaded = "1";
-  } catch (e) { $("#newconds").innerHTML = errBox(e); }
+    CONDITIONS = CONDITIONS || await api("/api/conditions");
+    $("#pf_conds").innerHTML = CONDITIONS.map((c) => `<label><input type="checkbox" value="${esc(c.code)}" ${checked.includes(c.code) ? "checked" : ""}>${esc(c.name)}</label>`).join("");
+  } catch (e) { $("#pf_conds").innerHTML = errBox(e); }
 }
-$("#addbox").ontoggle = () => $("#addbox").open && loadConditions();
-$("#addpet").onclick = () => busy($("#addpet"), "Adding", async () => {
-  const name = $("#newname").value.trim(); if (!name) { toast("Give the pet a name."); return; }
+let editing = null;            // the pet being edited, or null when adding
+function openPetForm(pet = null, back = "") {
+  editing = pet;
+  $("#petformsheet").dataset.back = back;
+  $("#pf_title").textContent = pet ? `Edit ${pet.name}` : "Add a pet";
+  $("#pf_save").textContent = pet ? "Save" : "Add pet";
+  $("#pf_photowrap").classList.toggle("hidden", !!pet);          // an existing pet's photo is changed on Home
+  $("#pf_name").value = pet?.name || "";
+  $("#pf_breed").value = pet?.breed || "";
+  $("#pf_born").value = pet?.birth_date || "";
+  $("#pf_plan").value = (pet?.care_plan || []).join("\n");
+  $("#pf_photo").value = "";
+  // a sex the list does not offer (older data) is shown as its own option rather than lost on save
+  const sex = $("#pf_sex");
+  for (const o of [...sex.querySelectorAll("option.extra")]) sex.removeChild(o);
+  if (pet?.sex && ![...sex.options].some((o) => o.value === pet.sex)) sex.insertAdjacentHTML("beforeend", `<option class="extra">${esc(pet.sex)}</option>`);
+  sex.value = pet?.sex || "";
+  renderConditions((pet?.conditions || []).map((c) => c.code));
+  $("#petformsheet").showModal();
+  if (pet) $("#petformsheet").focus(); else $("#pf_name").focus();
+}
+$("#petform").onsubmit = (e) => { e.preventDefault(); $("#pf_save").click(); };
+$("#pf_save").onclick = (e) => { e.preventDefault(); busy($("#pf_save"), editing ? "Saving" : "Adding", async () => {
+  const name = $("#pf_name").value.trim(); if (!name) { toast("Give the pet a name."); $("#pf_name").focus(); return; }
+  const body = { name, breed: $("#pf_breed").value.trim() || null, sex: $("#pf_sex").value || null,
+    birth_date: $("#pf_born").value || null, condition_codes: [...$$("#pf_conds input:checked")].map((x) => x.value),
+    care_plan: $("#pf_plan").value.split("\n").map((x) => x.trim()).filter(Boolean) };
   try {
-    const r = await api("/api/pets", { method: "POST", body: JSON.stringify({
-      name, breed: $("#newbreed").value.trim() || null, birth_date: $("#newborn").value || null,
-      condition_codes: [...$$("#newconds input:checked")].map((x) => x.value) }) });
-    ["#newname", "#newbreed", "#newborn"].forEach((k) => { $(k).value = ""; });
-    $$("#newconds input").forEach((x) => { x.checked = false; });
-    $("#addbox").open = false; $("#settingssheet").close();
+    if (editing) {
+      await api(`/api/pets/${encodeURIComponent(editing.pet_id)}`, { method: "PATCH", body: JSON.stringify(body) });
+      $("#petformsheet").close();
+      toast("Details saved.", "ok");
+      loadHome();
+      return;
+    }
+    const r = await api("/api/pets", { method: "POST", body: JSON.stringify(body) });
+    const photo = $("#pf_photo").files[0];
+    if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (err) { toast(`${r.name} was added, but the photo was not: ${err.message}`); } }
+    $("#petformsheet").dataset.back = "";
+    $("#petformsheet").close();
     remember(PET_KEY, r.pet_id);
     toast(`${r.name} added.`, "ok");
     openTab("home");
-  } catch (e) { toast(e.message); }
-});
+  } catch (err) { toast(err.message); }
+}); };
 
 // ---------- evidence: the caregiver message behind a citation (a "Source" chip) ----------
 document.addEventListener("click", (e) => {
@@ -488,6 +719,7 @@ async function showEvidence(mid, relation) {
         <div class="tiny muted">${fmt(m.submitted_at)} · ${m.modality === "audio" ? "voice note" : "typed note"}${relation ? " · " + esc(relation) : ""} · ${esc(m.message_id)}</div></div></div>
       ${m.reply_to ? `<div class="small muted">answering ${esc(m.reply_to)}: "${esc(m.reply_to_transcript)}"</div>` : ""}
       <blockquote>${esc(m.transcript)}</blockquote>
+      ${thumbs(m.photos, "big")}
       ${m.has_audio ? `<button id="evplay" class="ghost">${icon("play")}Play voice note</button>` : ""}`);
   if (m?.has_audio) $("#evplay").onclick = () => {
     evAudio?.pause();
@@ -541,8 +773,9 @@ async function startRec() {
       const blob = new Blob(chunks, { type: rec.mimeType });
       const fd = new FormData(); fd.append("file", blob, "note." + (rec.mimeType.includes("ogg") ? "ogg" : "webm"));
       if (replyTo) fd.append("reply_to", replyTo);
+      if (staged.length) fd.append("photo_ids", staged.map((x) => x.image_id).join(","));
       $("#micstate").innerHTML = `<span class="spin"></span>Transcribing...`;
-      try { showAgent(await api(P("/observations/audio"), { method: "POST", body: fd, timeout: 60000 })); }
+      try { const r = await api(P("/observations/audio"), { method: "POST", body: fd, timeout: 60000 }); clearStaged(); showAgent(r); }
       catch (e) { $("#micstate").textContent = "Hold to record"; $("#agentout").innerHTML = errBox(e); }
     };
     rec.start(); recUi(true); $("#micstate").textContent = "Recording... release to send";
@@ -566,11 +799,54 @@ mic.addEventListener("contextmenu", (e) => e.preventDefault());   // long-press 
 $("#sendtext").onclick = () => busy($("#sendtext"), "", async () => {
   const text = $("#typed").value.trim(); if (!text || !can("editor")) return;
   $("#typed").value = "";
-  try { showAgent(await api(P("/observations/text"), { method: "POST", body: JSON.stringify({ text, reply_to: replyTo }), timeout: 60000 })); }
-  catch (e) { $("#typed").value = text; $("#agentout").innerHTML = errBox(e); }
+  try {
+    const r = await api(P("/observations/text"), { method: "POST", timeout: 60000,
+      body: JSON.stringify({ text, reply_to: replyTo, photo_ids: staged.map((x) => x.image_id) }) });
+    clearStaged(); showAgent(r);
+  } catch (e) { $("#typed").value = text; $("#agentout").innerHTML = errBox(e); }   // the photos stay staged too
 });
 onEnter($("#typed"), "#sendtext");
-$("#addphoto").onclick = () => toast("Photos are not supported yet.");
+
+// photos: each one is uploaded as soon as it is picked (so a slow upload is visible), then sent with the next note.
+// A photo needs a note: the note's words are what the agent records, the photo is evidence attached to it.
+const MAX_PHOTOS = 4;
+let staged = [];        // [{image_id}] or [{pending: true, key}] while uploading
+function renderStaged() {
+  $("#staged").classList.toggle("hidden", !staged.length);
+  $("#staged").innerHTML = staged.map((x) => x.pending
+    ? `<span class="thumb pending"><span class="spin"></span></span>`
+    : `<span class="thumb"><img src="${photoUrl(x.image_id)}" alt="Photo to send"><button class="unstage" data-unstage="${esc(x.image_id)}" aria-label="Remove photo">${icon("x")}</button></span>`).join("")
+    + (staged.length ? `<span class="tiny muted stagehint">Sent with your next note</span>` : "");
+}
+function clearStaged(discard = false) {
+  // discard: the photos were never sent (switched pet); remove them from the server too, best effort
+  if (discard) staged.filter((x) => x.image_id).forEach((x) => api(P(`/photos/${encodeURIComponent(x.image_id)}`), { method: "DELETE" }).catch(() => {}));
+  staged = []; renderStaged();
+}
+$("#addphoto").onclick = () => {
+  if (!can("editor")) return;
+  if (staged.length >= MAX_PHOTOS) { toast(`Up to ${MAX_PHOTOS} photos per note.`); return; }
+  $("#photoin").click();
+};
+$("#photoin").onchange = async () => {
+  const files = [...$("#photoin").files].slice(0, MAX_PHOTOS - staged.length);
+  $("#photoin").value = "";
+  await Promise.all(files.map(async (f) => {
+    const slot = { pending: true };
+    staged.push(slot); renderStaged();
+    const fd = new FormData(); fd.append("file", f, f.name);
+    try { Object.assign(slot, await api(P("/photos"), { method: "POST", body: fd, timeout: 60000 }), { pending: false }); }
+    catch (e) { staged = staged.filter((x) => x !== slot); toast(e.message); }
+    renderStaged();
+  }));
+};
+$("#staged").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-unstage]");
+  if (!b) return;
+  const id = b.dataset.unstage;
+  staged = staged.filter((x) => x.image_id !== id); renderStaged();
+  api(P(`/photos/${encodeURIComponent(id)}`), { method: "DELETE" }).catch(() => {});
+});
 
 const DECISION = { new: "Saved", duplicate: "Same episode", clarify: "Question", conflict: "Conflicts with a record",
                    update: "Updated", needs_confirmation: "Awaiting confirmation", discarded: "Discarded" };
@@ -596,7 +872,7 @@ function showAgent(r) {
     body += "</div>";
   }
   $("#agentout").innerHTML = `<div class="small muted" style="text-align:right;margin-top:12px">You said</div>
-    <div class="msg me"><div class="bubble me">${esc(r.transcript)}</div>${avatar(ME.user.display_name, "sm")}</div>
+    <div class="msg me"><div class="bubble me">${esc(r.transcript)}${thumbs(r.photos, "inbubble")}</div>${avatar(ME.user.display_name, "sm")}</div>
     ${body ? `<div class="card agent">${pawAvatar("sm")}<div class="grow">${body}</div></div>` : ""}`;
   if (clarify) setReply(r.message_id, `Answering: ${clarify}`);
   if (r.status === "wrong_pet") bindRoute(r);
@@ -611,7 +887,7 @@ function bindRoute(r) {
       if (move) {   // follow the note to the pet it is about
         PET = ME.pets.find((p) => p.pet_id === res.pet_id) || PET;
         remember(PET_KEY, PET.pet_id);
-        $("#petsel").value = $("#petsel2").value = PET.pet_id;
+        $("#petsel").value = PET.pet_id; syncPetPick();
         applyRole();
       }
       showAgent(res);
@@ -677,10 +953,16 @@ async function loadTimeline(more = false) {
     for (const e of tl) {
       const d = new Date(e.occurred_start).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       if (d !== last) { html.push(`<div class="daygroup"><h4>${esc(d)}</h4></div>`); last = d; }
-      html.push(`<div class="ev ${e.uncertain_fields.length ? "unc" : ""}">
-        <b>${esc(humanize(e.event_type))}</b> <span class="muted small">${e.time_certainty === "day" ? "" : new Date(e.occurred_start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (${esc(e.time_certainty)}) v${e.current_version}</span><br>
-        ${attrs(e.attributes)} ${e.uncertain_fields.length ? '<span class="pill warn" style="padding:0 8px">uncertain: ' + esc(e.uncertain_fields.join(", ")) + "</span>" : ""}
-        <div class="chips" style="margin-top:6px">${e.evidence.map((x) => `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}</a>`).join("")}</div></div>`);
+      const when = eventTime(e), note = uncertainNote(e);
+      const facts = eventFacts(e).map((f) => f.uncertain
+        ? `<span class="tag warn" title="Reports disagree">${esc(f.label)}: ${esc(f.value)}?</span>`
+        : `<span class="tag">${esc(f.label)}: ${esc(f.value)}</span>`).join("");
+      html.push(`<div class="ev ${note ? "unc" : ""}">
+        <b>${esc(humanize(e.event_type))}</b> <span class="muted small">${esc(when)}${e.current_version > 1 ? `${when ? " · " : ""}edited` : ""}</span><br>
+        ${facts} ${thumbs(e.photos)}
+        ${note ? `<div class="uncnote">${icon("info")}<span>${esc(note)}</span></div>` : ""}
+        <div class="chips" style="margin-top:6px">${e.evidence.map((x) => { const rel = evidenceLabel(x.relation);
+          return `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}${rel ? `<span class="rel">· ${esc(rel)}</span>` : ""}</a>`; }).join("")}</div></div>`);
     }
     $("#timeline").dataset.last = last;
     if (more) $("#timeline").insertAdjacentHTML("beforeend", html.join(""));
@@ -735,16 +1017,18 @@ $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
     const r = await api(P("/reports"), { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }), timeout: 60000 });
     REPORT = r;
     const rep = parseReport(r.markdown);
+    const notesShown = (it) => it.notes.filter((n) => !isPhotoNote(n));   // the thumbnails say it
     const pdf = P(`/reports/${r.report_id}.pdf`);
     const obs = rep.groups.map((g) => `<div class="rgroup">${esc(g.section)}${g.count ? ` (${g.count})` : ""}</div>` + g.items.map((it) => `
         <div class="robs"><div class="when" title="${esc(it.when)}">${esc(whenLabel(it.when) || it.when)}</div>
           <div class="what">${esc(it.text)}</div>
-          ${it.notes.length ? `<div class="tiny muted">${it.notes.map(esc).join(" · ")}</div>` : ""}
+          ${notesShown(it).length ? `<div class="tiny muted">${notesShown(it).map(esc).join(" · ")}</div>` : ""}
+          ${thumbs(photosFor(it.mids, r.photos))}
           <div class="chips">${sourceChips(it.mids)}</div></div>`).join("")).join("");
     const unc = rep.uncertainties.map((u) => `<div class="ut">${esc(u.title)}</div><div class="ud">${esc(u.text)}</div>
         ${u.mids.length ? `<div class="chips" style="margin-top:6px">${sourceChips(u.mids)}</div>` : ""}`).join("");
     $("#reportout").innerHTML = rep.groups.length || rep.summary ? `
-      ${rep.summary ? `<div class="card"><div class="rsect">Summary</div><div class="small" style="margin-top:6px">${mdHtml(rep.summary)}</div></div>` : ""}
+      ${rep.summary ? `<div class="card"><div class="rsect">${petAvatar(PET, "xs")}Summary</div><div class="small" style="margin-top:6px">${mdHtml(rep.summary)}</div></div>` : ""}
       <div class="card"><div class="rsect"><span class="ic">${icon("check")}</span>Confirmed observations</div>
         ${obs || `<div class="empty">No confirmed observations in this period.</div>`}</div>
       <div class="card unc"><div class="rsect"><span class="ic">${icon("help")}</span>Uncertainty</div>
@@ -807,23 +1091,137 @@ function typeOut(el, html) {
   });
 }
 
+// ---------- conversations ----------
+// Every question belongs to a conversation (the server creates one with the first question). The open one is
+// remembered so a refresh shows it again; one that no longer exists (deleted, or another demo user's) answers 404
+// and the tab simply starts fresh.
+const CONV_KEY = "betterpaws.conv";
+const TURN_PAGE = 20, CONV_PAGE = 30;
+let CONV = recall(CONV_KEY) || "";
+let shownConv = null;          // the conversation #chat currently shows ("" = a new, empty one; null = not loaded)
+let oldestTurn = null;         // turn_id of the first turn on screen, for "Show earlier questions"
+let asking = false;            // a question is in flight: a tab revisit must not repaint #chat under it
+let view = 0;                  // bumped whenever #chat is repainted; an answer arriving for an older view is dropped
+const setConv = (id) => { CONV = id || ""; remember(CONV_KEY, CONV); };
+const turnHtml = (t) => userBubble(t.question) + botBubble(answerHtml(t.answer) + sourcesChip(t.citations));
+const askEmpty = () => `<div id="askempty" class="empty">Ask anything about caring for your cat. Your questions are saved here.</div>`;
+const turnsUrl = (before) => `/api/conversations/${encodeURIComponent(CONV)}/turns?limit=${TURN_PAGE}${before ? `&before=${before}` : ""}`;
+
+// force = the user picked a conversation (or a new one): always repaint, even with an answer still on its way
+async function loadAsk(force = false) {
+  if (!force && (asking || shownConv === CONV)) return;
+  const want = CONV;
+  shownConv = want;
+  view += 1;
+  oldestTurn = null;
+  $("#earlier").classList.add("hidden");
+  if (!want) { $("#chat").innerHTML = askEmpty(); return; }
+  $("#chat").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
+  try {
+    const turns = await api(turnsUrl());
+    if (CONV !== want) return;                     // switched conversation while this was loading
+    $("#chat").innerHTML = turns.map(turnHtml).join("") || askEmpty();
+    oldestTurn = turns[0]?.turn_id ?? null;
+    $("#earlier").classList.toggle("hidden", turns.length < TURN_PAGE);
+    $("#chat").lastElementChild?.scrollIntoView({ block: "end" });
+  } catch (e) {
+    if (CONV !== want) return;
+    if (e.status === 404) { setConv(""); shownConv = ""; $("#chat").innerHTML = askEmpty(); return; }
+    shownConv = null;
+    $("#chat").innerHTML = errBox(e, "retryask");
+    $("#retryask").onclick = () => loadAsk(true);
+  }
+}
+
+// the header's divider shows only while content is scrolled beneath it (style.css: .tab > .hdr)
+addEventListener("scroll", () => document.body.classList.toggle("scrolled", scrollY > 2), { passive: true });
+$("#chatscroll").addEventListener("scroll", (e) => $("#ask").classList.toggle("scrolled", e.target.scrollTop > 2), { passive: true });
+
+// older turns go on top; the chat is shifted by what was added so the turn being read stays put
+$("#earlier").onclick = () => busy($("#earlier"), "Loading", async () => {
+  try {
+    const turns = await api(turnsUrl(oldestTurn));
+    const box = $("#chatscroll"), h = box.scrollHeight;
+    $("#chat").insertAdjacentHTML("afterbegin", turns.map(turnHtml).join(""));
+    box.scrollTop += box.scrollHeight - h;
+    if (turns.length) oldestTurn = turns[0].turn_id;
+    $("#earlier").classList.toggle("hidden", turns.length < TURN_PAGE);
+  } catch (e) { toast(e.message); }
+});
+
+function openConv(id) {
+  $("#convsheet").close();
+  setConv(id);
+  loadAsk(true);
+  if (!id) $("#question").focus();
+}
+
+let convBefore = null;
+async function loadConvs(more = false) {
+  if (!more) { convBefore = null; $("#convlist").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`; }
+  try {
+    const cs = await api(`/api/conversations?limit=${CONV_PAGE}${convBefore ? `&before=${encodeURIComponent(convBefore)}` : ""}`);
+    const html = cs.map((c) => `<div class="conv ${c.conversation_id === CONV ? "on" : ""}">
+      <button class="rowbtn white" data-open="${esc(c.conversation_id)}"><b>${esc(c.title)}</b>
+        <span class="small muted">${esc(relTime(c.updated_at))} · ${c.turns} question${c.turns === 1 ? "" : "s"}</span></button>
+      <button class="iconbtn" data-delconv="${esc(c.conversation_id)}" aria-label="Delete ${esc(c.title)}">${icon("trash")}</button></div>`).join("");
+    if (more) $("#convlist").insertAdjacentHTML("beforeend", html);
+    else $("#convlist").innerHTML = html || `<div class="empty">No conversations yet.</div>`;
+    if (cs.length) convBefore = cs[cs.length - 1].updated_at;
+    $("#moreconv").classList.toggle("hidden", cs.length < CONV_PAGE);
+  } catch (e) {
+    if (more) { toast(e.message); return; }
+    $("#convlist").innerHTML = errBox(e, "retryconv");
+    $("#retryconv").onclick = () => loadConvs();
+  }
+}
+$("#convbtn").onclick = () => { $("#convsheet").showModal(); loadConvs(); };
+$("#moreconv").onclick = () => busy($("#moreconv"), "Loading", () => loadConvs(true));
+$("#newchat").onclick = () => openConv("");
+$("#convlist").addEventListener("click", async (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open) { openConv(open.dataset.open); return; }
+  const del = e.target.closest("[data-delconv]");
+  if (!del) return;
+  if (!(await askConfirm("Delete this conversation?", "Its questions and answers are removed for good.", "Delete", true))) return;
+  try {
+    await api(`/api/conversations/${encodeURIComponent(del.dataset.delconv)}`, { method: "DELETE" });
+    del.closest(".conv").remove();
+    if (!$("#convlist .conv")) $("#convlist").innerHTML = `<div class="empty">No conversations yet.</div>`;
+    if (del.dataset.delconv === CONV) { setConv(""); loadAsk(true); }
+    toast("Conversation deleted.", "ok");
+  } catch (err) { toast(err.message); }
+});
+
 $("#askbtn").onclick = () => busy($("#askbtn"), "", async () => {
   const q = $("#question").value.trim(); if (!q) return;
   $("#question").value = "";
+  $("#askempty")?.remove();
   $("#chat").insertAdjacentHTML("beforeend", userBubble(q));
   // placeholder so the first question (reranker warm-up, ~3s) does not look frozen
   $("#chat").insertAdjacentHTML("beforeend", botBubble(`<span class="typing" aria-hidden="true"><span></span><span></span><span></span></span> Searching the care library...`, "thinking"));
-  $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+  const bubble = $("#thinking");
+  bubble.removeAttribute("id");
+  bubble.scrollIntoView({ block: "nearest" });
+  // If the user switches conversation before the answer is in, it is still saved (in the conversation it was asked
+  // in) but must not be drawn into, or change, the one now on screen.
+  const myView = view;
+  asking = true;
   try {
-    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q }), timeout: 45000 });
-    const bubble = $("#thinking");
-    bubble.removeAttribute("id");
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q, conversation_id: CONV || null }), timeout: 45000 });
+    if (view !== myView) return;
+    setConv(a.conversation_id);
+    shownConv = CONV;
     await typeOut(bubble, answerHtml(a.answer));
     bubble.insertAdjacentHTML("beforeend", sourcesChip(a.citations));   // the sources appear once the answer is complete
   } catch (e) {
-    $("#thinking").outerHTML = `<div class="bubble bot">${errBox(e)}</div>`;
+    if (view !== myView) return;
+    if (e.status === 404) { setConv(""); shownConv = ""; }   // the conversation was deleted elsewhere: the next question starts a new one
+    bubble.innerHTML = errBox(e);
+  } finally {
+    asking = false;                // the send button is disabled while asking, so there is never a second one in flight
   }
-  $("#chat").lastElementChild.scrollIntoView({ block: "nearest" });
+  if (bubble.isConnected) bubble.scrollIntoView({ block: "nearest" });
 });
 onEnter($("#question"), "#askbtn");
 
@@ -934,6 +1332,25 @@ $$("#radius button").forEach((b) => b.onclick = () => {
 });
 $("#zip").oninput = () => { $("#zip").dataset.touched = "1"; };
 $("#loadnews").onclick = () => loadNews();
+// locate: the browser asks for the person's location, the API turns it into a ZIP (rounded to ~1 km first)
+$("#locbtn").onclick = () => {
+  if (!navigator.geolocation) { toast("This browser cannot share your location. Enter a ZIP code."); return; }
+  const b = $("#locbtn");
+  b.classList.add("locating"); b.disabled = true;
+  const done = () => { b.classList.remove("locating"); b.disabled = false; };
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    try {
+      const r = await api(`/api/geo/zip?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
+      $("#zip").value = r.zip; $("#zip").dataset.touched = "1";
+      loadNews();
+    } catch (e) { toast(e.message); }
+    done();
+  }, (err) => {
+    toast(err.code === 1 ? "Location access is off for this site. Allow it in your browser settings, or enter a ZIP code."
+      : "Could not find your location. Enter a ZIP code.");
+    done();
+  }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 600000 });
+};
 onEnter($("#zip"), "#loadnews");
 async function loadNews() {
   const zip = $("#zip").value.trim();
@@ -945,10 +1362,16 @@ async function loadNews() {
     const area = r.items.find((i) => i.area && i.area !== "any")?.area;
     $("#place").textContent = `${area || `ZIP ${r.zip}`}${r.scope ? ` · ${r.scope}` : ""}`;
     $("#samplebadge").classList.toggle("hidden", !r.fallback);
-    // TODO(api): items carry no kind, image, event time or distance - every item is shown as NEWS with a placeholder image
+    // Google News carries no article image: a card shows the publisher's logo (served by the API, so the
+    // browser never calls a third party), or an icon for what the headline is about when there is no logo
+    const thumb = (i) => {
+      const topic = icon(newsTopic(i.title));
+      return i.logo ? `<div class="thumb logo"><img src="${esc(i.logo)}" alt="" loading="lazy" data-fallback="${esc(topic)}"></div>`
+        : `<div class="thumb">${topic}</div>`;
+    };
     $("#newslist").innerHTML = (r.fallback ? `<div class="notice">Live sources are unavailable - showing saved items.</div>` : "") +
-      (r.items.map((i) => `<div class="card news"><div class="thumb">${icon("news")}</div><div class="grow">
-          <div class="kind news">NEWS</div><div class="ttl">${esc(i.title)}</div>
+      (r.items.map((i) => `<div class="card news">${thumb(i)}<div class="grow">
+          <div class="kind k-news">NEWS</div><div class="ttl">${esc(i.title)}</div>
           <div class="src">${[i.source, shortDate(i.published)].filter(Boolean).map(esc).join(" · ")}</div>
           <a class="btn ghost sm" href="${esc(i.link)}" target="_blank" rel="noopener">Read source</a></div></div>`).join("")
         // an empty list usually means every news feed failed on the server (it only falls back when the ZIP lookup fails)
@@ -960,9 +1383,11 @@ async function loadNews() {
   }
 }
 
-// Home first: it loads ME and PET, which every other tab needs
+// Home first: it loads ME and PET, which every other tab needs. The tab to restore is read before that, because
+// opening Home remembers "home" and would overwrite it.
+const savedTab = recall(TAB_KEY);
 openTab("home", { load: false });
 loadHome().then(() => {
   if (new URLSearchParams(location.search).get("tab") === "newsletter") { openTab("groups", { load: false }); setSub("news"); return; }
-  const t = recall(TAB_KEY); if (t && t !== "home") openTab(t);
+  if (savedTab && savedTab !== "home") openTab(savedTab);
 });

@@ -30,7 +30,7 @@ import re
 import sys
 from datetime import date
 
-from .. import config, report, schema, storage, stt
+from .. import config, photos, report, schema, storage, stt
 from ..agent import pipeline
 from ..agent.pg_store import PgStore
 from ..db import J, pool, q
@@ -88,6 +88,8 @@ def reset_pet(pet_id: str):
             (f"DELETE FROM event_versions WHERE event_id IN ({evs}) OR source_message_id IN ({msgs})", 2),
             ("DELETE FROM events WHERE pet_id=%s", 1),
             ("UPDATE messages SET reply_to=NULL WHERE pet_id=%s", 1),
+            ("UPDATE pets SET photo_id=NULL WHERE pet_id=%s", 1),
+            (f"DELETE FROM image_files WHERE pet_id=%s OR message_id IN ({msgs})", 2),
             ("DELETE FROM messages WHERE pet_id=%s", 1),
             ("DELETE FROM reports WHERE pet_id=%s", 1),
             ("DELETE FROM baseline_measurements WHERE pet_id=%s", 1),
@@ -102,6 +104,25 @@ def db_id(case: Path, message_id: str | None) -> str | None:
     """Case message ids (m01, m02, ...) repeat across cases; in the database they are one namespace. "m01-case11"
     still starts with m, so report citations [m01-case11] keep linking to the note."""
     return f"{message_id}-{case.name}" if message_id else None
+
+
+def case_photos(case: Path) -> dict:
+    """photos_manifest.jsonl (written by tools/generate_photos.py) by message id; None = the profile photo.
+    Only photos whose file is there: a case without generated photos seeds exactly as before."""
+    path = case / "photos_manifest.jsonl"
+    out: dict = {}
+    for r in map(json.loads, path.read_text().splitlines() if path.exists() else []):
+        if (case / r["file"]).exists():
+            out.setdefault(r.get("message_id"), []).append(r)
+    return out
+
+
+def seed_photo(case: Path, row: dict, pet_id: str, user_id: str, at: datetime, message_id: str | None = None) -> str:
+    """Through photos.store, the path a real upload takes (EXIF capture time read, then stripped)."""
+    kind = "observation" if message_id else "profile"
+    r = photos.store(pet_id, user_id, (case / row["file"]).read_bytes(), kind=kind,
+                     image_id=f"img_{row['photo_id']}-{case.name}", message_id=message_id, uploaded_at=at)
+    return r["image_id"]
 
 
 def caregivers(prof: dict) -> list[dict]:
@@ -137,6 +158,11 @@ def seed_case(case: Path) -> dict:
                  VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING""",
               (p["pet_id"], c["user_id"], c["role"], c.get("relation"),
                None if c["role"] == "owner" else owner["user_id"], c.get("valid_until")))
+        pics = case_photos(case)
+        for row in pics.get(None, [])[:1]:     # the profile photo, uploaded by the owner before the first note
+            first = min(datetime.fromisoformat(json.loads(x)["submitted_at"]) for x in open(case / "messages.jsonl"))
+            pid = seed_photo(case, row, p["pet_id"], owner["user_id"], first)
+            q("UPDATE pets SET photo_id=%s WHERE pet_id=%s", (pid, p["pet_id"]))
         for b in p["baseline_measurements"]:
             q("INSERT INTO baseline_measurements(pet_id, m_type, value, unit, measured_on, source) VALUES (%s,%s,%s,%s,%s,%s)",
               (p["pet_id"], b["type"], b["value"], b["unit"], b["measured_on"], b["source"]))
@@ -163,6 +189,8 @@ def seed_case(case: Path) -> dict:
                     text, model, conf = a["text"], a["model"], a.get("confidence")
             save_message(m["message_id"], p["pet_id"], ts, "audio" if has_audio else "text", text, aid, m["reply_to"],
                          model if has_audio else None, conf, user_id=author)
+            for row in pics.get(gold_mid, []):                    # photos sent with this note
+                seed_photo(case, row, p["pet_id"], author, ts, m["message_id"])
             res = pipeline.process_message(store, {"message_id": m["message_id"], "pet_id": p["pet_id"], "transcript": text,
                                                    "submitted_at": ts, "reply_to": m["reply_to"],
                                                    "user_id": author, "author_name": names.get(author)},

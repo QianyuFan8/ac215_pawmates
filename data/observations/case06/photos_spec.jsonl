@@ -1,0 +1,4 @@
+{"photo_id": "ph01", "message_id": null, "prompt": "Portrait of the cat sitting on a kitchen chair.", "shows_pet": true, "captured_offset_min": 0, "note": "profile"}
+{"photo_id": "ph02", "message_id": "m01", "prompt": "The cat crouching in a covered litter box, seen through the open front, looking uncomfortable.", "shows_pet": true, "captured_offset_min": -6, "note": "straining, nothing came out"}
+{"photo_id": "ph03", "message_id": "m03", "prompt": "A small oral syringe with a little clear liquid next to a bowl of wet cat food on a counter.", "shows_pet": false, "captured_offset_min": -15, "note": "lactulose mixed into food"}
+{"photo_id": "ph04", "message_id": "m06", "prompt": "A bowl of dry high-fibre cat kibble on a feeding mat.", "shows_pet": false, "captured_offset_min": -1440, "note": "new high-fibre food, photographed yesterday"}

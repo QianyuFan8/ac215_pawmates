@@ -44,7 +44,8 @@ def api():
         conn.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
         for f in sorted(INIT.glob("*.sql")):
             conn.execute(f.read_text())
-        conn.execute((INIT / "003_multi_caregiver.sql").read_text())      # migrations must be re-runnable
+        for m in ("003_multi_caregiver.sql", "006_conversations.sql"):        # migrations must be re-runnable
+            conn.execute((INIT / m).read_text())
         conn.execute("""INSERT INTO users(user_id, display_name, zip_code) VALUES
                         ('u_rita','Rita','02115'), ('u_dan','Dan','02115'), ('u_sam','Sam',NULL), ('u_lee','Lee',NULL)""")
     old_url, old_pool, old_avail = config.DATABASE_URL, db._pool, llm.available

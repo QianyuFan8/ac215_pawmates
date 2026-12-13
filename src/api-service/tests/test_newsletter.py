@@ -75,7 +75,9 @@ def test_failed_feed_is_logged_with_status_and_final_url(monkeypatch, caplog):
     with caplog.at_level(logging.WARNING, logger="betterpaws"):
         assert misc._fetch_news("02115", 10) == []
     ev = [r.fields for r in caplog.records if getattr(r, "fields", {}).get("event") == "news_feed_failed"]
-    assert len(ev) == 3 and ev[0]["status"] == 200 and ev[0]["final_url"].startswith("https://consent.google.com")
+    # Google: the first refused feed stops the rest (they would fail the same way); then Bing tries every query
+    assert [e["host"] for e in ev] == ["news.google.com"] + ["www.bing.com"] * 3
+    assert ev[0]["status"] == 200 and ev[0]["final_url"].startswith("https://consent.google.com")
 
 
 def test_empty_result_is_not_cached(monkeypatch):

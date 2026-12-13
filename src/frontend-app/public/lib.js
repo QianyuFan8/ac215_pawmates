@@ -61,9 +61,31 @@ const BP = (() => {
   };
 
   // ---------- people and pets ----------
-  // "Rita Gomez" -> "RG", "alex" -> "A": the avatar shown when there is no photo (the API has none yet)
+  // "Rita Gomez" -> "RG", "alex" -> "A": a caregiver's avatar (caregivers have no photos)
   const initials = (name) => String(name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2)
     .map((w) => w[0].toUpperCase()).join("") || "?";
+
+  // A pet without a profile photo gets a generated avatar: its first letter on a colour picked from its id.
+  // FNV-1a, so the same pet has the same colour on every device and after every reload; 8 palette slots
+  // (--pet-0 .. --pet-7 in style.css, each readable with a white letter in light and dark mode).
+  const PET_HUES = 8;
+  const petHue = (id) => {
+    let h = 0x811c9dc5;
+    for (const ch of String(id ?? "")) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h % PET_HUES;
+  };
+  // "Mimi" -> "M", "  oliver" -> "O", "小白" -> "小", "🐱 Tom" -> "🐱", "" -> "?" (whole code points, never half an emoji)
+  const petInitial = (name) => {
+    const first = [...String(name ?? "").trim()][0];
+    return first ? first.toLocaleUpperCase() : "?";
+  };
+  // the species badge on a generated avatar: an icon name the app has
+  const speciesIcon = (species) => ({ cat: "cat", dog: "dog" })[String(species ?? "").toLowerCase()] || "paw";
+
+  // photos sent with the notes an item cites, in citation order, each once: {m01: ["img_a"], m02: ["img_b"]}
+  const photosFor = (mids, byMsg) => [...new Set((mids || []).flatMap((m) => (byMsg && byMsg[m]) || []))];
+  // the report's "_(2 photos)_" note is redundant where the thumbnails are shown
+  const isPhotoNote = (note) => /^\d+ photos?$/.test(String(note ?? "").trim());
 
   // whole years between a YYYY-MM-DD birth date and `now`; null when unknown
   const ageYears = (birth, now = new Date()) => {
@@ -81,6 +103,86 @@ const BP = (() => {
 
   // "sub_q_fluids" -> "Sub q fluids"
   const humanize = (s) => { const t = String(s ?? "").replace(/[_.]+/g, " ").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
+
+  // ---------- newsletter ----------
+  // The icon a news card falls back to when its publisher has no logo: what the headline is about.
+  // Checked in this order, so "Cat adoption event" is an event and "Dog up for adoption" a dog.
+  const NEWS_TOPICS = [
+    ["calendar", /\b(event|fair|festival|fundraiser|clinic|walk|gala|open house|workshop|this (weekend|saturday|sunday))\b/i],
+    ["cat", /\b(cats?|kittens?|feline)\b/i],
+    ["dog", /\b(dogs?|pupp(y|ies)|canine)\b/i],
+    ["heart", /\b(adopt|adoption|adoptable|foster)/i],
+    ["home", /\b(shelter|rescue|humane society|spca|animal control)\b/i],
+  ];
+  const newsTopic = (title) => (NEWS_TOPICS.find(([, re]) => re.test(title || "")) || ["news"])[0];
+
+  // ---------- saved records ----------
+  // Field names the agent stores, as a caregiver would say them; anything else is humanized.
+  const FACT_LABEL = { amount_bowls: "Bowls", basis: "Based on", fraction_eaten: "Ate", volume_ml: "Volume",
+                       duration_min: "Duration", clump_count: "Clumps" };
+  const factLabel = (k) => FACT_LABEL[k] || humanize(k);
+
+  // Stored values as a caregiver would say them: 0.9 eaten -> "~90%", "breakfast+dinner" -> "breakfast and dinner".
+  const signed = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+  const factValue = (k, v) => {
+    if (k === "fraction_eaten" && typeof v === "number") return `~${Math.round(v * 100)}%`;
+    if (k === "meal") return String(v).split("+").join(" and ");
+    if (k === "volume_ml") return `${v} mL`;
+    if (k === "duration_min") return `${v} min`;
+    if (typeof v === "boolean") return v ? "yes" : "no";
+    return String(v);
+  };
+
+  // An event's details as {key, label, value, uncertain}. A field the caregivers marked uncertain shows every
+  // value they reported ("2 or 1"): the stored value is only the first of them, and alone it reads as settled.
+  // A reading and its unit are one fact ("9.1 lb"), and so are a change in lb and in % ("−0.5 lb (−5.2%)").
+  const eventFacts = (e) => {
+    const a = (e && e.attributes) || {}, unc = new Set((e && e.uncertain_fields) || []);
+    const merged = new Set();
+    const out = [];
+    for (const [k, v] of Object.entries(a)) {
+      if (v === null || typeof v === "object" || merged.has(k)) continue;
+      const alt = a[`${k}_alternatives`], uncertain = unc.has(`attributes.${k}`);
+      if (k === "value" && a.unit && !uncertain) {
+        out.push({ key: k, label: e.event_type === "weight" ? "Weight" : "Reading", value: `${v} ${a.unit}`, uncertain });
+        merged.add("unit");
+      } else if (k === "unit" && a.value !== undefined && a.value !== null && !unc.has("attributes.value")) {
+        continue;                                           // shown with the value
+      } else if (k === "change_lb" && typeof v === "number") {
+        const pct = typeof a.change_pct === "number" ? ` (${signed(a.change_pct)}%)` : "";
+        out.push({ key: k, label: "Change", value: `${signed(v)} lb${pct}`, uncertain });
+        merged.add("change_pct");
+      } else {
+        const value = uncertain && Array.isArray(alt) && alt.length
+          ? [...new Set(alt.map((x) => factValue(k, x)))].join(" or ") : factValue(k, v);
+        out.push({ key: k, label: factLabel(k), value, uncertain });
+      }
+    }
+    return out;
+  };
+
+  // One sentence saying what is uncertain and why, or "" when nothing is.
+  const uncertainNote = (e) => {
+    const names = [...new Set(((e && e.uncertain_fields) || []).map((p) =>
+      p.startsWith("attributes.") ? factLabel(p.slice("attributes.".length)).toLowerCase() : "the time"))];
+    if (!names.length) return "";
+    const what = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    return `Reports disagree on ${what}. Both answers are kept, and the visit report shows both.`;
+  };
+
+  // When it happened, for a record already filed under its day: "" for a whole-day record, "~" when approximate,
+  // the span for a window ("found this morning" covers 9 PM to 8 AM: one time would claim more than is known).
+  const clock = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const eventTime = (e) => {
+    if (!e || !e.occurred_start || e.time_certainty === "day") return "";
+    if (e.time_certainty === "part_of_day" && e.time_text) return e.time_text;
+    if (e.time_certainty === "window" && e.occurred_end) return `${clock(e.occurred_start)} \u2013 ${clock(e.occurred_end)}`;
+    return e.time_certainty === "exact" ? clock(e.occurred_start) : `~${clock(e.occurred_start)}`;
+  };
+
+  // How a source note relates to the record, shown on its chip; a note that started the record needs no label.
+  const EVIDENCE_LABEL = { conflict: "disagrees", correction: "correction", duplicate: "same report", clarification: "answer" };
+  const evidenceLabel = (rel) => EVIDENCE_LABEL[rel] || "";
 
   // ---------- groups ----------
   // /api/groups/recommended explains a match with the shared tags; the mock shows one short reason
@@ -157,8 +259,26 @@ const BP = (() => {
     return !s || isNaN(d) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
+  // ---------- ask conversations ----------
+  // "just now", "5 min ago", "3 h ago", "Yesterday", then "Sep 21" (with the year once it is not this year)
+  const relTime = (iso, now = new Date()) => {
+    const d = new Date(iso ?? "");
+    if (!iso || isNaN(d)) return "";
+    const min = Math.floor((now - d) / 60000);
+    if (min < 1) return "just now";
+    if (min < 60) return `${min} min ago`;
+    const startOfDay = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
+    if (days === 0) return `${Math.floor(min / 60)} h ago`;
+    if (days === 1) return "Yesterday";
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric",
+      ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+  };
+
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
-           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate };
+           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
+           PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
+           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;

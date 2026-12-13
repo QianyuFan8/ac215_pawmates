@@ -57,7 +57,9 @@ def test_openapi_documents_every_public_endpoint(client):
               "/api/pets/{pet_id}/invites", "/api/invites/accept",
               "/api/pets/{pet_id}/observations/text", "/api/pets/{pet_id}/observations/audio", "/api/pets/{pet_id}/pending",
               "/api/pets/{pet_id}/pending/{pending_id}", "/api/pets/{pet_id}/timeline", "/api/pets/{pet_id}/reports",
-              "/api/pets/{pet_id}/reports/{report_id}.pdf", "/api/groups", "/api/newsletter"):
+              "/api/pets/{pet_id}/reports/{report_id}.pdf", "/api/groups", "/api/newsletter",
+              "/api/conversations", "/api/conversations/{conversation_id}",
+              "/api/conversations/{conversation_id}/turns"):
         assert p in paths, p
     assert client.get("/docs").status_code == 200
 
@@ -93,6 +95,51 @@ def test_ask_waits_long_enough_for_a_cold_rag(client, monkeypatch):
                         or httpx.Response(200, json=RAG_ANSWER, request=httpx.Request("POST", url)))
     client.post("/api/ask", json={"question": "water?"})
     assert seen["t"] >= 30          # a cold bp-rag on Cloud Run needs ~20 s before it answers
+
+
+def test_ask_without_conversation_starts_one_in_the_same_write(client, monkeypatch):
+    _rag(monkeypatch, RAG_ANSWER)
+    r = client.post("/api/ask", json={"question": "How can I get my cat to drink more water?"})
+    cid = r.json()["conversation_id"]
+    assert r.status_code == 200 and cid.startswith("c_")
+    sql, params = next((s, p) for s, p in client.writes if "INSERT INTO chat_turns" in s)
+    assert "INSERT INTO conversations" in sql                       # one atomic statement
+    assert params[0] == cid and params[1] == "u_rita" and params[2] == "How can I get my cat to drink more water?"
+
+
+def test_ask_continues_an_owned_conversation(client, monkeypatch):
+    _rag(monkeypatch, RAG_ANSWER)
+    real = misc.q
+    monkeypatch.setattr(misc, "q", lambda sql, params=(), one=False: {"?column?": 1}
+                        if "SELECT 1 FROM conversations" in sql else real(sql, params, one))
+    r = client.post("/api/ask", json={"question": "water?", "conversation_id": "c_mine"})
+    assert r.status_code == 200 and r.json()["conversation_id"] == "c_mine"
+    assert next(p for s, p in client.writes if "INSERT INTO chat_turns" in s)[0] == "c_mine"
+
+
+def test_ask_in_someone_elses_conversation_is_404_and_skips_rag(client, monkeypatch):
+    called = []
+    monkeypatch.setattr(misc.httpx, "post", lambda *a, **k: called.append(1))
+    r = client.post("/api/ask", json={"question": "water?", "conversation_id": "c_not_mine"})   # fake q: no row
+    assert r.status_code == 404 and not called
+    assert not any("INSERT" in sql for sql, _ in client.writes)
+
+
+def test_failed_ask_writes_no_conversation(client, monkeypatch):
+    _rag(monkeypatch, httpx.ConnectError("refused"))
+    client.post("/api/ask", json={"question": "water?"})
+    assert not any("INSERT" in sql for sql, _ in client.writes)
+
+
+def test_turns_of_an_unknown_conversation_is_404(client):
+    assert client.get("/api/conversations/c_nope/turns").status_code == 404
+    assert client.delete("/api/conversations/c_nope").status_code == 404
+
+
+def test_turns_come_back_oldest_first(client, monkeypatch):
+    rows = [{"turn_id": 9}, {"turn_id": 8}]                          # the query reads newest first
+    monkeypatch.setattr(misc, "q", lambda sql, params=(), one=False: {"?column?": 1} if one else rows)
+    assert [t["turn_id"] for t in client.get("/api/conversations/c_mine/turns").json()] == [8, 9]
 
 
 def test_ask_without_question_is_422(client):
@@ -147,3 +194,173 @@ def test_report_with_a_bad_date_is_422(client):
 
 def test_unknown_report_pdf_is_404(client):
     assert client.get("/api/pets/p_mimi/reports/rp_nope.pdf").status_code == 404
+
+
+# ---------------- pet details: sex and the vet's care plan ----------------
+def test_adding_a_pet_stores_sex_and_care_plan(client, monkeypatch):
+    rows = []
+
+    class Tx:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params=()):
+            rows.append((sql, params))
+    monkeypatch.setattr(pets, "tx", Tx)
+    r = client.post("/api/pets", json={"name": "Tom", "sex": " male (neutered) ", "care_plan": ["Renal diet", "  ", "Fluids 100 mL"]})
+    assert r.status_code == 201
+    params = rows[0][1]
+    assert params[5] == "male (neutered)" and params[8].obj == ["Renal diet", "Fluids 100 mL"]
+
+
+def test_editing_a_pet_changes_only_the_fields_sent(client):
+    r = client.patch("/api/pets/p_mimi", json={"sex": "female (spayed)", "care_plan": ["Renal diet", ""]})
+    assert r.status_code == 200
+    sql, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))
+    assert sql == "UPDATE pets SET sex=%s, care_plan=%s WHERE pet_id=%s"
+    assert params[0] == "female (spayed)" and params[1].obj == ["Renal diet"] and params[2] == "p_mimi"
+
+
+def test_clearing_and_validating_pet_details(client):
+    client.patch("/api/pets/p_mimi", json={"breed": None, "care_plan": []})
+    sql, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))
+    assert params[0] is None and params[1].obj == []
+    assert client.patch("/api/pets/p_mimi", json={"name": "  "}).status_code == 422
+    assert client.patch("/api/pets/p_mimi", json={"care_plan": ["x"] * 13}).status_code == 422
+    assert client.patch("/api/pets/p_mimi", json={"care_plan": ["x" * 201]}).status_code == 422
+    assert client.patch("/api/pets/p_mimi", json={"condition_codes": ["NOPE"]}).status_code == 422
+
+
+# ---------------- newsletter: publisher logos ----------------
+def _png(px):
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (px, px), "red").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_news_domain_is_the_bare_host_or_nothing():
+    assert misc.news_domain("https://www.cbsnews.com") == "cbsnews.com"
+    assert misc.news_domain("https://patch.com/x") == "patch.com"
+    for bad in (None, "", "https://localhost", "http://169.254.169.254/", "https://10.0.0.1", "not a url"):
+        assert misc.news_domain(bad) is None, bad
+
+
+def test_news_logo_fetches_only_from_the_logo_service_and_caches(client, monkeypatch):
+    calls = []
+
+    def get(url, timeout=None, follow_redirects=None):
+        calls.append(url)
+        return httpx.Response(200, content=_png(128), headers={"content-type": "image/png"}, request=httpx.Request("GET", url))
+    monkeypatch.setattr(misc.httpx, "get", get)
+    monkeypatch.setattr(misc, "_logos", {})
+    r = client.get("/api/newsletter/logo?domain=www.CBSnews.com")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png" and "max-age=604800" in r.headers["cache-control"]
+    assert client.get("/api/newsletter/logo?domain=cbsnews.com").status_code == 200
+    assert calls == ["https://www.google.com/s2/favicons?sz=128&domain=cbsnews.com"]      # once, one fixed host
+
+
+def test_news_logo_is_404_when_missing_or_too_small_and_422_for_a_non_domain(client, monkeypatch):
+    sizes = {"tiny.com": _png(16)}
+
+    def get(url, timeout=None, follow_redirects=None):
+        d = url.rsplit("=", 1)[1]
+        if d in sizes:
+            return httpx.Response(200, content=sizes[d], request=httpx.Request("GET", url))
+        return httpx.Response(404, content=_png(16), request=httpx.Request("GET", url))
+    monkeypatch.setattr(misc.httpx, "get", get)
+    monkeypatch.setattr(misc, "_logos", {})
+    assert client.get("/api/newsletter/logo?domain=tiny.com").status_code == 404
+    assert client.get("/api/newsletter/logo?domain=nothing-here.com").status_code == 404
+    for bad in ("localhost", "169.254.169.254", "a.com/../x", "http://a.com"):
+        assert client.get("/api/newsletter/logo", params={"domain": bad}).status_code == 422, bad
+
+
+# ---------------- newsletter: locate (point -> ZIP) ----------------
+def test_geo_zip_rounds_the_point_before_asking_the_census_geocoder(client, monkeypatch):
+    seen = {}
+
+    def get(url, timeout=None, params=None):
+        seen.update(url=url, params=params)
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"result": {"geographies": {
+            misc.GEO_LAYER: [{"ZCTA5": "02108", "GEOID": "02108"}]}}})
+    monkeypatch.setattr(misc.httpx, "get", get)
+    r = client.get("/api/geo/zip?lat=42.360082&lon=-71.058880")
+    assert r.status_code == 200 and r.json() == {"zip": "02108"}
+    assert seen["url"] == misc.GEO_URL
+    assert (seen["params"]["y"], seen["params"]["x"]) == (42.36, -71.06)      # about 1 km, not the exact spot
+
+
+def test_geo_zip_outside_the_us_is_404_a_failed_lookup_502_a_bad_point_422(client, monkeypatch):
+    def empty(url, timeout=None, params=None):
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"result": {"geographies": {misc.GEO_LAYER: []}}})
+    monkeypatch.setattr(misc.httpx, "get", empty)
+    assert client.get("/api/geo/zip?lat=48.85&lon=2.35").status_code == 404
+
+    def down(url, timeout=None, params=None):
+        raise httpx.ConnectTimeout("timed out")
+    monkeypatch.setattr(misc.httpx, "get", down)
+    r = client.get("/api/geo/zip?lat=42.36&lon=-71.06")
+    assert r.status_code == 502 and "ZIP" in r.json()["detail"]
+    assert client.get("/api/geo/zip?lat=95&lon=0").status_code == 422
+    assert client.get("/api/geo/zip?lat=42.36").status_code == 422
+
+
+# ---------------- newsletter: Bing News when Google News is rate-limited ----------------
+BING_RSS = """<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:News="https://www.bing.com/news/search?q=x&amp;format=rss">
+<channel><title>x</title>
+<item><title>Animal Rescue League of Boston hosts Home for the Holidays event</title>
+<link>http://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;aid=&amp;tid=abc&amp;url=https%3a%2f%2fwww.wcvb.com%2farticle%2farl-holidays%2f1&amp;c=1</link>
+<description>Dedham shelter celebrates pets.</description><pubDate>Mon, 30 Nov 2026 09:31:00 GMT</pubDate>
+<News:Source>WCVB Channel 5 on MSN</News:Source><News:Image>http://www.bing.com/th?id=ONUT.3xd2Txje8zABa2hLnXpN0A&amp;pid=News</News:Image></item>
+<item><title>No picture, odd link</title><link>javascript:alert(1)</link><pubDate>Mon, 30 Nov 2026 09:31:00 GMT</pubDate>
+<News:Source>Somewhere</News:Source><News:Image>http://www.bing.com/th?id=../../etc&amp;pid=News</News:Image></item>
+</channel></rss>"""
+
+
+def test_bing_items_link_the_article_and_its_outlet():
+    import xml.etree.ElementTree as ET
+    a, b = misc._bing_items(ET.fromstring(BING_RSS), "animal shelter Boston MA", "Boston, MA")
+    assert a["link"] == "https://www.wcvb.com/article/arl-holidays/1"                 # the article, not Bing's click URL
+    assert a["source"] == "WCVB Channel 5 on MSN" and a["logo"] == "/api/newsletter/logo?domain=wcvb.com"
+    assert a["via"] == "bing" and "image" not in a                                  # Bing's pictures are not reliable
+    assert b["logo"] is None and b["link"] == "javascript:alert(1)"                 # kept as text, never fetched
+
+
+def test_news_falls_back_to_bing_and_stops_waiting_on_a_rate_limited_google(monkeypatch):
+    calls = []
+
+    def get(url, timeout=None, follow_redirects=None):
+        calls.append(url.split("/")[2])
+        req = httpx.Request("GET", url)
+        if "zippopotam" in url:
+            return httpx.Response(200, request=req, json={"places": [{"place name": "Boston", "state abbreviation": "MA", "state": "Massachusetts"}]})
+        if "news.google.com" in url:
+            raise httpx.ReadTimeout("The read operation timed out")
+        return httpx.Response(200, request=req, text=BING_RSS)
+    monkeypatch.setattr(misc.httpx, "get", get)
+    items = misc._fetch_news("02115", 10)
+    assert calls.count("news.google.com") == 1                    # one timeout, then straight to Bing
+    assert calls.count("www.bing.com") == len(misc.news_queries("Boston", "MA", "Massachusetts", 10))
+    assert items and items[0]["via"] == "bing" and items[0]["logo"]
+
+
+def test_news_uses_google_when_it_answers(monkeypatch):
+    google = """<rss><channel><item><title>Shelter news</title><link>https://news.google.com/rss/articles/x</link>
+      <pubDate>Mon, 30 Nov 2026 09:31:00 GMT</pubDate><source url="https://www.cbsnews.com">CBS News</source></item></channel></rss>"""
+    calls = []
+
+    def get(url, timeout=None, follow_redirects=None):
+        calls.append(url.split("/")[2])
+        req = httpx.Request("GET", url)
+        if "zippopotam" in url:
+            return httpx.Response(200, request=req, json={"places": [{"place name": "Boston", "state abbreviation": "MA", "state": "Massachusetts"}]})
+        return httpx.Response(200, request=req, text=google)
+    monkeypatch.setattr(misc.httpx, "get", get)
+    items = misc._fetch_news("02115", 10)
+    assert "www.bing.com" not in calls and items[0]["via"] == "google"

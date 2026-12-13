@@ -22,7 +22,7 @@ import sys
 
 TABLES = ("users", "pets", "pet_caregivers", "messages", "events", "event_versions", "event_evidence",
           "pending_actions", "reports", "baseline_measurements", "audio_files", "groups", "group_members",
-          "group_messages", "chat_turns", "newsletter_cache", "schema_migrations")
+          "group_messages", "conversations", "chat_turns", "newsletter_cache", "schema_migrations")
 
 
 def main() -> int:

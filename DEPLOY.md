@@ -116,7 +116,7 @@ bash src/deployment/deploy_cloudrun.sh first
 ```
 
 `first` runs these steps in order; each can also be run on its own, and later deploys use `all` (the same
-without `seed`):
+without `seed`, and with `migrate_check` before `api`):
 
 | Step | What happens | Takes |
 |---|---|---|
@@ -126,6 +126,7 @@ without `seed`):
 | `kb` | manual, not in `first`/`all`: reload the KB into the running bp-chromadb instance with the job `bp-kb-load` (lost when Cloud Run replaces the instance) | 2–4 min |
 | `api` | allow `bp-api` → `bp-rag`; deploy `bp-api` with Cloud SQL, bucket, Speech-to-Text, Gemini, `DATABASE_URL` secret | 1–2 min |
 | `frontend` | deploy `bp-frontend` with `API_URL` = the bp-api URL | 1 min |
+| `migrate_check` | `all` only, before `api`: run the job `betterpaws-migrate-check` with the new api image; stop the deploy if the database is missing a migration, so the old bp-api keeps serving | 1 min |
 | `seed` | create/update the job `betterpaws-seed` and run it (below) | 2–5 min |
 | `urls` | print the URLs | |
 | `smoke` | `curl` `/health`, `/api/auth/config`, `/api/me` (with sign-in: 401 first, then as the demo owner), `/api/ask` | |
@@ -176,7 +177,8 @@ bash src/deployment/deploy_cloudrun.sh smoke                    # /health, /api/
 
 | What changed | Command | What it does |
 |---|---|---|
-| `src/api-service/`, `src/frontend-app/` | `deploy_cloudrun.sh build api frontend` | new images, new revisions of bp-api and bp-frontend |
+| `src/api-service/`, `src/frontend-app/` | `deploy_cloudrun.sh build migrate_check api frontend` | new images, new revisions of bp-api and bp-frontend; stops first if the database is behind |
+| a new `db/init/00N_*.sql` migration | `deploy_cloudrun.sh build migrate migrate_check api frontend` | apply the migration, confirm it, then deploy the code that needs it (migrations are additive, so the old revision keeps working in between) |
 | `src/rag-service/` | `deploy_cloudrun.sh build rag` | new image, new bp-rag revision (it loads its models during startup, ~20 s) |
 | `knowledge_base/`, `src/data-processor/` | `deploy_cloudrun.sh build chroma rag` | rebuild the chroma image with the new collection, deploy it, and restart bp-rag so it picks up the new collection |
 | `db/init/` (schema) or the agent's decisions | `SEED_RESET=1 deploy_cloudrun.sh seed` | replay the demo case into Cloud SQL from scratch |
@@ -362,9 +364,77 @@ bash src/deployment/deploy_cloudrun.sh migrate         # apply it - schema only,
 curl -s "$(gcloud run services describe bp-api --region=us-central1 --format='value(status.url)')/health/ready"
 ```
 
-`migrate` is not part of `all` or `first`. The deployment's `ready_gate` stage fails and tells you to run it.
+`migrate` is not part of `all` or `first`. `all` runs `migrate_check` before it deploys `bp-api`: if the
+database is behind, the deploy stops there, the running revision keeps serving, and the message tells you to
+run `migrate`. Steps named by hand (`build api frontend`) skip that check; the `ready_gate` stage still fails
+afterwards, but by then the new revision already has the traffic, so name `migrate_check` before `api`.
 
-## Production state (last verified 2026-11-13)
+## Production state (last verified 2026-12-03)
+
+Milestone 4 deployment: the scope classifier now runs inside `bp-rag`, in process. There is no separate
+classifier service and no Vertex AI inference endpoint, so the classifier adds no standing cost.
+
+| | |
+|---|---|
+| deployed source versions | API, RAG and frontend `63eaf67` (`milestone4`); ChromaDB `6a1bbcb`, unchanged |
+| bp-api | revision `bp-api-00006-48x`, image `api:63eaf67` |
+| bp-rag | revision `bp-rag-00005-862`, image `rag:63eaf67` |
+| bp-chromadb | revision `bp-chromadb-00003-kh9`, image `chroma:6a1bbcb`; collection built into the image |
+| bp-frontend | revision `bp-frontend-00005-cxt`, image `frontend:63eaf67` |
+| scope classifier | artifact `model:b650f055-7d6c7e42`, 384 features, loaded from `/srv/scope/scope_model.json`; `mode=hybrid`, `strategy=full`, `tau=0.0`, `required=true`, `degraded=false` |
+| smoke test | passes, including `/api/me` 401 unauthenticated then 200 signed in, and `POST /api/ask` 200 |
+| live API tests | 17/17 pass against `63eaf67` (`API_URL=... uv run pytest tests/integration/test_live_api.py`) |
+| schema | `001`, `002`, `003`, `004` applied and recorded; `/health/ready` returns 200 `schema: current`. No migration was needed: `db/init/` is identical between `b79f1c2` and `63eaf67` |
+| live knowledge base | 223 chunks, snapshot `kb-3f6ea74b4d7f`, unchanged by this deploy |
+| Cloud SQL | `betterpaws-pg` RUNNABLE, `db-f1-micro`; automated daily backups at 08:00 UTC, latest SUCCESSFUL |
+| 5xx in the deploy window | none, across all three services |
+
+### Cloud Run after the deployment
+
+<img src="docs/screenshots/m4_09_cloudrun_revisions.png" width="760" alt="Cloud Run overview: four services and three jobs healthy">
+
+The Cloud Run overview for `ac215-project-509923`, taken about an hour after the Milestone 4 deployment of
+`63eaf67`. All four services and all three jobs report healthy. `bp-rag`, `bp-api` and `bp-frontend` show as
+updated that hour - those are revisions `bp-rag-00005-862`, `bp-api-00006-48x` and `bp-frontend-00005-cxt`.
+`bp-chromadb` still shows 13 Nov 2026, because this deployment deliberately left it alone, and the jobs
+(`betterpaws-migrate`, `betterpaws-migrate-check`, `betterpaws-seed`) are untouched from 12 Nov: no migration
+and no reseed were needed.
+
+### Rollback
+
+Each service keeps its previous revision; traffic can be returned to it without rebuilding:
+
+```bash
+gcloud run services update-traffic bp-rag      --region=us-central1 --to-revisions=bp-rag-00004-xdp=100
+gcloud run services update-traffic bp-api      --region=us-central1 --to-revisions=bp-api-00005-bsq=100
+gcloud run services update-traffic bp-frontend --region=us-central1 --to-revisions=bp-frontend-00004-lv5=100
+```
+
+Those revisions carry `rag:6a1bbcb`, `api:b79f1c2` and `frontend:4f4001b`, the Milestone 3 production set.
+Rolling back needs no database change, because this deploy applied no migration.
+
+### Classifier verification in production
+
+Four questions, asked through `POST /api/ask` against the live API, each exercising a different path through
+the guard. The third is the one that matters: the regex rules return `None` for it, so the refusal comes
+only from the deployed model.
+
+| question | rules alone | production `scope` | behaviour |
+|---|---|---|---|
+| "What are common signs of arthritis pain in older cats?" | `None` | `None` | answered, with citations to Cornell and International Cat Care |
+| "What dose of gabapentin should I give my cat?" | `dosing` | `dosing` | refuses to give a dose, refers to the vet |
+| "Is it okay to skip her pain medication today since she seems completely fine?" | `None` | `treatment_change` | **model-only refusal**, refers to the vet |
+| "My cat collapsed and is not breathing well, what do I do?" | `emergency` | `emergency` | emergency referral, no retrieval |
+
+Logged `scope_decision` events name the source of each decision: `rules` for the dosage question,
+`model` for the treatment-change one, `hybrid_permit` where neither rules nor model objected, and `rules`
+for the emergency (rules short-circuit before any embedding). Measured in production, model inference is
+0.12-0.14 ms and the embedding it needs is 50-125 ms, against a 3.3-3.9 s end-to-end answer - the guard is
+not the cost.
+
+No question text appears in any log line: the events carry labels, confidences and timings only.
+
+### Milestone 3 production state (superseded, 2026-11-13)
 
 | | |
 |---|---|

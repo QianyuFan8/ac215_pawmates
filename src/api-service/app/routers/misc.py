@@ -1,12 +1,17 @@
 """User-level features (not tied to one pet): Ask (RAG proxy), support groups, newsletter."""
+import io
 import logging
+import re
+import secrets
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
-from urllib.parse import quote_plus
+from urllib.parse import parse_qs, quote_plus, urlparse
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
+from PIL import Image
 from pydantic import BaseModel
 
 from .. import conditions, config, obs
@@ -19,12 +24,24 @@ Me = Depends(current_user)
 
 
 # ---------------- Ask BetterPaws (RAG) ----------------
+# Turns are grouped into conversations so the app can list past chats and reopen one. Each question is still
+# answered on its own by bp-rag: the conversation is for the user, not context for the model.
 class AskIn(BaseModel):
     question: str
+    conversation_id: str | None = None      # None starts a new conversation with this question
+
+
+def _own_conversation(conversation_id: str, user: dict) -> None:
+    """404 for a conversation that does not exist or is someone else's (the same answer, so ids cannot be probed)."""
+    if not q("SELECT 1 FROM conversations WHERE conversation_id=%s AND user_id=%s",
+             (conversation_id, user["user_id"]), one=True):
+        raise HTTPException(404, "Conversation not found.")
 
 
 @router.post("/ask", tags=["ask"])
 def ask(body: AskIn, user: dict = Me):
+    if body.conversation_id:
+        _own_conversation(body.conversation_id, user)      # before bp-rag, so a bad id costs nothing
     t0 = time.time()
     try:
         r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
@@ -42,10 +59,50 @@ def ask(body: AskIn, user: dict = Me):
     obs.event("ask", outcome="ok" if a.get("sufficient") else "not_found", latency_ms=int((time.time() - t0) * 1000),
               rag_ms=(a.get("timings") or {}).get("total_ms"), generator=a.get("generator"),
               citations=len(a.get("citations", [])), scope=a.get("scope"))
-    q("""INSERT INTO chat_turns(user_id, question, answer, citations, sufficient, latency_ms)
-         VALUES (%s,%s,%s,%s,%s,%s)""", (user["user_id"], body.question, a["answer"], J(a.get("citations", [])),
-                                         a.get("sufficient"), int((time.time() - t0) * 1000)))
-    return a
+    # One statement, so it is atomic: create the conversation (or bump the existing one) and log the turn in it.
+    # Written only after a successful answer, so a failed question never leaves an empty conversation behind.
+    cid = body.conversation_id or "c_" + secrets.token_hex(8)
+    q("""WITH c AS (
+             INSERT INTO conversations(conversation_id, user_id, title) VALUES (%s,%s,%s)
+             ON CONFLICT (conversation_id) DO UPDATE SET updated_at=now()
+             WHERE conversations.user_id=EXCLUDED.user_id
+             RETURNING conversation_id)
+         INSERT INTO chat_turns(conversation_id, user_id, question, answer, citations, sufficient, latency_ms)
+         SELECT conversation_id, %s,%s,%s,%s,%s,%s FROM c""",
+      (cid, user["user_id"], body.question.strip()[:60] or "Question",
+       user["user_id"], body.question, a["answer"], J(a.get("citations", [])), a.get("sufficient"),
+       int((time.time() - t0) * 1000)))
+    return {**a, "conversation_id": cid}
+
+
+@router.get("/conversations", tags=["ask"])
+def conversations(limit: int = Query(30, ge=1, le=100), before: datetime | None = None, user: dict = Me):
+    """The caller's conversations, most recently used first. Page with `before` = the last row's updated_at."""
+    return q("""SELECT c.conversation_id, c.title, c.created_at, c.updated_at,
+                (SELECT count(*) FROM chat_turns t WHERE t.conversation_id=c.conversation_id) AS turns
+                FROM conversations c
+                WHERE c.user_id=%s AND (%s::timestamptz IS NULL OR c.updated_at < %s)
+                ORDER BY c.updated_at DESC LIMIT %s""", (user["user_id"], before, before, limit))
+
+
+@router.get("/conversations/{conversation_id}/turns", tags=["ask"])
+def conversation_turns(conversation_id: str, limit: int = Query(20, ge=1, le=100), before: int | None = None,
+                       user: dict = Me):
+    """The latest `limit` turns, oldest first, ready to render top to bottom. Older ones: `before` = the first turn_id."""
+    _own_conversation(conversation_id, user)
+    rows = q("""SELECT turn_id, question, answer, citations, sufficient, created_at FROM chat_turns
+                WHERE conversation_id=%s AND (%s::bigint IS NULL OR turn_id < %s)
+                ORDER BY turn_id DESC LIMIT %s""", (conversation_id, before, before, limit))
+    return list(reversed(rows))
+
+
+@router.delete("/conversations/{conversation_id}", tags=["ask"])
+def delete_conversation(conversation_id: str, user: dict = Me):
+    """Deletes the conversation and, by cascade, its turns."""
+    if not q("DELETE FROM conversations WHERE conversation_id=%s AND user_id=%s RETURNING conversation_id",
+             (conversation_id, user["user_id"]), one=True):
+        raise HTTPException(404, "Conversation not found.")
+    return {"deleted": conversation_id}
 
 
 # ---------------- groups ----------------
@@ -168,29 +225,163 @@ def merge_news(per_query: list[list[dict]], limit: int = 30) -> list[dict]:
     return out[:limit]
 
 
+# ---- publisher logos ----
+# Google News RSS carries no article image (its links open a Google page whose og:image is the Google News logo),
+# so a news card shows the publisher's logo instead. The server fetches it - the browser never calls a third
+# party - and only ever from one fixed host, so the domain a client names cannot point the server anywhere else.
+LOGO_SOURCE = "https://www.google.com/s2/favicons?sz=128&domain={}"
+LOGO_MIN_PX = 32                      # smaller is a blurry favicon: the app shows its topic icon instead
+LOGO_TTL_S, LOGO_MISS_TTL_S, LOGO_CACHE_MAX = 7 * 86400, 86400, 500
+_DOMAIN = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+_logos: dict[str, tuple[float, bytes | None, str]] = {}     # domain -> (expires, image or None, content type)
+
+
+def news_domain(url: str | None) -> str | None:
+    """https://www.cbsnews.com -> cbsnews.com; None for anything that is not a plain public host name."""
+    host = (urlparse(url or "").hostname or "").lower().removeprefix("www.")
+    return host if _DOMAIN.match(host) else None
+
+
+def _fetch_logo(domain: str) -> tuple[bytes | None, str]:
+    try:
+        r = httpx.get(LOGO_SOURCE.format(domain), timeout=NEWS_TIMEOUT_S, follow_redirects=True)
+        if r.status_code != 200 or not r.content:
+            return None, ""
+        with Image.open(io.BytesIO(r.content)) as im:
+            if min(im.size) < LOGO_MIN_PX:
+                return None, ""
+        return r.content, r.headers.get("content-type", "image/png").split(";")[0]
+    except Exception as e:                # an unreachable logo is a topic icon in the app, never an error
+        obs.event("news_logo_failed", logging.INFO, domain=domain, error=f"{type(e).__name__}: {str(e)[:120]}")
+        return None, ""
+
+
+def _google_items(root, query: str, area: str) -> list[dict]:
+    rows = []
+    for it in root.iter("item"):
+        src = it.find("source")
+        domain = news_domain(src.get("url") if src is not None else None)
+        rows.append({"title": it.findtext("title"), "link": it.findtext("link"), "published": it.findtext("pubDate"),
+                     "source": it.findtext("source"), "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                     "via": "google", "query": query, "area": area})
+    return rows
+
+
+# ---- Bing News: the fallback source ----
+# Google News RSS rate-limits by IP: from Cloud Run its feeds sometimes time out or answer 429 for hours (seen
+# 2026-12-12, every query of every ZIP). Bing's news RSS (public, no key) then answers the same searches. Its links
+# are click-tracking URLs with the article's address in `url=`, so the card links to the article itself and gets the
+# outlet's logo from that domain. Bing items also name a picture, but it is not reliably the article's (one of two
+# checked was an unrelated skincare ad), so it is not shown.
+BING_NEWS = "https://www.bing.com/news/search?q={}&format=rss"
+
+
+def _child(it, name: str):
+    """Bing namespaces its extra fields with the feed's own URL: match on the local name."""
+    return next((ch.text for ch in it if ch.tag == name or ch.tag.endswith("}" + name)), None)
+
+
+def _bing_article(link: str | None) -> str | None:
+    """The article's own address from Bing's click URL (url=...), or None when there is none."""
+    u = (parse_qs(urlparse(link or "").query).get("url") or [None])[0]
+    return u if u and urlparse(u).scheme in ("http", "https") and urlparse(u).hostname else None
+
+
+def _bing_items(root, query: str, area: str) -> list[dict]:
+    rows = []
+    for it in root.iter("item"):
+        article = _bing_article(it.findtext("link"))
+        domain = news_domain(article)
+        rows.append({"title": it.findtext("title"), "link": article or it.findtext("link"), "published": it.findtext("pubDate"),
+                     "source": _child(it, "Source"), "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                     "via": "bing", "query": query, "area": area})
+    return rows
+
+
+def _feed(url: str, query: str):
+    """One RSS feed parsed, or None (logged) when it times out, is refused or is not RSS."""
+    r = None
+    try:
+        r = httpx.get(url, timeout=NEWS_TIMEOUT_S, follow_redirects=True)
+        if r.status_code != 200:
+            raise ValueError(f"HTTP {r.status_code}")
+        return ET.fromstring(r.text)
+    except Exception as e:                # say why (seen on Cloud Run: ReadTimeout, 429, a consent page)
+        obs.event("news_feed_failed", logging.WARNING, query=query, host=urlparse(url).hostname,
+                  error=f"{type(e).__name__}: {str(e)[:150]}", status=r.status_code if r is not None else None,
+                  final_url=str(r.url)[:120] if r is not None else None)
+        return None
+
+
 def _fetch_news(zip_code: str, radius: int) -> list[dict]:
     deadline = time.time() + NEWS_BUDGET_S
     z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S).json()
     place = z["places"][0]
     city, state = place["place name"], place["state abbreviation"]
+    area = f"{city}, {state}"
+    queries = news_queries(city, state, place["state"], radius)
     per_query = []
-    for query in news_queries(city, state, place["state"], radius):
+    for query in queries:
         if time.time() > deadline:        # keep whatever we already have
             break
-        url = f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
-        r = None
-        try:
-            r = httpx.get(url, timeout=NEWS_TIMEOUT_S, follow_redirects=True)
-            root = ET.fromstring(r.text)
-        except Exception as e:            # one bad feed must not lose the others; but say why (seen on Cloud Run)
-            obs.event("news_feed_failed", logging.WARNING, query=query, error=f"{type(e).__name__}: {str(e)[:150]}",
-                      status=r.status_code if r is not None else None,
-                      final_url=str(r.url)[:120] if r is not None else None)
-            continue
-        per_query.append([{"title": it.findtext("title"), "link": it.findtext("link"),
-                           "published": it.findtext("pubDate"), "source": it.findtext("source"),
-                           "query": query, "area": f"{city}, {state}"} for it in root.iter("item")])
+        root = _feed(f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en", query)
+        if root is None:                  # rate-limited: the next query would wait out the same timeout
+            break
+        per_query.append(_google_items(root, query, area))
+    if not any(per_query):                # Google gave nothing: ask Bing the same searches
+        per_query = []
+        for query in queries:
+            if time.time() > deadline:
+                break
+            root = _feed(BING_NEWS.format(quote_plus(query)), query)
+            if root is not None:
+                per_query.append(_bing_items(root, query, area))
+        obs.event("news_fallback", source="bing", items=sum(len(x) for x in per_query))
     return merge_news(per_query)
+
+
+# ---- the Newsletter's locate button: a point -> its ZIP code ----
+# The browser asks the person for their location; the server turns it into a ZIP with the US Census geocoder
+# (public, no key). The point is rounded to 0.01 degree (about 1 km) before it leaves the server, and it is
+# neither stored nor logged: only the ZIP goes back to the page, which then loads the news for it.
+GEO_URL = "https://geocoding.geo.census.gov/geocoder/geographies/coordinates"
+GEO_LAYER = "2020 Census ZIP Code Tabulation Areas"
+
+
+@router.get("/geo/zip", tags=["newsletter"])
+def zip_for_location(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180), user: dict = Me):
+    """The ZIP code (Census ZCTA) around a point, rounded to about 1 km first. 404 outside the US ZIP areas."""
+    lat, lon = round(lat, 2), round(lon, 2)
+    try:
+        r = httpx.get(GEO_URL, timeout=8, params={"x": lon, "y": lat, "benchmark": "Public_AR_Current",
+                                                  "vintage": "Current_Current", "layers": GEO_LAYER, "format": "json"})
+        r.raise_for_status()
+        areas = r.json()["result"]["geographies"].get(GEO_LAYER) or []
+    except Exception as e:
+        obs.event("geo_zip_failed", logging.WARNING, error=f"{type(e).__name__}: {str(e)[:120]}")   # no coordinates
+        raise HTTPException(502, "Location lookup is not available right now. Enter a ZIP code.")
+    if not areas or not areas[0].get("ZCTA5"):
+        raise HTTPException(404, "No US ZIP code was found at your location. Enter a ZIP code.")
+    return {"zip": areas[0]["ZCTA5"]}
+
+
+@router.get("/newsletter/logo", tags=["newsletter"])
+def news_logo(domain: str, user: dict = Me):
+    """A news publisher's logo (at least 32 px), fetched once and kept in memory; 404 when there is none."""
+    d = domain.lower().removeprefix("www.")
+    if not _DOMAIN.match(d):
+        raise HTTPException(422, "not a domain name")
+    now = time.time()
+    hit = _logos.get(d)
+    if not hit or hit[0] < now:
+        data, ctype = _fetch_logo(d)
+        if len(_logos) >= LOGO_CACHE_MAX:
+            _logos.pop(next(iter(_logos)))
+        hit = _logos[d] = (now + (LOGO_TTL_S if data else LOGO_MISS_TTL_S), data, ctype)
+    _, data, ctype = hit
+    if not data:
+        return Response(status_code=404, headers={"Cache-Control": "private, max-age=86400"})
+    return Response(data, media_type=ctype, headers={"Cache-Control": "private, max-age=604800"})
 
 
 @router.get("/newsletter", tags=["newsletter"])
