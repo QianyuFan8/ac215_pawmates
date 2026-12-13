@@ -182,7 +182,59 @@ The full terminal output is in [`docs/k8s/`](docs/k8s/):
 3. [Back to 1](docs/k8s/scaling_2_back_to_1.txt): `--replicas=1`. The rollout finished in 5 s, and the original pod
    kept serving. 12 more public requests all answered 200.
 
-## Redeploy after a change
+## Continuous deployment
+
+Every merge to `main` deploys itself. The `deploy` job in [`ci.yml`](.github/workflows/ci.yml) runs after lint,
+test, db-tests and e2e have all passed:
+
+1. **Anything to deploy?** If the merge changed nothing under `src/`, `db/`, `data/` or `knowledge_base/` (for
+   example docs only), the job stops here and says so on the run page.
+2. **Sign in to Google Cloud without a key.** GitHub gives the job a short-lived OIDC token, and Workload Identity
+   Federation exchanges it for a one-hour token of the service account `bp-deployer`. The provider accepts only this
+   repository (by its numeric id) and only `refs/heads/main`. A pull request cannot deploy, even one that edits the
+   workflow.
+3. **Build and push** the images, tagged with the first 7 characters of the commit (`deploy_cloudrun.sh build`).
+4. **`k8s.sh up`.** The `db-check-<tag>` Job runs first, then every Deployment gets a rolling update.
+5. **`k8s.sh smoke`** against the public URL. The job fails if any check fails.
+
+Runs on `main` are never cancelled, and two deployments never overlap (`concurrency: deploy-production`). Pull
+requests run the four test jobs once per push. A newer push cancels the older run, and nothing is deployed.
+
+The run page shows the deployment under the `production` environment, with its URL. To redeploy without a code
+change, go to Actions → ci → **Run workflow** on `main`.
+
+### What CD does not do
+
+* **Migrate the database.** If the new code needs a migration, the `db-check` Job fails. Pulumi then stops before
+  it touches the api, so the old pods keep serving and the run fails. A person backs up, runs `k8s.sh migrate`, and
+  re-runs the workflow.
+* **Change the cluster, the static IP or the Workload Identity bindings.** `bp-deployer` can only manage objects
+  inside the cluster, so a change to those fails with a permission error. A project owner applies it by hand with
+  `k8s.sh up`.
+* **Deploy Cloud Run.** That is still manual ([DEPLOY.md](DEPLOY.md)).
+
+### One-time setup (project owner)
+
+[`setup_cd.sh`](src/deployment/k8s/setup_cd.sh) creates the identity side. It is safe to re-run:
+
+```bash
+bash src/deployment/k8s/setup_cd.sh
+```
+
+It creates the pool `github`, the provider `github-actions`, the service account `bp-deployer`, and these roles:
+
+| Role | On | Why |
+|---|---|---|
+| `artifactregistry.writer` | repository `betterpaws` | push the images |
+| `storage.objectAdmin` | bucket `…-pulumi-state` | read and write the Pulumi state |
+| `cloudkms.cryptoKeyEncrypterDecrypter` | key `pulumi/state` | the secrets in the state |
+| `secretmanager.secretAccessor` | the two app secrets | copy them into the Kubernetes Secret |
+| `container.developer` | project | create and update objects inside the cluster |
+| `serviceusage.serviceUsageConsumer` | project | call Google APIs as this project |
+
+No secret goes into GitHub. The workflow names the provider and the service account, and neither is a secret.
+
+## Redeploy by hand
 
 Build and push the images (step 1), then run `k8s.sh up`. Pulumi updates only what changed. A new image tag
 means a new `db-check-<tag>` Job and a rolling update of each Deployment. The readiness probe keeps a new api pod

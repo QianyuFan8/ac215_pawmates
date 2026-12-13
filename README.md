@@ -37,7 +37,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 |---|---|
 | Design document: user flow, solution and technical architecture, data flow, sequence diagrams, API contract, code organization | [docs/DESIGN.md](docs/DESIGN.md) |
 | APIs and frontend: containerized together, local URLs, setup and usage | [Quick start](#quick-start) (frontend http://localhost:8080, API http://localhost:8000, docs at `/docs`), [Containers](#containers), [API](#api), per-service READMEs in `src/<service>/README.md`; [desktop screenshots of the app talking to the API](#screenshots), including loading and error states |
-| CI (build, lint, unit, integration, e2e on every push and PR, results on the run page), coverage of at least 70% in every Python container, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
+| CI (build, lint, unit, integration, e2e on every PR and every push to main, results on the run page), coverage of at least 70% in every Python container, test documentation | [docs/TESTING.md](docs/TESTING.md), [`.github/workflows/ci.yml`](.github/workflows/ci.yml); lint is ruff (Flake8's pycodestyle + pyflakes rules) and ESLint |
 | Automated tests for the APIs and the frontend: unit and end-to-end | API: `src/api-service/tests/`, `src/rag-service/tests/`; frontend unit: [`src/frontend-app/tests/unit/`](src/frontend-app/tests/unit/lib.test.js); end-to-end: [`src/frontend-app/e2e/`](src/frontend-app/e2e/app.spec.js) |
 | Checks before every commit (pre-commit: YAML/JSON, private keys, large files, ruff, ESLint, frontend unit tests) | [`.pre-commit-config.yaml`](.pre-commit-config.yaml); install once with `pip install pre-commit && pre-commit install` |
 | Deployed scope classifier: the trained model running in production | [The deployed scope classifier](#the-deployed-scope-classifier), [docs/DESIGN.md §7a](docs/DESIGN.md#7a-scope-classifier-at-runtime), [production state and verification](DEPLOY.md#production-state-last-verified-2026-12-03) |
@@ -46,6 +46,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 
 | Requirement | Where |
 |---|---|
+| CD: every merge to main is tested, built and deployed to GKE, signing in with Workload Identity Federation (no JSON key) | [DEPLOY_K8S.md → Continuous deployment](DEPLOY_K8S.md#continuous-deployment), job `deploy` in [`ci.yml`](.github/workflows/ci.yml), [`setup_cd.sh`](src/deployment/k8s/setup_cd.sh) |
 | Kubernetes deployment with Pulumi (GKE Autopilot, HTTPS Ingress, manual scaling) | [DEPLOY_K8S.md](DEPLOY_K8S.md), [`k8s/infra.py`](src/deployment/k8s/infra.py), [`k8s/k8s.sh`](src/deployment/k8s/k8s.sh), tests [`test_k8s_infra.py`](src/deployment/tests/test_k8s_infra.py); scaling demo [output](docs/k8s/), screenshots [workloads](docs/screenshots/26_k8s_workloads.png), [api 3 pods](docs/screenshots/25_k8s_api_3_pods.png) |
 | Cloud Run deployment (scripts, step-by-step) | [DEPLOY.md](DEPLOY.md), [`setup_gcp.sh`](src/deployment/setup_gcp.sh), [`deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh); screenshots [services](docs/screenshots/09_cloudrun_services.png), [jobs](docs/screenshots/10_cloudrun_jobs.png), [revisions](docs/screenshots/11_cloudrun_revisions.png) |
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
@@ -748,7 +749,7 @@ Postgres stores only the location + sha256 of each audio file and report, not th
 
 ```
 docker-compose.yml  .env.example  .dockerignore  SETUP.md  PIPELINE.md  DEPLOY.md
-.github/workflows/ci.yml         CI on every push and PR: lint, unit tests + coverage gate, DB integration, e2e (docs/TESTING.md)
+.github/workflows/ci.yml         CI on every PR and push to main: lint, unit tests + coverage gate, DB integration, e2e; then CD to GKE on main
 ruff.toml                        Python lint rules (CI and local)
 .pre-commit-config.yaml          checks before every commit: file checks, private keys, ruff, ESLint, frontend unit tests
 docs/DESIGN.md  docs/TESTING.md  M4 design document, test documentation

@@ -1,7 +1,8 @@
 # Testing and CI
 
-Every push and pull request runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): four jobs, no GCP
-access needed. Before that, the same lint runs on your own machine at every commit (pre-commit, below). This page
+Every pull request, and every push to `main`, runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): four
+test jobs, no GCP access needed. On `main`, a fifth job then deploys to Kubernetes
+([DEPLOY_K8S.md → Continuous deployment](../DEPLOY_K8S.md#continuous-deployment)). Before that, the same lint runs on your own machine at every commit (pre-commit, below). This page
 says what each level of test covers, how to run it locally, and what it does not cover.
 
 | CI job | What runs | Fails when |
