@@ -1,0 +1,17 @@
+# The production stack. `k8s.sh setup` adds the KMS secrets provider here; `k8s.sh up` records the deployed
+# image tag and dbJob. Nothing in this file is a secret.
+config:
+  gcp:project: ac215-project-509923
+  gcp:region: us-central1
+  betterpaws-k8s:authMode: google
+  # OAuth web client "betterpaws-web" (DEPLOY.md "Sign in with Google"); not a secret
+  betterpaws-k8s:googleClientId: 950103066360-9v9on5rsei5ff6lc5ohlmplfgktrtft8.apps.googleusercontent.com
+  betterpaws-k8s:demoLogin: "1"
+  betterpaws-k8s:dbJob: check
+  betterpaws-k8s:replicas:
+    frontend: 1
+    api: 1
+    rag: 1
+  betterpaws-k8s:imageTag: 24d81c7
+secretsprovider: gcpkms://projects/ac215-project-509923/locations/us-central1/keyRings/pulumi/cryptoKeys/state
+encryptedkey: CiQAgTCEUwQP0Fov4xd8zo9+4WCjLnIbNHfWlFbv8t4vY7aarBUSSQBmvJuAKtKqemai9MqxlXr/ESatY6RCU9Djq7hy8ukk3fGFVXnu+iSdnMmKCXOc2BDJO5hcfk7QO7+UpgVuOzUszi/KplkvHuM=

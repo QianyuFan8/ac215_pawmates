@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+19:07:02 UTC  start
+$ kubectl -n betterpaws scale deployment/api --replicas=3
+deployment.apps/api scaled
+$ kubectl -n betterpaws rollout status deployment/api --timeout=10m
+Waiting for deployment "api" rollout to finish: 1 of 3 updated replicas are available...
+Waiting for deployment "api" rollout to finish: 2 of 3 updated replicas are available...
+deployment "api" successfully rolled out
+19:07:33 UTC  all ready
+
+$ kubectl -n betterpaws get deployment api
+NAME   READY   UP-TO-DATE   AVAILABLE   AGE
+api    3/3     3            3           15m
+
+$ kubectl -n betterpaws get pods -l app=api -o wide
+NAME                  READY   STATUS    RESTARTS   AGE   IP              NODE                                        NOMINATED NODE   READINESS GATES
+api-ddb96dcb6-pgsjl   2/2     Running   0          31s   10.38.129.132   gk3-betterpaws-nap-179wfnjw-864d3045-9tbq   <none>           1/1
+api-ddb96dcb6-pn5xm   2/2     Running   0          31s   10.38.129.133   gk3-betterpaws-nap-179wfnjw-864d3045-9tbq   <none>           1/1
+api-ddb96dcb6-rs9pr   2/2     Running   0          15m   10.38.128.21    gk3-betterpaws-nap-179wfnjw-c70ece6c-29z7   <none>           1/1
+
+$ kubectl -n betterpaws get endpointslices -l kubernetes.io/service-name=api
+NAME        ADDRESSTYPE   PORTS   ENDPOINTS                                  AGE
+api-f82fx   IPv4          8000    10.38.128.21,10.38.129.133,10.38.129.132   19m
+
+$ for i in $(seq 1 12); do curl -s -o /dev/null -w '%{http_code} ' https://34.110.197.213.sslip.io/api/auth/config; done
+200 200 200 200 200 200 200 200 200 200 200 200 

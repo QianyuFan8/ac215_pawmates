@@ -1,9 +1,14 @@
 [project]
 name = "betterpaws-deployment"
 version = "0.1.0"
-description = "BetterPaws deployment toolbox: gcloud + ssh for team VM setup and Cloud Run deploys (scripts are bash)"
+description = "BetterPaws deployment toolbox: gcloud, Pulumi and kubectl for Cloud Run and Kubernetes (GKE) deploys"
 requires-python = ">=3.11,<3.12"
-dependencies = []   # bash + gcloud only; pytest (dev) checks the scripts
+dependencies = [
+    # the Kubernetes deployment (k8s/, Pulumi in Python); the Cloud Run scripts are bash + gcloud
+    "pulumi==3.280.0",             # must match the CLI installed in the Dockerfile
+    "pulumi-gcp==10.6.0",
+    "pulumi-kubernetes==4.35.2",
+]
 
 [tool.uv]
 package = false

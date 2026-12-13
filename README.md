@@ -6,6 +6,7 @@ roles. People sign in with Google, or try the app as a seeded demo caregiver. Mo
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
 * **[DEPLOY.md](DEPLOY.md)**: Milestone 4 production deployment on Cloud Run: scripts, configuration, redeploy, monitoring
+* **[DEPLOY_K8S.md](DEPLOY_K8S.md)**: Milestone 5 deployment on Kubernetes (GKE Autopilot) with Pulumi: setup, deploy, migrations, manual scaling, cleanup. Live at https://34.110.197.213.sslip.io
 * **[docs/BACKLOG.md](docs/BACKLOG.md)**: production recovery record, completed deployment verification, and remaining improvements
 * **[SETUP.md](SETUP.md)**: step by step from creating the GCP VM to running the pipeline on it with Speech-to-Text, Cloud Storage and Gemini (Vertex AI)
 * **[PIPELINE.md](PIPELINE.md)**: pipeline design, exact run instructions, data versions, RAG design + experiments, evidence
@@ -45,6 +46,7 @@ See the [privacy policy](https://bp-frontend-6yhcjibbna-uc.a.run.app/privacy.htm
 
 | Requirement | Where |
 |---|---|
+| Kubernetes deployment with Pulumi (GKE Autopilot, HTTPS Ingress, manual scaling) | [DEPLOY_K8S.md](DEPLOY_K8S.md), [`k8s/infra.py`](src/deployment/k8s/infra.py), [`k8s/k8s.sh`](src/deployment/k8s/k8s.sh), tests [`test_k8s_infra.py`](src/deployment/tests/test_k8s_infra.py); scaling demo [output](docs/k8s/), screenshots [workloads](docs/screenshots/26_k8s_workloads.png), [api 3 pods](docs/screenshots/25_k8s_api_3_pods.png) |
 | Cloud Run deployment (scripts, step-by-step) | [DEPLOY.md](DEPLOY.md), [`setup_gcp.sh`](src/deployment/setup_gcp.sh), [`deploy_cloudrun.sh`](src/deployment/deploy_cloudrun.sh); screenshots [services](docs/screenshots/09_cloudrun_services.png), [jobs](docs/screenshots/10_cloudrun_jobs.png), [revisions](docs/screenshots/11_cloudrun_revisions.png) |
 | Deployment configuration + how to redeploy | [DEPLOY.md → Configuration reference](DEPLOY.md#configuration-reference), [→ Redeploy after a change](DEPLOY.md#redeploy-after-a-change), [summary below](#deployment) |
 | Production monitoring: what is monitored, how to access logs and dashboards | [Monitoring below](#monitoring), [DEPLOY.md → Monitoring](DEPLOY.md#monitoring), [`setup_monitoring.py`](src/deployment/setup_monitoring.py); screenshots [dashboard](docs/screenshots/17_monitoring_dashboard.png), [alerts](docs/screenshots/18_monitoring_alerts.png), [uptime](docs/screenshots/19_monitoring_uptime.png), [structured logs](docs/screenshots/20_logs_structured.png) |

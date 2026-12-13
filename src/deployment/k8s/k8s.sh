@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# BetterPaws on Kubernetes (GKE Autopilot) with Pulumi. DEPLOY_K8S.md has every step.
+# Run inside the deployment container, from the repository root:
+#
+#     docker compose --profile deploy run --rm deployment
+#     bash src/deployment/k8s/k8s.sh setup          once: APIs, Pulumi state bucket, KMS key, the `prod` stack
+#     bash src/deployment/k8s/k8s.sh up             create or update the cluster and the app (images tagged TAG)
+#
+# Steps:
+#   setup        enable the APIs; create the versioned state bucket gs://<project>-pulumi-state and the Cloud KMS
+#                key that encrypts the secrets in the state; log Pulumi in; create the stack. Safe to re-run.
+#   preview      what `up` would change, without changing anything
+#   up           pulumi up with dbJob=check: the Job checks the schema, and the api only rolls out if it passes
+#   migrate      pulumi up with dbJob=migrate: apply database migrations first (no demo data). Run deliberately.
+#   seed         pulumi up with dbJob=seed: schema + migrations + demo households (a fresh database only)
+#   credentials  point kubectl at the cluster
+#   status       pods, services, Ingress, certificate, stack outputs
+#   scale D N    kubectl scale deployment D (frontend | api | rag) to N replicas and wait (the manual scaling demo;
+#                the next `up` puts back the replicas in Pulumi.prod.yaml)
+#   smoke        curl the public URL and FAIL on any unexpected status
+#   destroy      delete the cluster, the IP and the app (asks first; Cloud SQL, buckets and images stay)
+#
+# Settings (environment variables): PROJECT_ID REGION TAG (default: the git commit, as deploy_cloudrun.sh build)
+set -Eeuo pipefail
+
+PROJECT_ID="${PROJECT_ID:-ac215-project-509923}"
+REGION="${REGION:-us-central1}"
+STACK="${STACK:-prod}"
+STATE_BUCKET="${PROJECT_ID}-pulumi-state"
+KMS_KEY="projects/${PROJECT_ID}/locations/${REGION}/keyRings/pulumi/cryptoKeys/state"
+NS=betterpaws
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+G="gcloud --project=$PROJECT_ID --quiet"
+say() { printf '\n== %s\n' "$*"; }
+trap 'say "FAILED at line $LINENO: $BASH_COMMAND"' ERR
+
+image_tag() {
+  if [ -n "${TAG:-}" ]; then echo "$TAG"; return; fi
+  git -C "$HERE" rev-parse --short HEAD
+}
+
+pulumi_() { (cd "$HERE" && pulumi --non-interactive --stack "$STACK" "$@"); }
+
+login() {
+  export PULUMI_SKIP_UPDATE_CHECK=1
+  pulumi login --cloud-url "gs://$STATE_BUCKET" >/dev/null
+}
+
+setup() {
+  say "enable APIs"
+  $G services enable container.googleapis.com compute.googleapis.com cloudkms.googleapis.com storage.googleapis.com
+  say "Pulumi state bucket gs://$STATE_BUCKET (versioned, private)"
+  if ! $G storage buckets describe "gs://$STATE_BUCKET" >/dev/null 2>&1; then
+    $G storage buckets create "gs://$STATE_BUCKET" --location="$REGION" \
+      --uniform-bucket-level-access --public-access-prevention
+  fi
+  $G storage buckets update "gs://$STATE_BUCKET" --versioning
+  say "KMS key for the secrets in the state"
+  $G kms keyrings describe pulumi --location="$REGION" >/dev/null 2>&1 \
+    || $G kms keyrings create pulumi --location="$REGION"
+  $G kms keys describe state --keyring=pulumi --location="$REGION" >/dev/null 2>&1 \
+    || $G kms keys create state --keyring=pulumi --location="$REGION" --purpose=encryption
+  login
+  say "stack $STACK"
+  (cd "$HERE" && { pulumi stack select "$STACK" 2>/dev/null \
+                   || pulumi stack init "$STACK" --secrets-provider="gcpkms://$KMS_KEY"; })
+}
+
+check_images() {
+  local tag="$1" img
+  for img in api rag chroma frontend; do
+    $G artifacts docker images describe "${REGION}-docker.pkg.dev/${PROJECT_ID}/betterpaws/${img}:${tag}" >/dev/null \
+      || { echo "image $img:$tag is not in Artifact Registry: run deploy_cloudrun.sh build first"; return 1; }
+  done
+}
+
+deploy() {   # $1 = check | migrate | seed, $2 = up | preview
+  local tag; tag=$(image_tag)
+  login
+  # preview pulls nothing, so it may run before the images are built; up may not
+  if [ "$2" = preview ]; then check_images "$tag" || echo "(preview only: build the images before up)"
+  else check_images "$tag"; fi
+  say "pulumi $2 (images $tag, dbJob=$1)"
+  pulumi_ config set imageTag "$tag"
+  pulumi_ config set dbJob "$1"
+  if [ "$2" = preview ]; then pulumi_ preview --diff; else pulumi_ up --yes; fi
+}
+
+credentials() {
+  $G container clusters get-credentials betterpaws --region="$REGION" >/dev/null
+}
+
+status() {
+  credentials
+  kubectl -n "$NS" get deployments,pods,services,ingress,jobs -o wide
+  kubectl -n "$NS" get managedcertificate betterpaws-cert -o jsonpath='{"certificate: "}{.status.certificateStatus}{"\n"}'
+  login; pulumi_ stack output
+}
+
+scale() {
+  local d="${1:?scale needs a deployment: frontend, api or rag}" n="${2:?scale needs a replica count}"
+  credentials
+  say "scale $d to $n"
+  kubectl -n "$NS" scale "deployment/$d" --replicas="$n"
+  kubectl -n "$NS" rollout status "deployment/$d" --timeout=10m
+  kubectl -n "$NS" get pods -l "app=$d" -o wide
+}
+
+check() {   # label, expected status, curl args...
+  local label="$1" want="$2"; shift 2
+  local got; got=$(curl -s -o /dev/null -w '%{http_code}' "$@" || true)
+  if [ "$got" = "$want" ]; then echo "  ok   $label $got"; else echo "  FAIL $label got $got, want $want"; return 1; fi
+}
+
+smoke() {
+  login
+  local A; A=$(pulumi_ stack output url)
+  local fails=0 jar; jar=$(mktemp)
+  say "smoke test against $A (the certificate can take up to an hour after the first up)"
+  check "GET  /                  " 200 --max-time 30 "$A/"                       || fails=$((fails+1))
+  check "GET  /api/auth/config   " 200 --max-time 60 "$A/api/auth/config"        || fails=$((fails+1))
+  check "GET  /api/me (no auth)  " 401 --max-time 60 "$A/api/me"                 || fails=$((fails+1))
+  check "POST /api/auth/demo     " 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/demo" \
+        -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'           || fails=$((fails+1))
+  check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"       || fails=$((fails+1))
+  check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups"   || fails=$((fails+1))
+  check "POST /api/ask           " 200 --max-time 120 -b "$jar" -X POST "$A/api/ask" \
+        -H 'Content-Type: application/json' \
+        -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
+  rm -f "$jar"
+  [ "$fails" -eq 0 ] || { say "SMOKE TEST FAILED: $fails check(s)"; return 1; }
+  say "smoke test passed"
+}
+
+destroy() {
+  login
+  read -r -p "Delete the GKE cluster, its IP and everything in it (Cloud SQL, buckets, images stay)? [y/N] " a
+  [ "$a" = y ] || { echo "nothing deleted"; return 0; }
+  pulumi_ destroy --yes
+}
+
+[ $# -gt 0 ] || { sed -n '2,25p' "$0"; exit 1; }
+case "$1" in
+  setup) setup ;;
+  preview) deploy check preview ;;
+  up) deploy check up ;;
+  migrate) deploy migrate up ;;
+  seed) deploy seed up ;;
+  credentials) credentials ;;
+  status) status ;;
+  scale) shift; scale "$@" ;;
+  smoke) smoke ;;
+  destroy) destroy ;;
+  *) echo "unknown step $1"; sed -n '2,25p' "$0"; exit 1 ;;
+esac
