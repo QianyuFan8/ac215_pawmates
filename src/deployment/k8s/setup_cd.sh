@@ -13,7 +13,9 @@
 #       Artifact Registry repo betterpaws  artifactregistry.writer          push the images
 #       Pulumi state bucket                storage.objectAdmin              read and write the stack state
 #       KMS key pulumi/state               cloudkms.cryptoKeyEncrypterDecrypter  the secrets in the state
-#       secrets betterpaws-db-url, -session-key  secretmanager.secretAccessor  copied into the Kubernetes Secret
+#       secrets betterpaws-db-url, -session-key  secretmanager.secretAccessor + secretmanager.viewer
+#                                          read the latest version (Pulumi looks up its metadata, then its value)
+#                                          and copy it into the Kubernetes Secret
 #       project                            container.developer              Kubernetes objects in the cluster
 #       project                            serviceusage.serviceUsageConsumer  call the APIs as this project
 #     Not granted on purpose: changing the cluster itself, the static IP or the Workload Identity bindings of
@@ -67,7 +69,9 @@ $G storage buckets add-iam-policy-binding "gs://${PROJECT_ID}-pulumi-state" \
 $G kms keys add-iam-policy-binding state --keyring=pulumi --location="$REGION" \
   --member="$M" --role=roles/cloudkms.cryptoKeyEncrypterDecrypter >/dev/null
 for s in betterpaws-db-url betterpaws-session-key; do
-  $G secrets add-iam-policy-binding "$s" --member="$M" --role=roles/secretmanager.secretAccessor >/dev/null
+  for r in roles/secretmanager.secretAccessor roles/secretmanager.viewer; do
+    $G secrets add-iam-policy-binding "$s" --member="$M" --role="$r" >/dev/null
+  done
 done
 for r in roles/container.developer roles/serviceusage.serviceUsageConsumer; do
   $G projects add-iam-policy-binding "$PROJECT_ID" --member="$M" --role="$r" --condition=None >/dev/null
