@@ -8,6 +8,8 @@ config:
   betterpaws-k8s:googleClientId: 950103066360-9v9on5rsei5ff6lc5ohlmplfgktrtft8.apps.googleusercontent.com
   betterpaws-k8s:demoLogin: "1"
   betterpaws-k8s:dbJob: check
+  # betterpaws.duckdns.org -> 34.110.197.213 (DuckDNS, A record); gets its own certificate (infra.py)
+  betterpaws-k8s:domain: betterpaws.duckdns.org
   betterpaws-k8s:replicas:
     frontend: 1
     api: 1

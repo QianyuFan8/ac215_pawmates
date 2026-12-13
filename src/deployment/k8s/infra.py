@@ -3,7 +3,7 @@
 The same images, runtime service accounts, secrets and settings as the Cloud Run deployment
 (src/deployment/deploy_cloudrun.sh, DEPLOY.md); only the platform changes:
 
-    Internet ─► Ingress (static IP, HTTPS, Google-managed certificate for <ip>.sslip.io)
+    Internet ─► Ingress (static IP, HTTPS, Google-managed certificates for <ip>.sslip.io and the domain name)
                   ├─ /api/* ─► api       FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
                   └─ /*     ─► frontend  nginx, the web app
                  api ─► rag (ClusterIP) ─► chromadb (ClusterIP, the knowledge base is built into the image)
@@ -23,6 +23,7 @@ What replaces what on Cloud Run:
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 
 import pulumi
@@ -39,6 +40,9 @@ DB_JOBS = {"check": ["-m", "app.scripts.migrate", "--check"],   # report only; f
            "seed": ["-m", "app.scripts.seed"]}                  # schema + migrations + demo households
 
 
+DOMAIN = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
+
+
 @dataclass(frozen=True)
 class Settings:
     project: str
@@ -53,6 +57,10 @@ class Settings:
     # The approved scope classifier (Milestone 5): {"version", "uri", "sha256"} from approved.json in the models
     # bucket, set by k8s.sh. Empty = rag uses the copy baked into its image.
     scope_model: dict = field(default_factory=dict)
+    # A domain name whose A record points at the static IP (e.g. betterpaws.duckdns.org). It gets its own
+    # Google-managed certificate next to the <ip>.sslip.io one, so the old address keeps working while the new
+    # certificate is issued. Empty = only <ip>.sslip.io.
+    domain: str = ""
 
     def __post_init__(self):
         if self.db_job not in DB_JOBS:
@@ -67,6 +75,8 @@ class Settings:
                 raise ValueError(f"scopeModel is missing {sorted(missing)}")
             if not str(self.scope_model["uri"]).startswith(f"gs://{self.models_bucket}/"):
                 raise ValueError(f"scopeModel uri must be in gs://{self.models_bucket}/")
+        if self.domain and not DOMAIN.fullmatch(self.domain):
+            raise ValueError(f"domain must be a lower-case host name such as app.example.org, not {self.domain!r}")
 
     @property
     def registry(self) -> str:
@@ -102,6 +112,7 @@ def settings_from_config() -> Settings:
         demo_login=cfg.get("demoLogin") or "1",
         db_job=cfg.get("dbJob") or "check",
         scope_model=cfg.get_object("scopeModel") or {},
+        domain=cfg.get("domain") or "",
         replicas={"frontend": 1, "api": 1, "rag": 1, **replicas},
     )
 
@@ -325,12 +336,16 @@ def application(s: Settings, provider, ip, depends_on=()):
 
     host = ip.address.apply(lambda a: f"{a}.sslip.io")
     custom("ManagedCertificate", "networking.gke.io/v1", "betterpaws-cert", {"domains": [host]}, in_ns)
+    certs = ["betterpaws-cert"]
+    if s.domain:   # a separate certificate: changing the domains of an existing one would re-issue it, with a gap
+        custom("ManagedCertificate", "networking.gke.io/v1", "betterpaws-cert-domain", {"domains": [s.domain]}, in_ns)
+        certs.append("betterpaws-cert-domain")
     custom("FrontendConfig", "networking.gke.io/v1beta1", "betterpaws-redirect",
            {"redirectToHttps": {"enabled": True}}, in_ns)
     k8s.networking.v1.Ingress("ingress", metadata={"name": "betterpaws", "namespace": NAMESPACE, "annotations": {
         "kubernetes.io/ingress.class": "gce",
         "kubernetes.io/ingress.global-static-ip-name": ip.name,
-        "networking.gke.io/managed-certificates": "betterpaws-cert",
+        "networking.gke.io/managed-certificates": ",".join(certs),
         "networking.gke.io/v1beta1.FrontendConfig": "betterpaws-redirect"}}, spec={"rules": [{"http": {"paths": [
             {"path": "/api", "path_type": "Prefix", "backend": {"service": {"name": "api", "port": {"number": 8000}}}},
             # liveness and readiness (database + schema), for the uptime checks in setup_monitoring.py
@@ -348,6 +363,8 @@ def deploy(s: Settings):
     cluster, ip, provider = google_cloud(s)
     host = application(s, provider, ip, depends_on=[cluster])
     pulumi.export("url", host.apply(lambda h: f"https://{h}"))
+    if s.domain:
+        pulumi.export("domain_url", f"https://{s.domain}")
     pulumi.export("ip", ip.address)
     pulumi.export("cluster", cluster.name)
     pulumi.export("kubectl", pulumi.Output.concat(

@@ -240,3 +240,24 @@ def test_rag_is_pinned_to_the_approved_scope_model():
     with pytest.raises(ValueError, match="gs://p-models/"):
         infra.Settings(project="p", region="r", image_tag="t", auth_mode="demo",
                        scope_model={**approved, "uri": "gs://someone-else/scope_model.json"})
+
+
+def test_a_domain_name_gets_its_own_certificate_next_to_sslip():
+    """The sslip.io certificate is left alone, so the old address keeps HTTPS while the new one is issued."""
+    created = _deploy(infra.Settings(project="proj", region="us-central1", image_tag="t", auth_mode="demo",
+                                     domain="betterpaws.duckdns.org"))
+    ann = created[("Ingress", "ingress")]["metadata"]["annotations"]
+    assert ann["networking.gke.io/managed-certificates"] == "betterpaws-cert,betterpaws-cert-domain"
+    assert created[("ManagedCertificate", "betterpaws-cert")]["spec"]["domains"] == ["34.120.0.7.sslip.io"]
+    assert created[("ManagedCertificate", "betterpaws-cert-domain")]["spec"]["domains"] == ["betterpaws.duckdns.org"]
+
+
+def test_without_a_domain_there_is_only_the_sslip_certificate(created):
+    assert ("ManagedCertificate", "betterpaws-cert-domain") not in created
+
+
+@pytest.mark.parametrize("bad", ["https://betterpaws.duckdns.org", "BetterPaws.duckdns.org", "localhost",
+                                 "betterpaws.duckdns.org/", "-x.example.org"])
+def test_the_domain_must_be_a_plain_host_name(bad):
+    with pytest.raises(ValueError, match="domain"):
+        infra.Settings(project="p", region="r", image_tag="t", auth_mode="demo", domain=bad)
