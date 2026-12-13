@@ -172,7 +172,7 @@ def test_ingress_serves_https_on_the_static_ip(created):
     assert ann["networking.gke.io/managed-certificates"] == "betterpaws-cert"
     assert ann["networking.gke.io/v1beta1.FrontendConfig"] == "betterpaws-redirect"
     paths = {p["path"]: p["backend"]["service"]["name"] for p in ingress["spec"]["rules"][0]["http"]["paths"]}
-    assert paths == {"/api": "api", "/": "frontend"}
+    assert paths == {"/api": "api", "/health": "api", "/docs": "api", "/openapi.json": "api", "/": "frontend"}
     assert created[("ManagedCertificate", "betterpaws-cert")]["spec"]["domains"] == ["34.120.0.7.sslip.io"]
     assert created[("FrontendConfig", "betterpaws-redirect")]["spec"] == {"redirectToHttps": {"enabled": True}}
     assert created[("BackendConfig", "api")]["spec"]["timeoutSec"] == 300   # Ask and report can take minutes

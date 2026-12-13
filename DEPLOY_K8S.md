@@ -11,7 +11,7 @@ database, the same runtime service accounts and the same Secret Manager secrets 
 |---|---|
 | URL | https://34.110.197.213.sslip.io (static IP `betterpaws-ip`, 34.110.197.213) |
 | Cluster | `betterpaws`, GKE Autopilot, us-central1, Kubernetes 1.36 |
-| Images | `24d81c7` (main), built on the team VM with `deploy_cloudrun.sh build` |
+| Images | First deployment: `24d81c7` (main), built on the team VM with `deploy_cloudrun.sh build`. Since then CD builds and deploys every merge to main ([below](#continuous-deployment)); at the time of writing `b90bca0`, with scope classifier `20261213-b90bca0` |
 | First `up` | 29 resources created in 8 min 34 s. The certificate was Active 16 minutes later. |
 | Database | Shared Cloud SQL `betterpaws-pg`. The `db-check-24d81c7` Job reported "up to date" (001–006); 005 and 006 were applied on 2026-12-12 with the Cloud Run update. Backup `1797186668953` was taken before this deployment. |
 | Smoke test | `k8s.sh smoke`: all 7 checks passed (page, auth config, 401 without sign-in, demo sign-in, me, groups, Ask) |
@@ -22,7 +22,7 @@ database, the same runtime service accounts and the same Secret Manager secrets 
 ```
 Internet ─► Ingress "betterpaws": static IP betterpaws-ip, HTTPS with a Google-managed certificate
             for <ip>.sslip.io, HTTP redirected to HTTPS
-              ├─ /api/* ─► api       Deployment, FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
+              ├─ /api/*, /docs, /openapi.json ─► api   Deployment, FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
               └─ /*     ─► frontend  Deployment, nginx with the web app
              api ─► rag (ClusterIP) ─► chromadb (ClusterIP, 1 replica, knowledge base built into the image)
 ```
@@ -288,10 +288,31 @@ engine. It creates nothing: it records every resource and checks it. It covers:
 
 It runs in CI with the other deployment tests.
 
+## Monitoring
+
+[`setup_monitoring.py`](src/deployment/setup_monitoring.py) creates or updates the monitoring for this
+deployment. Run it once after the first `up`, from a machine with gcloud signed in as a project owner (the team
+VM, or the deployment container):
+
+```bash
+python3 src/deployment/setup_monitoring.py --dry-run     # print what it would send
+python3 src/deployment/setup_monitoring.py               # apply; add --email you@example.com for alert emails
+```
+
+| | |
+|---|---|
+| Log-based metrics | Ask latency, Gemini and rerank time, agent decisions, Gemini fallbacks, application errors. Counted only from the pods' structured lines (`jsonPayload.service` = `bp-api` / `bp-rag`): GKE files plain stderr text as ERROR, so startup warnings would otherwise count as errors. |
+| Uptime checks | `/health`, `/health/ready` and `/` on the public address. The Ingress sends `/health*` to api; those two checks also require `"ok":true` in the body, so the web app's page cannot pass for the API. |
+| Alerts | service down, database or schema unavailable, API 5xx at the load balancer, Ask p95 > 15 s, Gemini fallbacks, application errors, a container restarting more than once in 10 minutes. Each has a runbook in its description. |
+| Dashboard | "BetterPaws production": API traffic and latency at the load balancer, the Ask charts, agent decisions, errors, running containers, CPU and memory per container, Cloud SQL CPU. |
+
+The address defaults to `<static IP>.sslip.io`. After moving to a domain name, run it again with
+`--host <name>`: an uptime check's address cannot be edited, so it creates checks on the new name, moves the
+alerts to them and then deletes the old ones. The first run on GKE does the same for the Cloud Run checks of
+Milestone 4.
+
 ## Known limitations
 
-* **Monitoring.** The dashboards and alerts from `setup_monitoring.py` read Cloud Run metrics and logs. On GKE, the
-  pod logs are in Cloud Logging under `resource.type="k8s_container"`, but the dashboards are not ported.
 * **The certificate waits for DNS.** sslip.io must resolve to the IP; if it is unreachable, Google cannot issue
   the certificate.
 * **Shared database.** As above, migrations must stay additive while both platforms run.

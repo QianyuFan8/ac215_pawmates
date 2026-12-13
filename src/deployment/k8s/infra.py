@@ -333,6 +333,12 @@ def application(s: Settings, provider, ip, depends_on=()):
         "networking.gke.io/managed-certificates": "betterpaws-cert",
         "networking.gke.io/v1beta1.FrontendConfig": "betterpaws-redirect"}}, spec={"rules": [{"http": {"paths": [
             {"path": "/api", "path_type": "Prefix", "backend": {"service": {"name": "api", "port": {"number": 8000}}}},
+            # liveness and readiness (database + schema), for the uptime checks in setup_monitoring.py
+            {"path": "/health", "path_type": "Prefix", "backend": {"service": {"name": "api", "port": {"number": 8000}}}},
+            # FastAPI's interactive documentation (Swagger UI) and the schema it reads
+            {"path": "/docs", "path_type": "Prefix", "backend": {"service": {"name": "api", "port": {"number": 8000}}}},
+            {"path": "/openapi.json", "path_type": "Exact",
+             "backend": {"service": {"name": "api", "port": {"number": 8000}}}},
             {"path": "/", "path_type": "Prefix", "backend": {"service": {"name": "frontend", "port": {"number": 8080}}}},
         ]}}]}, opts=in_ns)
     return host
