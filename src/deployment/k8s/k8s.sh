@@ -106,10 +106,18 @@ scale() {
   kubectl -n "$NS" get pods -l "app=$d" -o wide
 }
 
+SMOKE_RETRY_SECONDS="${SMOKE_RETRY_SECONDS:-180}"
 check() {   # label, expected status, curl args...
+  # Right after a rollout the load balancer can still answer 5xx (or nothing) while it switches to the new pods.
+  # Those are retried for up to SMOKE_RETRY_SECONDS; any other wrong status fails at once.
   local label="$1" want="$2"; shift 2
-  local got; got=$(curl -s -o /dev/null -w '%{http_code}' "$@" || true)
-  if [ "$got" = "$want" ]; then echo "  ok   $label $got"; else echo "  FAIL $label got $got, want $want"; return 1; fi
+  local got deadline=$((SECONDS + SMOKE_RETRY_SECONDS))
+  while :; do
+    got=$(curl -s -o /dev/null -w '%{http_code}' "$@" || true)
+    [ "$got" = "$want" ] && { echo "  ok   $label $got"; return 0; }
+    case "$got" in 5??|000) [ "$SECONDS" -lt "$deadline" ] && { echo "  ...  $label got $got, retrying"; sleep 10; continue; } ;; esac
+    echo "  FAIL $label got $got, want $want"; return 1
+  done
 }
 
 smoke() {

@@ -197,7 +197,7 @@ def api_pod(s: Settings, command: list[str] | None = None, restart_policy: str =
     if command:
         app["command"] = ["python", *command]
     else:
-        app.update(ports=[{"container_port": 8000}],
+        app.update(ports=[{"container_port": 8000}], lifecycle=LB_DRAIN,
                    startup_probe=_http_probe("/health", 8000, failure_threshold=30),
                    liveness_probe=_http_probe("/health", 8000),
                    # not ready while the database or its schema is not: the load balancer keeps the old pods
@@ -207,10 +207,22 @@ def api_pod(s: Settings, command: list[str] | None = None, restart_policy: str =
             "volumes": [{"name": "cloudsql", "empty_dir": {}}]}
 
 
-def deployment(name: str, pod: dict, replicas: int, opts) -> k8s.apps.v1.Deployment:
-    return k8s.apps.v1.Deployment(name, metadata=_meta(name), spec={
-        "replicas": replicas, "selector": {"match_labels": {"app": name}},
-        "template": {"metadata": {"labels": {"app": name}}, "spec": pod}}, opts=opts)
+# Pods behind the load balancer (api, frontend). A new pod may land in a zone where the load balancer has no endpoint
+# group yet; GKE then marks it load-balancer-ready before the load balancer can reach it. So a new pod must stay ready
+# for LB_SETTLE_SECONDS before the old one goes, and a pod being removed keeps serving for LB_DRAIN_SECONDS while the
+# load balancer drains it. Without these, the first CD rollout answered 502 for about a minute.
+LB_SETTLE_SECONDS = 90
+LB_DRAIN_SECONDS = 20
+LB_DRAIN = {"pre_stop": {"sleep": {"seconds": LB_DRAIN_SECONDS}}}
+
+
+def deployment(name: str, pod: dict, replicas: int, opts, behind_lb: bool = False) -> k8s.apps.v1.Deployment:
+    spec = {"replicas": replicas, "selector": {"match_labels": {"app": name}},
+            "template": {"metadata": {"labels": {"app": name}}, "spec": pod}}
+    if behind_lb:
+        spec.update(min_ready_seconds=LB_SETTLE_SECONDS,
+                    strategy={"type": "RollingUpdate", "rolling_update": {"max_surge": 1, "max_unavailable": 0}})
+    return k8s.apps.v1.Deployment(name, metadata=_meta(name), spec=spec, opts=opts)
 
 
 def service(name: str, port: int, opts, annotations: dict | None = None) -> k8s.core.v1.Service:
@@ -276,7 +288,7 @@ def application(s: Settings, provider, ip, depends_on=()):
         opts=pulumi.ResourceOptions(provider=provider, depends_on=[ns, secret]))
 
     deployment("api", api_pod(s), s.replicas["api"],
-               pulumi.ResourceOptions(provider=provider, depends_on=[ns, secret, db_job]))
+               pulumi.ResourceOptions(provider=provider, depends_on=[ns, secret, db_job]), behind_lb=True)
     custom("BackendConfig", "cloud.google.com/v1", "api", {
         "timeoutSec": 300,              # Ask and report calls can take minutes; the load balancer default is 30 s
         "healthCheck": {"type": "HTTP", "requestPath": "/health", "port": 8000}}, in_ns)
@@ -284,13 +296,13 @@ def application(s: Settings, provider, ip, depends_on=()):
                                              "cloud.google.com/neg": json.dumps({"ingress": True})})
 
     deployment("frontend", {"automount_service_account_token": False, "containers": [{
-        "name": "frontend", "image": s.image("frontend"), "ports": [{"container_port": 8080}],
+        "name": "frontend", "image": s.image("frontend"), "ports": [{"container_port": 8080}], "lifecycle": LB_DRAIN,
         # the Ingress sends /api/ straight to the api; these keep nginx's own /api/ proxy working too. nginx looks
         # up the resolver's name once at start (through the pod's DNS) and ignores search domains, hence full names.
         "env": _env({"API_URL": f"http://api.{NAMESPACE}.svc.cluster.local:8000",
                      "DNS_RESOLVER": "kube-dns.kube-system.svc.cluster.local"}),
         "readiness_probe": _http_probe("/", 8080),
-        "resources": _resources("250m", "256Mi")}]}, s.replicas["frontend"], in_ns)
+        "resources": _resources("250m", "256Mi")}]}, s.replicas["frontend"], in_ns, behind_lb=True)
     service("frontend", 8080, in_ns, annotations={"cloud.google.com/neg": json.dumps({"ingress": True})})
 
     host = ip.address.apply(lambda a: f"{a}.sslip.io")

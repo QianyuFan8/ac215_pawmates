@@ -210,3 +210,18 @@ def test_the_committed_prod_stack_is_valid():
     assert (s.project, s.region) == ("ac215-project-509923", "us-central1")
     assert s.auth_mode == "google" and s.google_client_id.endswith(".apps.googleusercontent.com")
     assert s.db_job == "check" and s.replicas == {"frontend": 1, "api": 1, "rag": 1}
+
+
+def test_pods_behind_the_load_balancer_hand_over_without_a_gap(created):
+    """The first CD rollout answered 502: the new frontend pod was marked load-balancer-ready in a zone the load
+    balancer could not reach yet, and the old pod was gone 7 s later. api and frontend now overlap and drain."""
+    for name in ("api", "frontend"):
+        spec = created[("Deployment", name)]["spec"]
+        assert spec["minReadySeconds"] == infra.LB_SETTLE_SECONDS >= 60
+        assert spec["strategy"]["rollingUpdate"] == {"maxSurge": 1, "maxUnavailable": 0}
+        app = _container(spec["template"]["spec"], name)
+        assert app["lifecycle"] == {"preStop": {"sleep": {"seconds": infra.LB_DRAIN_SECONDS}}}
+    for name in ("rag", "chromadb"):                     # not behind the load balancer
+        assert "minReadySeconds" not in created[("Deployment", name)]["spec"]
+    job_app = _container(created[("Job", "db-job")]["spec"]["template"]["spec"], "api")
+    assert "lifecycle" not in job_app                   # a Job that finishes has nothing to drain
