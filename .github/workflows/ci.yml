@@ -1,6 +1,6 @@
 # CI: every push and pull request runs the jobs below (no GCP access needed). docs/TESTING.md explains them.
 #   lint      ruff (Python, all services and tools) + ESLint (frontend and e2e tests)
-#   test      data checks + unit tests per container and the frontend; API and RAG with a coverage gate (>= 50%)
+#   test      data checks + unit tests per container and the frontend; every Python container has a coverage gate (>= 70%)
 #   db-tests  integration tests and migrations against a throwaway Postgres
 #   e2e       builds every image, starts the whole stack with docker compose, runs Playwright in a browser
 # Deployment to Cloud Run is manual, like the course tutorial: src/deployment/deploy_cloudrun.sh (DEPLOY.md).
@@ -48,13 +48,13 @@ jobs:
       - name: docker compose file is valid
         run: docker compose config -q
       - uses: astral-sh/setup-uv@v5
-      - name: Unit tests (each container's tests/ folder)
+      - name: Unit tests with coverage (each container's tests/ folder; fails under 70%, see [tool.coverage] in its pyproject.toml)
         run: |
           for S in data-collector data-processor deployment model-training workflow; do
-            (cd src/$S && uv run pytest -q --junitxml=$GITHUB_WORKSPACE/reports/$S.xml)
+            (cd src/$S && uv run pytest -q --cov=. --cov-report=term --cov-report=xml:coverage.xml --junitxml=$GITHUB_WORKSPACE/reports/$S.xml)
           done
           bash src/frontend-app/tests/check_static.sh
-      - name: API and RAG tests with coverage (fails under 50%, see [tool.coverage] in their pyproject.toml)
+      - name: API and RAG tests with coverage (fails under 70%, see [tool.coverage] in their pyproject.toml)
         # SCOPE_REAL_MODEL=1 also runs tests/test_scope_hybrid_real.py: the frozen classifier against real
         # MiniLM embeddings, reproducing the Milestone 3 gold numbers. It downloads the ONNX weights once.
         env: {SCOPE_REAL_MODEL: "1"}
@@ -72,7 +72,7 @@ jobs:
             --test-reporter=junit --test-reporter-destination=$GITHUB_WORKSPACE/reports/frontend-unit.xml "tests/unit/*.test.js"
       - name: Test results and coverage on the run page
         if: always()
-        run: python tools/ci_summary.py --title "Unit tests and coverage" --junit reports/*.xml --coverage src/api-service/coverage.xml src/rag-service/coverage.xml
+        run: python tools/ci_summary.py --title "Unit tests and coverage" --junit reports/*.xml --gate 70 --coverage src/*/coverage.xml
       - name: Keep the test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -80,8 +80,7 @@ jobs:
           name: unit-test-reports
           path: |
             reports/
-            src/api-service/coverage.xml
-            src/rag-service/coverage.xml
+            src/*/coverage.xml
       - name: The Vertex AI pipeline still compiles (offline; the image tag is not resolved)
         run: (cd src/workflow && uv run python pipeline.py compile --image ci-compile-check:0 --out /tmp/scope_pipeline.yaml)
 

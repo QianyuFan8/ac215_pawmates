@@ -32,5 +32,5 @@ testpaths = ["tests"]
 omit = ["tests/*"]
 
 [tool.coverage.report]
-fail_under = 50     # course requirement; CI prints the actual number (about 65-70%)
+fail_under = 70     # course requirement (Milestone 5): at least 70% of lines; CI fails below it
 show_missing = false
