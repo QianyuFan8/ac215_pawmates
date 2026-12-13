@@ -228,7 +228,7 @@ It creates the pool `github`, the provider `github-actions`, the service account
 | `artifactregistry.writer` | repository `betterpaws` | push the images |
 | `storage.objectAdmin` | bucket `…-pulumi-state` | read and write the Pulumi state |
 | `cloudkms.cryptoKeyEncrypterDecrypter` | key `pulumi/state` | the secrets in the state |
-| `secretmanager.secretAccessor` | the two app secrets | copy them into the Kubernetes Secret |
+| `secretmanager.secretAccessor` + `secretmanager.viewer` | the two app secrets | read the latest version (metadata, then value) and copy it into the Kubernetes Secret |
 | `container.developer` | project | create and update objects inside the cluster |
 | `serviceusage.serviceUsageConsumer` | project | call Google APIs as this project |
 
