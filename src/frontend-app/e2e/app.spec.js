@@ -56,35 +56,46 @@ test("saved records: a part-of-day record shows its title and evidence", async (
 });
 
 test("saved records: edit from the calendar and delete from the full history", async ({ page }) => {
+  let text = "Mimi weighed 10 pounds this morning.";
   let record = {
     event_id: "ev_weight", event_type: "weight", occurred_start: "2026-12-12T13:00:00Z",
     attributes: { value: 10, unit: "lb" }, time_certainty: "exact", current_version: 1,
     evidence: [{ author: "Rita", message_id: "m_weight", relation: "new" }],
   };
   await page.route("**/api/pets/p_mimi/timeline?*", (route) => route.fulfill({ json: record ? [record] : [] }));
-  await page.route("**/api/pets/p_mimi/events/ev_weight*", async (route) => {
+  await page.route("**/api/pets/p_mimi/events/ev_weight/note", async (route) => {
     if (route.request().method() === "PATCH") {
-      expect(route.request().postDataJSON()).toEqual({ version: 1, attributes: { value: 11 } });
+      expect(route.request().postDataJSON()).toEqual({ version: 1, transcript: "Mimi weighed 11 pounds this morning." });
+      text = route.request().postDataJSON().transcript;
       record = { ...record, attributes: { ...record.attributes, value: 11 }, current_version: 2 };
-      await route.fulfill({ json: record });
-    } else {
-      expect(route.request().method()).toBe("DELETE");
-      expect(new URL(route.request().url()).searchParams.get("version")).toBe("2");
-      record = null;
-      await route.fulfill({ status: 204 });
     }
+    await route.fulfill({ json: { version: record.current_version, transcript: text } });
+  });
+  await page.route("**/api/pets/p_mimi/events/ev_weight*", async (route) => {
+    expect(route.request().method()).toBe("DELETE");
+    expect(new URL(route.request().url()).searchParams.get("version")).toBe("2");
+    record = null;
+    await route.fulfill({ status: 204 });
   });
   await openTab(page, "record");
   const day = page.locator("#calrecords");
   await day.getByRole("button", { name: "More actions" }).click();
   await day.getByRole("button", { name: "Edit record" }).click();
   const form = page.getByRole("dialog", { name: "Edit weight record" });
-  await form.getByLabel("Value").fill("11");
+  const note = form.getByRole("textbox");
+  await expect(note).toHaveCount(1);
+  await expect(note).toHaveValue(text);
+  await expect(form.locator("input, select")).toHaveCount(0);
+  await note.fill("Mimi weighed 11 pounds this morning.");
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form).toBeHidden();
 
   await page.locator("#savedbtn").click();
   const timeline = page.locator("#timeline");
+  await timeline.getByRole("button", { name: "More actions" }).click();
+  await timeline.getByRole("button", { name: "Edit record" }).click();
+  await expect(note).toHaveValue("Mimi weighed 11 pounds this morning.");
+  await form.getByRole("button", { name: "Back" }).click();
   await timeline.getByRole("button", { name: "More actions" }).click();
   await timeline.getByRole("button", { name: "Delete record" }).click();
   await page.locator("#confirmdlg").getByRole("button", { name: "Delete", exact: true }).click();
