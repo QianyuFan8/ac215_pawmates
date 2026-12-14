@@ -182,8 +182,8 @@ test("desktop Groups: finding groups on the left, your groups and the open discu
   await expect(page.locator("#gmine")).not.toContainText(name);
 });
 
-// ------------------------------------------------------------------ desktop Record: the saved records on the page
-test("desktop Record: the saved records sit beside the recorder and follow confirmations and pet switches", async ({ page }) => {
+// ------------------------------------------------------------------ Record calendar and saved records
+test("desktop Record: the calendar and saved records follow confirmations and pet switches", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator("#profile .profile")).toBeVisible();
@@ -194,37 +194,64 @@ test("desktop Record: the saved records sit beside the recorder and follow confi
   await page.goto("/");
   await expect(page.locator("#profile .pname").first()).toHaveText(pet.name);
   await page.locator('nav button[data-tab="record"]').click();
-  const tl = page.locator(".rec-saved #timeline");                          // the one timeline, in the page column
-  await expect(tl).toContainText("No confirmed records yet.");
-  await expect(page.locator("#savedbtn")).toBeHidden();
-  await expect(page.locator("#timeline")).toHaveCount(1);
-  // a confirmed note appears in the history without opening anything
-  const before = await tl.locator(".ev").count();
+  const calendar = page.locator(".rec-saved .record-calendar");
+  await expect(calendar).toContainText("No saved records for this date.");
+  await expect(page.locator(".rec-saved #savedbtn")).toBeVisible();
   const mark = `e2e${Date.now().toString(36)}`;
   await page.fill("#typed", `She vomited a hairball this morning ${mark}`);
   await page.click("#sendtext");
   const card = page.locator("#pending .card", { hasText: mark });
   await expect(card).toBeVisible();
   await card.locator('button[data-choice="confirm"]').click();
-  await expect(tl.locator(".ev")).toHaveCount(before + 1);
-  // another pet: the history follows (Mimi's seeded records replace this pet's one)
+  const recordDate = calendar.getByRole("button", { name: /1 saved record$/ });
+  await expect(recordDate).toBeVisible();
+  await recordDate.click();
+  await expect(calendar.locator(".ev")).toContainText(/vomit/i);
+  await page.locator("#savedbtn").click();
+  const timeline = page.locator("#savedsheet #timeline");
+  await expect(timeline.locator(".ev")).toHaveCount(1);
+  await page.locator("#savedsheet [data-close]").click();
   await page.locator("#petsel2").selectOption({ label: "Mimi" });
   await expect(page.locator("#petpickname")).toHaveText("Mimi");
-  await expect.poll(() => tl.locator(".ev").count()).toBeGreaterThan(1);      // the new pet had exactly one
+  await page.locator("#savedbtn").click();
+  await expect.poll(() => timeline.locator(".ev").count()).toBeGreaterThan(1);
 });
 
-test("phones and tablets keep Saved records behind its button; resizing moves the one list between both places", async ({ page }) => {
+test("Record calendar filters by date and Saved records opens the full list at every width", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.locator("#profile .profile")).toBeVisible();
+  const days = await page.evaluate(() => [12, 5].map((day) => new Date(2026, 10, day, 12).toISOString()));
+  const events = days.map((date, i) => ({
+    event_type: i ? "appetite" : "weight", occurred_start: date,
+    evidence: [{ author: "Rita", message_id: `m${i}`, relation: "original" }],
+  }));
+  await page.route("**/api/pets/p_mimi/timeline?*", (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const start = query.get("start"), end = query.get("end");
+    const records = start ? events.filter((event) => event.occurred_start >= start && event.occurred_start < end) : events;
+    return route.fulfill({ json: records.slice(0, Number(query.get("limit"))) });
+  });
   await page.locator('nav button[data-tab="record"]').click();
-  await expect(page.locator("#savedbtn")).toBeVisible();
-  await expect(page.locator("#savedsheet #timeline")).toHaveCount(1);
+  await expect(page.locator("#calmonth")).toHaveText("November");
+  await expect(page.locator("#calrecords .ev")).toHaveText("Weight Rita");
+  const date = page.locator('#caldays [data-date="2026-11-05"]');
+  await expect(date.locator(".calendar-dots > span")).toHaveCount(1);
+  await date.click();
+  await expect(date).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#calrecords .ev")).toHaveText("Appetite Rita");
+  await page.locator("#calnext").click();
+  await expect(page.locator("#calmonth")).toHaveText("December");
+  await expect(page.locator("#calrecords")).toContainText("No saved records for this date.");
+  await page.locator("#calprev").click();
+  await expect(date.locator(".calendar-dots > span")).toHaveCount(1);
+  await page.locator("#savedbtn").click();
+  const sheet = page.locator("#savedsheet");
+  await expect(sheet.locator("#timeline .ev")).toHaveCount(2);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(page.locator(".rec-saved #timeline")).toHaveCount(1);
-  await expect(page.locator(".rec-saved #timeline .ev").first()).toBeVisible();
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await expect(page.locator("#savedsheet #timeline")).toHaveCount(1);
-  await page.click("#savedbtn");
-  await expect(page.locator("#savedsheet #timeline .ev").first()).toBeVisible();
+  await expect(sheet).toBeVisible();
+  await sheet.locator("[data-close]").click();
+  await expect(page.locator(".rec-saved .record-calendar")).toBeVisible();
+  await page.locator("#savedbtn").click();
+  await expect(sheet.locator("#timeline .ev")).toHaveCount(2);
 });

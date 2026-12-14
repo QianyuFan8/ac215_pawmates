@@ -115,10 +115,10 @@ async function resolvePending(page, text, choice) {
   await expect(card).toHaveCount(0);
 }
 
-/** The saved records for the open pet, loaded: the sheet on a phone or tablet, the page column on a desktop. */
+/** The saved records sheet for the open pet. */
 async function savedTimeline(page) {
   await openTab(page, "record");
-  if (await page.locator("#savedbtn").isVisible()) await page.click("#savedbtn");
+  await page.locator("#savedbtn").click();
   const tl = page.locator("#timeline");
   await expect(tl).not.toContainText("Loading");
   return tl;
@@ -154,7 +154,8 @@ test("a recorded observation is pending first, then confirmed, and survives a re
   await recordNote(page, note);
 
   // pending, and NOT yet in the saved records
-  await expect(pendingCard(page, note)).toContainText("Awaiting confirmation");
+  const card = pendingCard(page, note);
+  await expect(card.getByRole("button", { name: "Confirm", exact: true })).toBeVisible();
   let timeline = await savedTimeline(page);
   await expect(timeline.locator(".ev")).toHaveCount(0);
 
@@ -258,7 +259,7 @@ test("a note the agent asks about is saved once the question is answered", async
   const note = "She vomited the other day.";                   // no day: the agent asks which
   await recordNote(page, note);
   const card = pendingCard(page, note);
-  await expect(card).toContainText("Needs an answer");
+  await expect(card.getByRole("button", { name: "Answer", exact: true })).toBeVisible();
   await expect(card).toContainText("Which day");
 
   // the reply is the answer: it goes to the same entry (reply_to), and the event is saved, confirmed
@@ -270,7 +271,8 @@ test("a note the agent asks about is saved once the question is answered", async
   const timeline = await savedTimeline(page);
   await expect(timeline.locator(".ev")).toHaveCount(1);
   await expect(timeline.locator(".ev")).toContainText(/vomit/i);
-  await expect(timeline.locator(".ev.unc")).toHaveCount(0);   // a settled answer, not an uncertainty
+  const records = await apiAs(page, pet.users.Rita, "GET", `/pets/${pet.pet_id}/timeline`);
+  expect(records[0].uncertain_fields).toEqual([]);
 });
 
 // ------------------------------------------------------------------ 7: a note with nothing to record

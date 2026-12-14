@@ -209,8 +209,8 @@ sideways, that exactly one Settings control is offered, that resizing keeps the 
 full-height view opens as a panel on the right with the app dimmed behind it, and that a suggested Ask question
 fills the question box without sending it. Since the final UI round it also checks that switching caregiver at 1280 and 768 px opens Home with
 the new caregiver's pet and clears the previous screen and typed text, that refresh and resize keep the screen, that desktop Groups shows
-discovery and participation side by side, that desktop Record lists saved records inline and updates them after a
-confirmation, and that phones and tablets keep saved records in the panel. The phone layout itself is also exercised by every other spec in the
+discovery and participation side by side, that Record updates the calendar after confirmation, and that selecting a
+date filters records while the Saved records panel shows the full history at any width. The phone layout itself is also exercised by every other spec in the
 Pixel 7 project.
 
 ### Pet Care News tests

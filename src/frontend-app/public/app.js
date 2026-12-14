@@ -6,7 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
+        factLabel, evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -682,10 +682,10 @@ $("#joinbtn").onclick = () => busy($("#joinbtn"), "Joining", async () => {
 onEnter($("#joincode"), "#joinbtn");
 // ---------- add a pet / edit its details (one form, #petformsheet) ----------
 let CONDITIONS = null;
-async function renderConditions(checked = []) {
+async function renderConditionChoices() {
   try {
     CONDITIONS = CONDITIONS || await api("/api/conditions");
-    $("#pf_conds").innerHTML = CONDITIONS.map((c) => `<label><input type="checkbox" value="${esc(c.code)}" ${checked.includes(c.code) ? "checked" : ""}>${esc(c.name)}</label>`).join("");
+    $("#pf_conds").innerHTML = CONDITIONS.map((c) => `<label><input type="checkbox" value="${esc(c.code)}">${esc(c.name)}</label>`).join("");
   } catch (e) { $("#pf_conds").innerHTML = errBox(e); }
 }
 let editing = null;            // the pet being edited, or null when adding
@@ -705,7 +705,12 @@ function openPetForm(pet = null, back = "") {
   for (const o of [...sex.querySelectorAll("option.extra")]) sex.removeChild(o);
   if (pet?.sex && ![...sex.options].some((o) => o.value === pet.sex)) sex.insertAdjacentHTML("beforeend", `<option class="extra">${esc(pet.sex)}</option>`);
   sex.value = pet?.sex || "";
-  renderConditions((pet?.conditions || []).map((c) => c.code));
+  $("#pf_condchoices").classList.toggle("hidden", !!pet);
+  $("#pf_condedit").classList.toggle("hidden", !pet);
+  const conditionNames = $("#pf_condition_names");
+  conditionNames.defaultValue = (pet?.conditions || []).map((c) => c.name || c.code || c).join("\n");
+  conditionNames.value = conditionNames.defaultValue;
+  if (!pet) renderConditionChoices();
   $("#petformsheet").showModal();
   if (pet) $("#petformsheet").focus(); else $("#pf_name").focus();
 }
@@ -713,16 +718,19 @@ $("#petform").onsubmit = (e) => { e.preventDefault(); $("#pf_save").click(); };
 $("#pf_save").onclick = (e) => { e.preventDefault(); busy($("#pf_save"), editing ? "Saving" : "Adding", async () => {
   const name = $("#pf_name").value.trim(); if (!name) { toast("Give the pet a name."); $("#pf_name").focus(); return; }
   const body = { name, breed: $("#pf_breed").value.trim() || null, sex: $("#pf_sex").value || null,
-    birth_date: $("#pf_born").value || null, condition_codes: [...$$("#pf_conds input:checked")].map((x) => x.value),
+    birth_date: $("#pf_born").value || null,
     care_plan: $("#pf_plan").value.split("\n").map((x) => x.trim()).filter(Boolean) };
   try {
     if (editing) {
+      const conditionNames = $("#pf_condition_names");
+      if (conditionNames.value !== conditionNames.defaultValue) body.condition_names = conditionNames.value.split("\n");
       await api(`/api/pets/${encodeURIComponent(editing.pet_id)}`, { method: "PATCH", body: JSON.stringify(body) });
       $("#petformsheet").close();
       toast("Details saved.", "ok");
       loadHome();
       return;
     }
+    body.condition_codes = [...$$("#pf_conds input:checked")].map((x) => x.value);
     const r = await api("/api/pets", { method: "POST", body: JSON.stringify(body) });
     const photo = $("#pf_photo").files[0];
     if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (err) { toast(`${r.name} was added, but the photo was not: ${err.message}`); } }
@@ -933,7 +941,10 @@ function bindRoute(r) {
 
 const OPTION_LABEL = { confirm: "Confirm", discard: "Discard", keep_existing: "Keep existing", use_new: "Use new", mark_uncertain: "Mark uncertain" };
 async function loadPending() {
-  if (savedInline() && $("#record").classList.contains("active")) refreshTimeline();
+  if ($("#record").classList.contains("active")) {
+    loadCalendar();
+    if ($("#savedsheet").open) refreshTimeline();
+  }
   try {
     if (!PET) { $("#pending").innerHTML = `<div class="card empty">Add a pet or join one on Home to start recording.</div>`; return; }
     if (!$("#pending").children.length) $("#pending").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
@@ -942,17 +953,19 @@ async function loadPending() {
     ps.sort((a, b) => Number(Boolean(b.photos?.length)) - Number(Boolean(a.photos?.length)) || b.can_resolve - a.can_resolve);
     const edit = can("editor");
     $("#pending").innerHTML = ps.map((p) => {
-      const title = candTitle(p.candidate) || humanize(p.kind);
+      const title = humanize(p.candidate?.event_type) || humanize(p.kind);
       const opts = (p.options || []).slice().sort((a, b) => (b === "confirm") - (a === "confirm"));
       const actions = p.can_resolve ? opts.map((o) => `<button class="${o === "confirm" ? "" : "ghost"}" data-pid="${p.pending_id}" data-choice="${esc(o)}">${esc(OPTION_LABEL[o] || humanize(o))}</button>`).join("") : "";
       // "Correct" = a follow-up note with reply_to: the agent merges it into this entry (pipeline.process_message)
-      const fix = edit ? `<button class="ghost" data-fix="${esc(p.message_id)}" data-q="${esc(title)}">${p.kind === "clarify" ? "Answer" : "Correct"}</button>` : "";
+      const fix = edit ? `<button class="ghost" data-fix="${esc(p.message_id)}" data-q="${esc(candTitle(p.candidate) || title)}">${p.kind === "clarify" ? "Answer" : "Correct"}</button>` : "";
       return `<div class="card pend">
-        <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="title">${esc(title)}</span>
-          <span class="pill warn">${p.kind === "clarify" ? "Needs an answer" : "Awaiting confirmation"}</span></div>
+        <div class="pend-heading">
+          <div class="title">${esc(title)}</div>
+          ${p.submitted_at ? `<div class="submitted small muted">Submitted <time datetime="${esc(p.submitted_at)}">${esc(fmt(p.submitted_at))}</time></div>` : ""}
+        </div>
         <div class="quote"><b>${esc(p.author)}</b>: "${esc(p.transcript)}"</div>
         ${thumbs(p.photos)}
-        ${p.question ? `<div>${esc(p.question)}</div>` : p.candidate ? `<div>${attrs(p.candidate.attributes)}</div>` : ""}
+        ${p.question ? `<div>${esc(p.question)}</div>` : ""}
         ${p.can_resolve || fix ? `<div class="actions">${actions}${fix}</div>` : ""}
         ${p.can_resolve ? "" : `<div class="small muted" style="margin-top:6px">Waiting for ${esc(p.assignee_names?.join(" or ") || (p.author_id === ME.user.user_id ? "the owner" : p.author))}.</div>`}
       </div>`;
@@ -976,60 +989,243 @@ async function loadPending() {
   }
 }
 
-// saved records (confirmed events), newest first, grouped by day
+// Both views show the same saved record, including links to its original notes and photos.
+function savedRecord(e) {
+  const canManage = e.event_id && can("editor");
+  let actions = "";
+  if (canManage) {
+    const fields = Object.fromEntries(Object.entries(e.attributes || {}).filter(([key, value]) =>
+      ["string", "number", "boolean"].includes(typeof value) &&
+      !["change_lb", "change_pct"].includes(key) && !key.endsWith("_alternatives")));
+    const edit = { id: e.event_id, version: e.current_version, type: e.event_type,
+      start: e.occurred_start, certainty: e.time_certainty, fields };
+    actions = kebab(`<button type="button" data-edit-record="${esc(JSON.stringify(edit))}">Edit record</button>
+      <button type="button" class="danger" data-delete-record="${esc(e.event_id)}" data-version="${esc(e.current_version)}">Delete record</button>`);
+  }
+  return `<div class="ev">
+    <div class="ev-heading"><b>${esc(humanize(e.event_type))}</b>${actions}</div>
+    ${thumbs(e.photos)}
+    <div class="chips" style="margin-top:6px">${e.evidence.map((x) => { const rel = evidenceLabel(x.relation);
+      return `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}${rel ? `<span class="rel">· ${esc(rel)}</span>` : ""}</a>`; }).join("")}</div></div>`;
+}
+
+let recordEdit = null;
+const recordPath = (petId, id) => `/api/pets/${encodeURIComponent(petId)}/events/${encodeURIComponent(id)}`;
+function openRecordEdit(record) {
+  const start = record.start ? new Date(record.start) : null;
+  const dayInput = $("#recordedit_day"), timeInput = $("#recordedit_time");
+  dayInput.value = start ? calendarDayKey(start) : "";
+  timeInput.value = start && ["exact", "approx"].includes(record.certainty)
+    ? start.toTimeString().slice(0, 5) : "";
+  recordEdit = { ...record, petId: PET.pet_id, day: dayInput.value, time: timeInput.value };
+  $("#recordedit_title").textContent = `Edit ${humanize(record.type).toLowerCase()} record`;
+  $("#recordedit_fields").innerHTML = Object.entries(record.fields).map(([key, value], i) => {
+    const id = `recordedit_field_${i}`;
+    const field = `id="${id}" data-record-field="${esc(key)}"`;
+    let input;
+    if (typeof value === "boolean") {
+      input = `<select ${field}><option value="true"${value ? " selected" : ""}>Yes</option>
+        <option value="false"${value ? "" : " selected"}>No</option></select>`;
+    } else if (typeof value === "number") {
+      input = `<input ${field} type="number" step="any" value="${esc(value)}">`;
+    } else {
+      input = `<textarea ${field} rows="2">${esc(value)}</textarea>`;
+    }
+    return `<label class="field" for="${id}">${esc(factLabel(key))}</label>${input}`;
+  }).join("");
+  $("#recordedit").showModal();
+}
+$("#recordedit_form").onsubmit = (e) => {
+  e.preventDefault();
+  const record = recordEdit;
+  if (!record || record.petId !== PET?.pet_id) return;
+  busy($("#recordedit_save"), "Saving", async () => {
+    const day = $("#recordedit_day").value, time = $("#recordedit_time").value;
+    const body = { version: record.version };
+    if (day !== record.day || time !== record.time) {
+      const when = new Date(`${day}T${time || "12:00"}`);
+      if (!Number.isFinite(when.getTime()) || calendarDayKey(when) !== day ||
+          (time && when.toTimeString().slice(0, 5) !== time)) {
+        toast("Choose a valid date and time.");
+        return;
+      }
+      body.occurred_start = when.toISOString();
+      body.time_certainty = time ? "exact" : "day";
+    }
+    body.attributes = Object.fromEntries([...$$("#recordedit_fields [data-record-field]")].flatMap((input) => {
+      const key = input.dataset.recordField, old = record.fields[key];
+      const value = input.type === "number" ? (input.value ? input.valueAsNumber : null)
+        : typeof old === "boolean" ? input.value === "true" : input.value;
+      return (typeof old === "string" ? input.defaultValue : old) !== value ? [[key, value]] : [];
+    }));
+    try {
+      await api(recordPath(record.petId, record.id), { method: "PATCH", body: JSON.stringify(body) });
+      if (recordEdit === record) $("#recordedit").close();
+      toast("Record updated.", "ok");
+      if (record.petId === PET?.pet_id && $("#record").classList.contains("active")) loadPending();
+    } catch (e) {
+      toast(e.message);
+      if ([404, 409].includes(e.status) && record.petId === PET?.pet_id) loadPending();
+    }
+  });
+};
+document.addEventListener("click", async (e) => {
+  const edit = e.target.closest("[data-edit-record]");
+  const remove = e.target.closest("[data-delete-record]");
+  if ((!edit && !remove) || !can("editor")) return;
+  if (edit) { openRecordEdit(JSON.parse(edit.dataset.editRecord)); return; }
+  const petId = PET.pet_id;
+  if (!await askConfirm("Delete saved record?", "This removes the record from the saved list and calendar.", "Delete", true)) return;
+  try {
+    await api(`${recordPath(petId, remove.dataset.deleteRecord)}?version=${encodeURIComponent(remove.dataset.version)}`, { method: "DELETE" });
+    toast("Record deleted.", "ok");
+  } catch (e) { toast(e.message); }
+  if (petId === PET?.pet_id && $("#record").classList.contains("active")) loadPending();
+});
+
+// All saved records, newest first, grouped by day.
 let tlOffset = 0, tlSeq = 0;
 const TL_PAGE = 30;
-$("#savedbtn").onclick = () => { $("#timeline").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`; tlOffset = 0; $("#savedsheet").showModal(); loadTimeline(); };
+$("#savedbtn").onclick = () => { $("#savedsheet").showModal(); refreshTimeline(); };
 $("#moretl").onclick = () => busy($("#moretl"), "Loading", () => loadTimeline(true));
-async function loadTimeline(more = false, seq) {
+function refreshTimeline() {
+  tlOffset = 0;
+  ++tlSeq;
+  $("#moretl").classList.add("hidden");
+  $("#timeline").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
+  loadTimeline();
+}
+async function loadTimeline(more = false) {
+  const seq = tlSeq;
+  const petId = PET?.pet_id;
   if (!PET) { $("#timeline").innerHTML = `<div class="empty">No pet yet.</div>`; return; }
   try {
     const tl = await api(P(`/timeline?limit=${TL_PAGE}&offset=${tlOffset}`));
-    if (seq !== undefined && seq !== tlSeq) return;     // a newer refresh is on its way: keep its page count
+    if (seq !== tlSeq || petId !== PET?.pet_id) return;
     tlOffset += tl.length;
     const html = [];
     let last = more ? $("#timeline").dataset.last : "";
     for (const e of tl) {
       const d = new Date(e.occurred_start).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
       if (d !== last) { html.push(`<div class="daygroup"><h4>${esc(d)}</h4></div>`); last = d; }
-      const when = eventTime(e), note = uncertainNote(e);
-      const facts = eventFacts(e).map((f) => f.uncertain
-        ? `<span class="tag warn" title="Reports disagree">${esc(f.label)}: ${esc(f.value)}?</span>`
-        : `<span class="tag">${esc(f.label)}: ${esc(f.value)}</span>`).join("");
-      html.push(`<div class="ev ${note ? "unc" : ""}">
-        <b>${esc(humanize(e.event_type))}</b> <span class="muted small">${esc(when)}${e.current_version > 1 ? `${when ? " · " : ""}edited` : ""}</span><br>
-        ${facts} ${thumbs(e.photos)}
-        ${note ? `<div class="uncnote">${icon("info")}<span>${esc(note)}</span></div>` : ""}
-        <div class="chips" style="margin-top:6px">${e.evidence.map((x) => { const rel = evidenceLabel(x.relation);
-          return `<a class="chip cite" href="#" data-mid="${esc(x.message_id)}" data-rel="${esc(x.relation)}">${icon("doc")}${esc(x.author)}${rel ? `<span class="rel">· ${esc(rel)}</span>` : ""}</a>`; }).join("")}</div></div>`);
+      html.push(savedRecord(e));
     }
     $("#timeline").dataset.last = last;
     if (more) $("#timeline").insertAdjacentHTML("beforeend", html.join(""));
     else $("#timeline").innerHTML = html.join("") || `<div class="empty">No confirmed records yet.</div>`;
     $("#moretl").classList.toggle("hidden", tl.length < TL_PAGE);
   } catch (e) {
+    if (seq !== tlSeq || petId !== PET?.pet_id) return;
     if (more) { toast(e.message); return; }      // keep what is already listed
     $("#timeline").innerHTML = errBox(e, "retrytl");
-    $("#retrytl").onclick = () => { tlOffset = 0; loadTimeline(); };
+    $("#retrytl").onclick = refreshTimeline;
   }
 }
 
-// Desktop Record shows the saved records in their own column beside the recorder (index.html .rec-saved). There is
-// one #timeline: on desktops it is moved into that column, below that width back into the Saved records panel, so
-// the list, its renderer and its page count are never duplicated. It refreshes with the confirmations: on opening
-// Record, after a note, a confirmation or a correction, and on switching pets (all go through loadPending).
-const REC_WIDE = matchMedia("(min-width: 1024px)");
-const savedInline = () => REC_WIDE.matches;
-const tlParts = [$("#timeline"), $("#moretl").parentElement];
-function refreshTimeline() { tlOffset = 0; loadTimeline(false, ++tlSeq); }
-function placeSaved() {
-  const home = savedInline() ? $(".rec-saved-slot") : $("#savedsheet");
-  if (savedInline() && $("#savedsheet").open) $("#savedsheet").close();
-  for (const el of tlParts) if (el.parentElement !== home) home.append(el);
-  if (savedInline() && $("#record").classList.contains("active")) refreshTimeline();
+// Dates use the browser's local day boundaries, including days when the UTC offset changes.
+const calendarDateLabel = new Intl.DateTimeFormat([], { dateStyle: "full" });
+const calendarDayKey = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
+  String(date.getDate()).padStart(2, "0")].join("-");
+const calendarMonthOf = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
+const calendarWeekdays = Array.from({ length: 7 }, (_, i) =>
+  `<span class="calendar-weekday">${esc(new Date(2024, 0, 7 + i).toLocaleDateString([], { weekday: "short" }))}</span>`).join("");
+let calendarPet = null, calendarMonth = null, calendarDay = null, calendarSeq = 0;
+let calendarEvents = new Map();
+
+function calendarDates() {
+  const year = calendarMonth.getFullYear(), month = calendarMonth.getMonth();
+  const first = 1 - calendarMonth.getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const cells = Math.ceil((days - first + 1) / 7) * 7;
+  return Array.from({ length: cells }, (_, i) => new Date(year, month, first + i));
 }
-REC_WIDE.addEventListener("change", placeSaved);
-placeSaved();
+function renderCalendar() {
+  const days = calendarDates();
+  const focusedDay = $("#caldays").contains(document.activeElement) ? document.activeElement.dataset.date : null;
+  $("#calyear").textContent = calendarMonth.getFullYear();
+  $("#calmonth").textContent = calendarMonth.toLocaleDateString([], { month: "long" });
+  $("#calprev").disabled = $("#calnext").disabled = false;
+  const now = calendarDayKey(new Date());
+  $("#caldays").innerHTML = calendarWeekdays + days.map((date) => {
+    const key = calendarDayKey(date), count = calendarEvents.get(key)?.length || 0;
+    const label = `${calendarDateLabel.format(date)}${count ? `, ${count} saved ${count === 1 ? "record" : "records"}` : ""}`;
+    return `<button type="button" class="calendar-day${date.getMonth() === calendarMonth.getMonth() ? "" : " outside"}"
+      data-date="${key}" aria-label="${esc(label)}" aria-pressed="${key === calendarDay}"${key === now ? ' aria-current="date"' : ""}>
+      <span class="calendar-number">${date.getDate()}</span>
+      <span class="calendar-dots" aria-hidden="true">${"<span></span>".repeat(Math.min(count, 3))}</span>
+    </button>`;
+  }).join("");
+  if (focusedDay) $(`#caldays [data-date="${focusedDay}"]`)?.focus({ preventScroll: true });
+  const selected = days.find((date) => calendarDayKey(date) === calendarDay);
+  const records = calendarEvents.get(calendarDay) || [];
+  $("#calrecords").innerHTML = `<h3>${esc(calendarDateLabel.format(selected))}</h3>
+    ${records.length ? records.map(savedRecord).join("") : '<div class="empty">No saved records for this date.</div>'}`;
+}
+async function loadCalendar() {
+  const seq = ++calendarSeq;
+  const petId = PET?.pet_id;
+  if (calendarPet !== petId) {
+    calendarPet = petId;
+    calendarMonth = calendarDay = null;
+    calendarEvents = new Map();
+    $("#calyear").textContent = $("#calmonth").textContent = $("#caldays").innerHTML = "";
+    $("#calprev").disabled = $("#calnext").disabled = true;
+  }
+  if (!petId) { $("#calrecords").innerHTML = '<div class="empty">No pet yet.</div>'; return; }
+  const timelinePath = P("/timeline");
+  $("#calrecords").innerHTML = '<div class="empty"><span class="spin"></span>Loading...</div>';
+  try {
+    if (!calendarMonth) {
+      const [latest] = await api(`${timelinePath}?limit=1`);
+      if (seq !== calendarSeq || petId !== PET?.pet_id) return;
+      const date = latest ? new Date(latest.occurred_start) : new Date();
+      calendarMonth = calendarMonthOf(date);
+      calendarDay = calendarDayKey(date);
+    }
+    const days = calendarDates();
+    const last = days[days.length - 1];
+    const end = new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1);
+    const params = new URLSearchParams({ start: days[0].toISOString(), end: end.toISOString(), limit: 100 });
+    const events = new Map();
+    let page, offset = 0;
+    do {
+      params.set("offset", offset);
+      page = await api(`${timelinePath}?${params}`);
+      if (seq !== calendarSeq || petId !== PET?.pet_id) return;
+      for (const event of page) {
+        const key = calendarDayKey(new Date(event.occurred_start));
+        if (!events.has(key)) events.set(key, []);
+        events.get(key).push(event);
+      }
+      offset += page.length;
+    } while (page.length === 100);
+    calendarEvents = events;
+    renderCalendar();
+  } catch (e) {
+    if (seq !== calendarSeq || petId !== PET?.pet_id) return;
+    $("#calrecords").innerHTML = errBox(e, "retrycalendar");
+    $("#retrycalendar").onclick = loadCalendar;
+  }
+}
+function selectCalendarDate(date) {
+  const month = calendarMonthOf(date);
+  calendarDay = calendarDayKey(date);
+  if (month.getTime() !== calendarMonth.getTime()) {
+    calendarMonth = month;
+    renderCalendar();
+    loadCalendar();
+  } else {
+    renderCalendar();
+  }
+}
+$("#calprev").onclick = () => selectCalendarDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
+$("#calnext").onclick = () => selectCalendarDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
+$("#caldays").onclick = (e) => {
+  const key = e.target.closest("[data-date]")?.dataset.date;
+  if (!key) return;
+  selectCalendarDate(new Date(`${key}T00:00:00`));
+  $(`#caldays [data-date="${key}"]`)?.focus({ preventScroll: true });
+};
 
 // ---------- 03 visit report ----------
 // A report can only cover days that have happened, and the range has to run forwards.
