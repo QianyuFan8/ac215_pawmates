@@ -1,4 +1,4 @@
-# BetterPaws: containerized pipeline (Milestone 2)
+# BetterPaws: data pipelines and reproducibility
 
 **One command:** `docker compose up`. It builds 5 images (one per `src/` service),
 pulls 2 official images for the data stores, runs 7 pipeline jobs in order, and leaves 3 app services running.
@@ -16,7 +16,7 @@ knowledge_base/sources.csv + docs/*.md                     data/observations/cas
  [kb-embed-load]   embed (all-MiniLM-L6-v2) ──► ChromaDB care_kb      │      (data-processor image)
         │                                                            │
  [retrieval-demo]  3 queries ──► artifacts/retrieval/retrieval_examples.md   (rag-service image)
- [retrieval-eval]  32 labelled questions ──► artifacts/retrieval/eval.md       (rag-service image)
+ [retrieval-eval]  retrieval questions ──► artifacts/retrieval/eval.md       (rag-service image)
  [scope-eval]      24 labelled questions ──► artifacts/retrieval/scope_eval.md (rag-service image, no DB)
         │                                                            │
      (rag :8002 hybrid + rerank, /answer)  ◄──────── api :8000 ◄── [case-ingest] audio ► storage ► transcript ► agent ► Postgres
@@ -37,7 +37,7 @@ knowledge_base/sources.csv + docs/*.md                     data/observations/cas
 | 8 | `rag` | betterpaws-rag | service :8002 | ChromaDB | `POST /answer` cited answer, `GET /stats` |
 | 9 | `api` | betterpaws-api (`src/api-service`) | service :8000 | Postgres, storage, rag | REST API (`/docs`) |
 | 10 | `case-ingest` | betterpaws-api | job | FCKD case folder | Postgres rows, stored audio, `artifacts/case/*` |
-| 11 | `frontend` | betterpaws-frontend (`src/frontend-app`) | service :8080 | api | mobile web UI |
+| 11 | `frontend` | betterpaws-frontend (`src/frontend-app`) | service :8080 | api | responsive web UI |
 | – | `deployment` | betterpaws-deployment (`src/deployment`) | tool (profile `deploy`) | your gcloud login | VMs, bucket, registry (bash scripts) |
 
 Ordering uses `depends_on` with `service_completed_successfully` (jobs) and `service_healthy` (Postgres,
@@ -68,12 +68,12 @@ current code; unchanged layers come from the cache.
 ## 3. Run instructions
 
 ```bash
-git clone -b milestone2 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+git clone -b main https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
 cp .env.example .env        # defaults run everything offline (local storage, gold transcripts, no LLM)
 docker compose up           # ONE command: build images + whole pipeline, then the app stays up (Ctrl-C stops it)
 ```
 
-The pipeline is finished when the 7 jobs have exited with code 0 (`docker compose ps -a`). Each job writes its
+The pipeline is finished when the one-shot jobs have exited with code 0 (`docker compose ps -a`). Each job writes its
 own log to `artifacts/logs/<job>.log`; to save one file with everything:
 `docker compose ps -a > artifacts/logs/run.log && docker compose logs --no-color --timestamps >> artifacts/logs/run.log`.
 
@@ -90,7 +90,7 @@ own log to `artifacts/logs/<job>.log`; to save one file with everything:
 `.env` switches: `STORAGE_BACKEND=gcs` (shared bucket) or `local`; `SEED_USE_ASR=1` makes case-ingest
 transcribe the 12 WAVs with Google Speech-to-Text instead of using gold transcripts; `LLM_API_KEY=adc` turns on
 Gemini (Vertex AI, using the VM's service account, no API key) for event extraction and RAG answers
-(empty = rule-based extractor + extractive answers). Our milestone run on the VM (2026-10-21) had all three on:
+(empty = rule-based extractor + extractive answers). The archived VM run (2026-10-21) had all three on:
 `STORAGE_BACKEND=gcs`, `STT_BACKEND=google`, `SEED_USE_ASR=1`, `LLM_API_KEY=adc`.
 
 ## 4. Data versioning
@@ -98,12 +98,12 @@ Gemini (Vertex AI, using the VM's service account, no API key) for event extract
 Every dataset has a **content-addressed snapshot ID**: sha256 over (relative path, file sha256) of all its
 files. The same files give the same ID on every machine, and any edit gives a new one.
 
-| Dataset | Path | Snapshot ID (current) | Used by |
+| Dataset | Path | Reference snapshot ID | Used by |
 |---|---|---|---|
 | care_kb | `knowledge_base/docs` (32 files) | `kb-3f6ea74b4d7f` | data-collector → data-processor (kb-preprocess → kb-embed-load) → rag-service (rag, retrieval-demo, retrieval-eval) |
-| rag_eval | `knowledge_base/eval` (2 files, 32 + 24 questions) | `eval-ea1f4b5758c0` | rag-service: retrieval-eval, scope-eval |
+| rag_eval | `knowledge_base/eval` (2 files, see current version manifest) | `eval-ea1f4b5758c0` | rag-service: retrieval-eval, scope-eval |
 | case01 | `data/observations/case01` (20 files) | `case-9c90e781a4ec` | api-service: case-ingest, `tools/evaluate_case.py`, `tools/asr_wer_eval.py` |
-| case02–case10 (Milestone 3) | `data/observations/caseNN` (voice notes + gold, one disease each) | one `case-…` ID each, see `data/VERSIONS.json` | case-ingest (`SEED_CASE=<case>`), `tools/evaluate_case.py`, `tools/validate_case.py` |
+| case02–case10 | `data/observations/caseNN` (voice notes + gold, one disease each) | one `case-…` ID each, see `data/VERSIONS.json` | case-ingest (`SEED_CASE=<case>`), `tools/evaluate_case.py`, `tools/validate_case.py` |
 
 * `data/VERSIONS.json` (written by `python3 tools/data_version.py`) records the IDs, per-file hashes and consumers. CI fails
   if data changes without updating it (`python tools/data_version.py --check`).
@@ -121,7 +121,10 @@ files. The same files give the same ID on every machine, and any edit gives a ne
   move `data/observations` to DVC with remote `gs://ac215-project-509923-betterpaws/dvc`; the snapshot IDs stay as
   the cross-check.
 
-## 5. RAG pipeline
+## 5. RAG pipeline and archived experiments
+
+The example outputs and experimental tables below are retained as historical reproducibility evidence, not current production evaluation. The current curated library has 32 documents, 223 chunks and 42 retrieval evaluation questions according to the repository README at the December 13 release. Consult `data/VERSIONS.json` for authoritative current hashes and [workflow results](src/workflow/RAG_RESULTS.md) for the expanded retrieval evaluation. The live scope guard includes the approved classifier; the older rule-only results are not its current scores.
+
 
 | Stage | Where | Details |
 |---|---|---|
@@ -170,7 +173,7 @@ flavoured water and water fountains" sentence of the CKD passage, which the extr
 it ranks sentences only by words shared with the question. The first passage (which cats benefit from drinking
 more) is not cited, so it is not returned, and the citations are renumbered from [1].
 
-### Retrieval experiments (step `retrieval-eval`)
+### Archived retrieval experiments (step `retrieval-eval`)
 
 32 questions labelled with the documents that answer them (`knowledge_base/eval/retrieval_gold.jsonl`): 20 in
 owner wording ("paraphrase") and 12 with exact clinical terms ("keyword": SDMA, IRIS, mirtazapine, lilies…).
@@ -203,7 +206,7 @@ What we learned and what we do next:
   and a larger reranker (e.g. bge-reranker-base, ONNX), add owner-language synonyms to section text, and
   evaluate the generated answers (faithfulness to the cited passages), not only retrieval.
 
-### Scope guard experiments (step `scope-eval`)
+### Archived rule-only scope guard experiments (step `scope-eval`)
 
 Before anything is retrieved, a rule-based guard decides whether we may answer at all: dosing, diagnosis,
 treatment changes and emergencies are refused. The guard matters more than it looks, because it runs
@@ -236,7 +239,7 @@ Next iteration: the guard is still a word-matching rule, so a question phrased e
 have not listed will pass. Growing the medication lexicon from the knowledge base itself, rather than by
 hand, is the obvious next step, and the labelled set is where that gets measured.
 
-## 6. Sample input → output artifact (case pipeline)
+## 6. Archived sample input → output artifact (case pipeline)
 
 Input: 12 voice notes `data/observations/case01/audio/m01–m12.wav` + `pet_profile.json`.
 Output: `artifacts/case/visit_report.pdf` (evidence-linked visit report, Sep 21 – Oct 1), plus
@@ -255,35 +258,9 @@ Log excerpt from [docs/sample_run_vm/logs/case-ingest.log](docs/sample_run_vm/lo
 [case-ingest] INFO events in DB=9  visit report -> gs://ac215-project-509923-betterpaws/reports/pets/p_mimi/rp_b21cecdc.pdf (+ artifacts/case/visit_report.pdf)
 ```
 
-## 7. App skeleton (mock-up)
 
-`http://localhost:8080`: five tabs that call the real back end, matching the Milestone 1 mock-up
-([docs/screenshots/mockup.png](docs/screenshots/mockup.png)): Home (pet profile + versioned timeline),
-Record (hold-to-record or type, then confirm/clarify), Report (preview with `[m01]` citations that play the
-voice note, then export PDF), Ask (cited RAG answers), Groups / Newsletter.
+## 7. Current cloud workflows and deployment
 
-| Screen | What the back end does | Screenshot |
-|---|---|---|
-| Record | agent extracts the event, finds the time is ambiguous, asks back | [04_app_record.png](docs/screenshots/04_app_record.png) |
-| Report | builds the visit report from Postgres; every line cites its voice notes | [05_app_report.png](docs/screenshots/05_app_report.png) |
-| Ask | rag: hybrid retrieval + rerank → cited answer | [06_app_ask.png](docs/screenshots/06_app_ask.png) |
-| Groups | recommends support groups from the pet's conditions | [07_app_groups.png](docs/screenshots/07_app_groups.png) |
-| Newsletter | ZIP → town (zippopotam.us) → Google News RSS for adoption events, shelters, cats (last 30 days); the searches take turns so each contributes, repeats removed, 30 items, cached 6 h. Google News has no location filter, so the radius sets the search area: 5 mi = town name required, 10 mi = town + state, 25 mi = plus state-wide | [08_app_newsletter.png](docs/screenshots/08_app_newsletter.png) |
+The scope-classifier workflow runs prepare, train and evaluate. GitHub Actions retrains on relevant dataset or code changes and publishes approved artifacts on main, then deploys them through the GKE pipeline. The independent Vertex AI workflows reproduce training and retrieval experiments. The retrieval pipeline builds and evaluates an index without publishing it to production.
 
-**Changes since Milestone 1:** single user at first; roles came later, and photos are now attachments to a
-note (evidence in the timeline, report and PDF; not read by the model). Speech-to-text runs on Google Speech-to-Text instead of a self-hosted model; Whisper is kept
-as an offline WER baseline. Audio, PDFs and KB sources live in one Cloud Storage bucket (`STORAGE_BACKEND=gcs`,
-used in the milestone run). The LLM is Gemini on Vertex AI, reached with the VM's own
-identity instead of an API key, because our Google Cloud organization does not allow API keys. The
-reconciliation decisions are now explicit and testable (new / duplicate / supplement / correction /
-conflict / clarify), and every report sentence must cite a message id.
-
-## 8. Evidence checklist for the submission
-
-- [x] Screenshot: VM running in Compute Engine: [01_vm_instances.png](docs/screenshots/01_vm_instances.png)
-- [x] Screenshot: `docker compose ps -a` (7 jobs `Exited (0)`, 5 services `Up`): [02_docker_compose_ps.png](docs/screenshots/02_docker_compose_ps.png)
-- [x] Screenshot: `docker images` (5 built + 2 official): [03_docker_images.png](docs/screenshots/03_docker_images.png)
-- [x] Logs, container status, image list and outputs of the VM run: [docs/sample_run_vm/](docs/sample_run_vm/)
-- [x] End-to-end retrieval example: [retrieval_examples.md](docs/sample_run_vm/retrieval/retrieval_examples.md) + §5 above
-- [x] Sample input → output artifact: [visit_report.pdf](docs/sample_run_vm/case/visit_report.pdf)
-- [x] Mock-up: [mockup.png](docs/screenshots/mockup.png); app skeleton screenshots: §7 above
+See [model-training instructions](src/model-training/README.md), [Vertex AI workflow guide](src/workflow/README.md), [Kubernetes deployment](DEPLOY_K8S.md) and [current application usage](README.md#usage).

@@ -33,7 +33,8 @@ test("manage access sheet lists the caregivers and the role legend", async ({ pa
 
 test("saved records: the seeded timeline, grouped by day", async ({ page }) => {
   await openTab(page, "record");
-  await page.click("#savedbtn");
+  // phones and tablets open them from "View saved records"; desktops show them beside the recorder
+  if (await page.locator("#savedbtn").isVisible()) await page.click("#savedbtn");
   await expect(page.locator("#timeline .ev").first()).toBeVisible();
   await expect(page.locator("#timeline .daygroup").first()).toBeVisible();
 });

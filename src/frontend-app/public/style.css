@@ -605,17 +605,35 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .home-side h3.sect { margin-top:16px; }
 
   /* Record: recording on the left, what waits for confirmation on the right */
-  #record.tab.active { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start; }
-  #record > .hdr { grid-column:1 / -1; }
+  /* Record: recording and what waits for confirmation on the left; the saved records beside them, on the right.
+     The right column spans every row, and the last row is 1fr, so a long history never opens gaps on the left. */
+  #record.tab.active { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start;
+    grid-template-rows:auto auto auto 1fr; }
+  #record > .hdr { grid-column:1 / -1; grid-row:1; }
+  #record > .rec-main { grid-column:1; grid-row:2; }
+  #record > .rec-side { grid-column:1; grid-row:3; }
+  #record > .rec-saved { display:block; grid-column:2; grid-row:2 / 5; }
   .rec-main { background:var(--card); border:1px solid var(--line); border-radius:var(--r-card); padding:18px 22px 22px; box-shadow:var(--shadow); }
-  .rec-side > .secthead { margin-top:2px; }
+  .rec-side > .secthead { margin-top:20px; }
+  .rec-saved > .secthead { margin-top:2px; }
+  #record #savedbtn { display:none; }            /* the records are on the page itself */
 
   /* Ask: the conversations button says what it opens */
   #convbtn { width:auto; padding:0 14px 0 10px; gap:6px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
   #convbtn::after { content:"Conversations"; font-size:14px; font-weight:700; }
 
   /* Groups: recommended and yours beside the full list */
-  .grp-cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start; }
+  /* Groups: finding groups on the left (search, recommended, more groups); taking part on the right (your groups and
+     the open discussion). The DOM keeps the phone's order; the right-hand block spans every row, the last being 1fr,
+     so a long discussion never pushes the discovery lists apart. */
+  #grp { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start;
+    grid-template-rows:repeat(5, auto) 1fr; }
+  #grp > :not(.grp-part) { grid-column:1; }
+  #grp > .grp-part { grid-column:2; grid-row:1 / 7; }
+  #grp > .search { max-width:none; }
+  #grp > .grp-part > h3.sect:first-child { margin-top:0; }
+  #gchat.hidden + .gchat-empty.wide-only { display:flex; flex-direction:column; align-items:center; gap:8px; padding:24px 20px; }
+  .gchat-empty svg { width:30px; height:30px; color:var(--primary); }
 
   /* sign in: a product page. A brand header across the top; the message and the two ways in beside the artwork;
      then what BetterPaws does. The two wrappers step aside (display:contents) so their children share one grid -
@@ -683,8 +701,8 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .navwho .nw b { font-size:14px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .navwho .nw span { font-size:12px; color:var(--muted); }
 
-  /* Record: the recording panel stays in view while the confirmations scroll (app.js adds .stick only when it fits) */
-  .rec-main.stick { position:sticky; top:88px; }
+  /* Record: on desktops tall enough for it, the saved records scroll on their own beside the recorder, under their
+     heading; on a shorter laptop screen they scroll with the page instead, so nothing scrolls inside a small box */
 
   /* Home: the pet and what to do next on the left; the care team, then managing it, on the right */
   .home-main > h3.sect { margin:22px 2px 10px; }
@@ -694,3 +712,11 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .home-side > #teamwrap > h3.sect { margin-top:0; }
   .home-side > #accessbtn { order:2; margin-top:12px; }
 }
+@media (min-width:1024px) and (min-height:800px) {
+  #record > .rec-saved { position:sticky; top:88px; max-height:calc(100dvh - 88px - 24px); overflow-y:auto;
+    overscroll-behavior:contain; scrollbar-width:thin; padding-right:4px; }
+  #record > .rec-saved > .secthead { position:sticky; top:0; z-index:2; background:var(--surface); margin:0; padding:2px 0 8px; }
+}
+/* the saved-records column is for desktops; below that width the records stay behind "View saved records" */
+.rec-saved { display:none; }
+@media (min-width:1024px) { #record > .rec-saved { display:block; } }

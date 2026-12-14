@@ -107,6 +107,10 @@
     <div id="pending"></div>
     <button id="savedbtn" class="rowbtn white" style="margin-top:12px"><span data-icon="doc"></span><span class="grow">View saved records</span><span data-icon="chevR"></span></button>
     </div>
+    <section class="rec-saved" aria-label="Saved records">
+      <div class="secthead"><h3>Saved records</h3></div>
+      <div class="rec-saved-slot"></div>
+    </section>
   </section>
 
   <!-- 03 Visit Report -->
@@ -150,13 +154,15 @@
     <div class="seg" role="tablist"><button data-sub="grp" class="on" role="tab">Group</button><button data-sub="news" role="tab">Newsletter</button></div>
     <div id="grp">
       <div class="search"><span data-icon="search"></span><input id="gsearch" placeholder="Search groups" aria-label="Search groups"></div>
-      <div class="grp-cols"><div class="grp-a">
       <h3 class="sect">Recommended for you</h3><div id="grec" class="card list"></div>
-      <h3 class="sect">Your groups</h3><div id="gmine" class="card list"></div>
-      </div><div class="grp-b">
-      <div id="gchat" class="card gchat hidden"></div>
+      <!-- taking part: the groups you belong to and the open discussion (the right column on desktops) -->
+      <div class="grp-part">
+        <h3 class="sect">Your groups</h3><div id="gmine" class="card list"></div>
+        <div id="gchat" class="card gchat hidden"></div>
+        <div class="card empty gchat-empty wide-only"><span data-icon="chat"></span>
+          <div>Open a group to read its discussion. Groups you have not joined can be previewed before you join.</div></div>
+      </div>
       <h3 class="sect">More groups</h3><div id="glist" class="card list"></div>
-      </div></div>
     </div>
     <div id="news" class="hidden">
       <div class="ziprow">

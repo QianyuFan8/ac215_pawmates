@@ -74,7 +74,8 @@ const openTab = async (page, name) => {
  * Switch demo caregiver. The switcher is in the settings sheet, opened from the gear on Home (phone) or the
  * sidebar's Settings (tablet, desktop).
  * app.js answers the change with location.reload(), so this waits for the page to be the new caregiver's.
- * The open pet is remembered, so the page comes back on the same pet if the new caregiver has it.
+ * Like any account change it opens Home on the new caregiver's own first pet (nothing carries over from the last
+ * caregiver), so a test that continues on a shared pet opens it with openPet().
  */
 async function signInAs(page, displayName) {
   await openTab(page, "home");
@@ -114,10 +115,10 @@ async function resolvePending(page, text, choice) {
   await expect(card).toHaveCount(0);
 }
 
-/** The saved-records sheet for the open pet, loaded. */
+/** The saved records for the open pet, loaded: the sheet on a phone or tablet, the page column on a desktop. */
 async function savedTimeline(page) {
   await openTab(page, "record");
-  await page.click("#savedbtn");
+  if (await page.locator("#savedbtn").isVisible()) await page.click("#savedbtn");
   const tl = page.locator("#timeline");
   await expect(tl).not.toContainText("Loading");
   return tl;
@@ -222,6 +223,7 @@ test("a second caregiver sees the first caregiver's confirmed record, still attr
   await expect(timeline.locator(".ev .chip.cite")).toContainText("Rita");   // provenance of the original note
 
   await signInAs(page, "Dan");
+  await openPet(page, pet);
   await expect(page.locator("#profile b").first()).toHaveText(pet.name);
   timeline = await savedTimeline(page);
   await expect(timeline.locator(".ev")).toHaveCount(1);
@@ -238,6 +240,7 @@ test("a repeat of the same episode is related to the first event rather than sav
 
   // the same episode again, from another caregiver: the agent must relate it to the existing event
   await signInAs(page, "Dan");
+  await openPet(page, pet);
   await recordNote(page, note);
   await expect(page.locator("#agentout .tag").first()).not.toHaveText("Saved");   // "Saved" = a new event
 

@@ -1,6 +1,6 @@
 # Deploy to Kubernetes (GKE Autopilot, Pulumi)
 
-Milestone 5 runs BetterPaws on a GKE Autopilot cluster, created and updated by a Pulumi program:
+BetterPaws runs on a GKE Autopilot cluster, created and updated by a Pulumi program:
 [`src/deployment/k8s/infra.py`](src/deployment/k8s/infra.py). It uses the same images, the same Cloud SQL
 database, the same runtime service accounts and the same Secret Manager secrets as the Cloud Run deployment in
 [DEPLOY.md](DEPLOY.md). Only the platform changes.
@@ -11,10 +11,10 @@ database, the same runtime service accounts and the same Secret Manager secrets 
 |---|---|
 | URL | https://betterpaws.duckdns.org (static IP `betterpaws-ip`, 34.110.197.213; the first address, https://34.110.197.213.sslip.io, still works) |
 | Cluster | `betterpaws`, GKE Autopilot, us-central1, Kubernetes 1.36 |
-| Images | First deployment: `24d81c7` (main), built on the team VM with `deploy_cloudrun.sh build`. Since then CD builds and deploys every merge to main ([below](#continuous-deployment)); at the time of writing `b90bca0`, with scope classifier `20261213-b90bca0` |
+| Images | First deployment: `24d81c7` (main), built on the team VM with `deploy_cloudrun.sh build`. Since then CD builds and deploys every merge to main ([below](#continuous-deployment)); the verified December 13 release was `156c3f5` across all four deployments, with approved scope classifier `20261213-b90bca0` |
 | First `up` | 29 resources created in 8 min 34 s. The certificate was Active 16 minutes later. |
 | Database | Shared Cloud SQL `betterpaws-pg`. The `db-check-24d81c7` Job reported "up to date" (001–006); 005 and 006 were applied on 2026-12-12 with the Cloud Run update. Backup `1797186668953` was taken before this deployment. |
-| Smoke test | `k8s.sh smoke`: all 7 checks passed (page, auth config, 401 without sign-in, demo sign-in, me, groups, Ask) |
+| Smoke test | [Release run 49214604078](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/49214604078): all 7 checks passed (page, auth config, 401 without sign-in, demo sign-in, me, groups, Ask) |
 | Manual scaling | api 1 → 3 pods, ready in 31 s, then back to 1 in 5 s; every public request answered 200 throughout ([below](#scaling-demo-2026-12-13)) |
 
 ## What runs where

@@ -81,9 +81,8 @@ test("on wide screens a page opens as a panel beside the app, with the app dimme
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator("#profile .profile")).toBeVisible();
-  await page.locator('nav button[data-tab="record"]').click();
-  await page.click("#savedbtn");
-  const sheet = page.locator("#savedsheet");
+  await page.click("#accessbtn");                                           // Manage Access, a full-height page
+  const sheet = page.locator("#accesssheet");
   await expect(sheet).toBeVisible();
   // measured once its slide-in has finished (it enters from 28px to the right)
   const rightEdge = async () => { const b = await sheet.boundingBox(); return Math.round(b.x + b.width); };
@@ -109,4 +108,123 @@ test("wide screens: a suggested question fills the question box for review, and 
   await page.setViewportSize({ width: 390, height: 844 });                  // phones: the sentence only, as before
   await expect(page.locator("#askempty .asksug")).toBeHidden();
   await expect(page.locator("#askempty")).toBeVisible();
+});
+
+// ------------------------------------------------------------------ account changes open Home
+const stored = (page) => page.evaluate(() => ({ tab: localStorage.getItem("betterpaws.tab"),
+  pet: localStorage.getItem("betterpaws.pet"), conv: localStorage.getItem("betterpaws.conv") }));
+
+for (const [w, h] of [[1280, 800], [768, 1024]]) {
+  test(`${w}px: switching caregiver from another screen opens Home, with nothing left from the last caregiver`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto("/");
+    await expect(page.locator("#profile .profile")).toBeVisible();
+    // Rita has Pepper open, a conversation and half a note typed on Record
+    const pepper = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((m) => m.pets.find((p) => p.name === "Pepper").pet_id));
+    await page.evaluate((id) => { localStorage.setItem("betterpaws.pet", id); localStorage.setItem("betterpaws.conv", "c_stale"); }, pepper);
+    await page.locator('nav button[data-tab="record"]').click();
+    await page.fill("#typed", "half a note from Rita");
+    await page.locator("#navsettings").click();                            // the rail's or sidebar's Settings
+    await page.locator("#usersel").selectOption({ label: "Mia" });
+    await expect(page.locator("#profile")).toContainText("Mia");
+    await expect(page.locator('nav button[data-tab="home"]')).toHaveClass(/\bon\b/);
+    await expect(page.locator("#home")).toBeVisible();
+    const s = await stored(page);
+    expect(s.pet, "Rita's open pet is not carried over").toBeNull();
+    expect(s.conv, "Rita's conversation is not carried over").toBeNull();
+    await expect(page.locator("#typed")).toHaveValue("");
+    // Mia sees her own pet, not Rita's Pepper (Mia is not one of Pepper's caregivers)
+    await expect(page.locator("#profile .pname").first()).not.toHaveText("Pepper");
+  });
+}
+
+test("a refresh and a resize keep the open screen; only an account change resets it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.locator("#profile .profile")).toBeVisible();
+  await page.locator('nav button[data-tab="report"]').click();
+  await page.reload();
+  await expect(page.locator('nav button[data-tab="report"]')).toHaveClass(/\bon\b/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("#report")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator('nav button[data-tab="report"]')).toHaveClass(/\bon\b/);
+});
+
+// ------------------------------------------------------------------ desktop Groups: discovery | taking part
+test("desktop Groups: finding groups on the left, your groups and the open discussion on the right", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("#profile .profile")).toBeVisible();
+  await page.locator('nav button[data-tab="groups"]').click();
+  await expect(page.locator("#glist [data-view]").first()).toBeVisible();
+  const x = async (sel) => (await page.locator(sel).boundingBox()).x;
+  const left = await x("#grp > .search");
+  expect(await x("#grec")).toBe(left);
+  expect(await x("#glist")).toBe(left);
+  expect(await x("#gmine")).toBeGreaterThan(left + 200);                     // the right-hand column
+  await expect(page.locator(".gchat-empty")).toBeVisible();                   // nothing open yet
+  // preview a group you have not joined: it opens on the right, the lists stay where they are
+  await page.locator("#glist [data-view]").first().click();
+  await expect(page.locator("#gchat #gmsgs")).toBeVisible();                // the preview has loaded
+  expect(await x("#gchat")).toBe(await x("#gmine"));
+  await expect(page.locator(".gchat-empty")).toBeHidden();
+  await expect(page.locator("#glist [data-view]").first()).toBeVisible();
+  // join from Recommended: it moves to Your groups and its discussion opens; leave again to restore the seed
+  const name = (await page.locator("#grec .li .name").first().textContent()).trim();
+  await page.locator("#grec [data-join]").first().click();
+  await expect(page.locator("#gmine")).toContainText(name);
+  await expect(page.locator("#gchat")).toContainText(name);
+  const mine = page.locator("#gmine .li", { hasText: name });
+  await mine.locator("[data-menu]").click();
+  await mine.locator("[data-leave]").click();
+  await page.locator("#confirmdlg button[value=yes]").click();
+  await expect(page.locator("#gmine")).not.toContainText(name);
+});
+
+// ------------------------------------------------------------------ desktop Record: the saved records on the page
+test("desktop Record: the saved records sit beside the recorder and follow confirmations and pet switches", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("#profile .profile")).toBeVisible();
+  // a pet of its own, so nothing recorded by other tests can turn this note into a duplicate
+  const pet = await page.evaluate(() => fetch("/api/pets", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `Zz layout ${Date.now().toString(36)}`, species: "cat" }) }).then((r) => r.json()));
+  await page.evaluate((id) => localStorage.setItem("betterpaws.pet", id), pet.pet_id);
+  await page.goto("/");
+  await expect(page.locator("#profile .pname").first()).toHaveText(pet.name);
+  await page.locator('nav button[data-tab="record"]').click();
+  const tl = page.locator(".rec-saved #timeline");                          // the one timeline, in the page column
+  await expect(tl).toContainText("No confirmed records yet.");
+  await expect(page.locator("#savedbtn")).toBeHidden();
+  await expect(page.locator("#timeline")).toHaveCount(1);
+  // a confirmed note appears in the history without opening anything
+  const before = await tl.locator(".ev").count();
+  const mark = `e2e${Date.now().toString(36)}`;
+  await page.fill("#typed", `She vomited a hairball this morning ${mark}`);
+  await page.click("#sendtext");
+  const card = page.locator("#pending .card", { hasText: mark });
+  await expect(card).toBeVisible();
+  await card.locator('button[data-choice="confirm"]').click();
+  await expect(tl.locator(".ev")).toHaveCount(before + 1);
+  // another pet: the history follows (Mimi's seeded records replace this pet's one)
+  await page.locator("#petsel2").selectOption({ label: "Mimi" });
+  await expect(page.locator("#petpickname")).toHaveText("Mimi");
+  await expect.poll(() => tl.locator(".ev").count()).toBeGreaterThan(1);      // the new pet had exactly one
+});
+
+test("phones and tablets keep Saved records behind its button; resizing moves the one list between both places", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("#profile .profile")).toBeVisible();
+  await page.locator('nav button[data-tab="record"]').click();
+  await expect(page.locator("#savedbtn")).toBeVisible();
+  await expect(page.locator("#savedsheet #timeline")).toHaveCount(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.locator(".rec-saved #timeline")).toHaveCount(1);
+  await expect(page.locator(".rec-saved #timeline .ev").first()).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.locator("#savedsheet #timeline")).toHaveCount(1);
+  await page.click("#savedbtn");
+  await expect(page.locator("#savedsheet #timeline .ev").first()).toBeVisible();
 });
