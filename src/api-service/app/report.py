@@ -150,12 +150,50 @@ time and details, then a list of uncertainties. Do not repeat those: no single-e
 contents, readings) and no restating of the uncertainties. Instead describe the PATTERN over the observation period:
 when observations clustered, what improved or worsened over time, and which changes happened around the same time.
 The first line gives the pet's profile: refer to the pet by its name, with pronouns that match its sex.
+Describe what was RECORDED, never the pet's health on days without records: a day with no notes is a day nobody wrote
+anything down, not a day without symptoms. Write "no vomiting was recorded before Dec 12", never "she had no vomiting" or
+"she went without symptoms".
 Use ONLY the facts given. Every sentence must cite the bracketed message ids that support it, placed before the final
 period, e.g. "Mimi's vomiting was reported only in the first two days [m01][m05]." Plain sentences only: no Markdown,
 no bullet lists, no counts (the report already has them). Do not diagnose, interpret lab values, or recommend
 treatment. 2-4 sentences."""
 
 CITE = r"\[(m[\w-]+)\]"
+CITE_RUN = r"(?:\[m[\w-]+\])+"          # adjacent markers: [msg_a][msg_b]
+
+
+def citation_order(md: str, messages: list[dict]) -> list[str]:
+    """The report's citation numbers, as a list: note N is order[N - 1].
+
+    A caregiver note gets the next number the first time the report cites it, reading top to bottom (summary,
+    observations, uncertainties); notes in the evidence that the text never cites follow, in the order written.
+    Only this report's own notes are numbered - an id that is not among its messages never gets a number, so a
+    citation cannot point at evidence the report does not carry. The API returns this list (`citations`) and the
+    PDF is rendered from it, so the in-app report and the PDF always agree."""
+    known = [m["message_id"] for m in messages]
+    known_set, order = set(known), []
+    for mid in re.findall(CITE, md):
+        if mid in known_set and mid not in order:
+            order.append(mid)
+    return order + [m for m in known if m not in order]
+
+
+def number_citations(text: str, order: list[str], link: bool = False) -> str:
+    """[msg_a][msg_b] -> [1, 2]. One bracket per run of adjacent markers, each note once, in ascending order.
+    An id outside `order` is dropped rather than shown raw or given a number; a run left empty disappears.
+    link=True makes each number a jump to its entry in the PDF's Evidence section (ReportLab markup)."""
+    num = {m: i + 1 for i, m in enumerate(order)}
+
+    def run(mt: re.Match) -> str:
+        ns = sorted({num[i] for i in re.findall(CITE, mt.group(0)) if i in num})
+        if not ns:
+            return ""
+        if link:
+            return "[" + ", ".join(f'<link href="#{order[n - 1]}" color="#2a7f62">{n}</link>' for n in ns) + "]"
+        return "[" + ", ".join(str(n) for n in ns) + "]"
+
+    out = re.sub(CITE_RUN, run, text)
+    return re.sub(r"[ \t]+([.,;:!?])", r"\1", out) if out != text else out
 
 
 def pet_profile(pet: dict, on: date) -> str:
@@ -239,36 +277,41 @@ def build(pet_id: str, start: date, end: date) -> dict:
     summary = count_summary(d, start, end) + (f"\n\n{trend}" if trend else " See itemized evidence below.")
     md = (f"# Visit report: {d['pet']['name']}\n{start:%b %-d} - {end:%b %-d, %Y} - generated {datetime.now(config.TZ):%Y-%m-%d %H:%M}\n\n"
           f"## Summary\n{summary}\n\n{facts}\n\n_Caregiver-reported observations; not a diagnosis. "
-          f"Bracketed ids link to the original voice notes._")
+          f"Numbers in brackets refer to the caregiver notes behind each line._")
     rid = "rp_" + uuid.uuid4().hex[:8]
-    pdf = render_pdf(md, d["messages"], d["photos"])
+    # the markdown keeps the internal ids (the evidence links need them); `citations` numbers them, once
+    order = citation_order(md, d["messages"])
+    pdf = render_pdf(md, d["messages"], d["photos"], order)
     photo_ids = {m: [p["image_id"] for p in ps] for m, ps in d["photos"].items()}
     key = f"reports/pets/{pet_id}/{rid}.pdf"
     storage.put_bytes(config.GCS_BUCKET_FILES, key, pdf, "application/pdf")
     q("""INSERT INTO reports(report_id, pet_id, period_start, period_end, summary_md, evidence_map, pdf_bucket, pdf_key)
-         VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (rid, pet_id, start, end, md, J({**evidence, "_photos": photo_ids}), config.GCS_BUCKET_FILES, key))
-    return {"report_id": rid, "markdown": md, "evidence": evidence, "photos": photo_ids, "pdf_key": key}
+         VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (rid, pet_id, start, end, md,
+                                                J({**evidence, "_photos": photo_ids, "_citations": order}), config.GCS_BUCKET_FILES, key))
+    return {"report_id": rid, "markdown": md, "evidence": evidence, "photos": photo_ids, "pdf_key": key,
+            "citations": order}
 
 
 def _xml_escape(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def evidence_markdown(messages: list[dict], photos_by_msg: dict | None = None) -> str:
-    """An appendix carrying the note behind every [m..] marker.
+def evidence_markdown(messages: list[dict], photos_by_msg: dict | None = None, order: list[str] | None = None) -> str:
+    """An appendix carrying the note behind every citation, numbered as the report cites them.
 
     The PDF leaves the app - it goes to a vet, by email or on paper - so a citation that only works
-    inside BetterPaws is not evidence. Each entry is a named destination the markers jump to."""
+    inside BetterPaws is not evidence. Each entry is a named destination its numbers jump to."""
     if not messages:
         return ""
-    lines = ["", "## Evidence", "", "_The caregiver notes behind the citations above. "
-             "Each heading is the target of its [id] marker._", ""]
-    for m in messages:
+    order = order or [m["message_id"] for m in messages]
+    pos = {mid: i for i, mid in enumerate(order)}
+    lines = ["", "## Evidence", "", "_The caregiver notes behind the numbered citations above._", ""]
+    for m in sorted((m for m in messages if m["message_id"] in pos), key=lambda m: pos[m["message_id"]]):
         kind = "voice note" if m["modality"] == "audio" else "typed note"
         conf = f", ASR confidence {float(m['asr_confidence']):.2f}" if m.get("asr_confidence") else ""
         who = f"{m['author']}{' (' + m['relation'] + ')' if m.get('relation') and m['relation'] != 'owner' else ''} - " \
             if m.get("author") else ""
-        lines.append(f"ANCHOR:{m['message_id']}|{who}{m['submitted_at'].astimezone(config.TZ):%a %-d %b, %-I:%M %p} "
+        lines.append(f"ANCHOR:{m['message_id']}|{pos[m['message_id']] + 1}|{who}{m['submitted_at'].astimezone(config.TZ):%a %-d %b, %-I:%M %p} "
                      f"- {kind}{conf}")
         lines.append(f'> {(m["transcript"] or "(no transcript)").strip()}')
         if (photos_by_msg or {}).get(m["message_id"]):
@@ -303,7 +346,8 @@ def _photo_row(ps: list[dict], style) -> Table:
     return t
 
 
-def render_pdf(md: str, messages: list[dict] | None = None, photos_by_msg: dict | None = None) -> bytes:
+def render_pdf(md: str, messages: list[dict] | None = None, photos_by_msg: dict | None = None,
+               order: list[str] | None = None) -> bytes:
     ss = getSampleStyleSheet()
     quote = ParagraphStyle("quote", parent=ss["Normal"], leftIndent=14, textColor=colors.HexColor("#333333"),
                            spaceBefore=2, spaceAfter=8, fontName="Helvetica-Oblique")
@@ -312,20 +356,20 @@ def render_pdf(md: str, messages: list[dict] | None = None, photos_by_msg: dict 
                             title="Visit report", author="BetterPaws")
     flow = []
     caption = ParagraphStyle("caption", parent=ss["Normal"], fontSize=7, textColor=colors.HexColor("#6b7b75"))
-    for line in (md + evidence_markdown(messages or [], photos_by_msg)).splitlines():
+    order = order if order is not None else citation_order(md, messages or [])
+    for line in (md + evidence_markdown(messages or [], photos_by_msg, order)).splitlines():
         if not line.strip():
             flow.append(Spacer(1, 6)); continue
         html = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", line)
         html = re.sub(r"(?<!\w)_(.+?)_(?!\w)", r"<i>\1</i>", html)   # not the _ inside ids like [msg_80292e28]
-        # [m01] jumps to the matching entry in the Evidence appendix, inside the PDF, with no server needed
-        html = re.sub(r"\[(m[\w-]+)\]",
-                      r'<link href="#\1" color="#2a7f62"><font size="8">[\1]</font></link>', html)
+        # [1, 2]: each number jumps to its entry in the Evidence appendix, inside the PDF, with no server needed
+        html = number_citations(html, order, link=True)
         if line.startswith("PHOTOS:"):
             flow.append(_photo_row((photos_by_msg or {}).get(line[len("PHOTOS:"):], []), caption))
             continue
         if line.startswith("ANCHOR:"):
-            mid, _, label = line[len("ANCHOR:"):].partition("|")
-            flow.append(Paragraph(f'<a name="{mid}"/><b>[{mid}]</b> <font size="8" color="#6b7b75">'
+            mid, n, label = line[len("ANCHOR:"):].split("|", 2)
+            flow.append(Paragraph(f'<a name="{mid}"/><b>[{n}]</b> <font size="8" color="#6b7b75">'
                                   f'{_xml_escape(label)}</font>', ss["Normal"]))
             continue
         if line.startswith("> "):

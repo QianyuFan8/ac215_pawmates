@@ -210,6 +210,15 @@ const BP = (() => {
   const CITE_RE = /\[(m[\w-]+)\]/g;
   const citeIds = (s) => [...String(s ?? "").matchAll(CITE_RE)].map((m) => m[1]);
   const stripCites = (s) => String(s ?? "").replace(CITE_RE, "").replace(/\s+([.,;])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  // Visit reports number caregiver notes once per report. The server sends that numbering (`citations`, built by
+  // report.py citation_order), and the summary, the observations, the preview and the PDF all read it, so a note
+  // carries the same number everywhere. citeOrder applies the same rule to a report that arrives without the list.
+  const citeOrder = (md) => [...new Set(citeIds(md))];
+  // "[msg_a][msg_b]" -> "[1, 2]" with each number a link to its note; ids outside `order` are dropped, never shown
+  const numberCites = (html, order) => String(html ?? "").replace(/(?:\[m[\w-]+\])+/g, (run) => {
+    const ns = [...new Set(citeIds(run).map((id) => order.indexOf(id) + 1).filter((n) => n > 0))].sort((a, b) => a - b);
+    return ns.length ? `[${ns.map((n) => `<a class="cite" href="#" data-mid="${order[n - 1]}">${n}</a>`).join(", ")}]` : "";
+  });
   const notesOf = (s) => [...String(s ?? "").matchAll(/_\((.+?)\)_/g)].map((m) => m[1]);
   const stripNotes = (s) => String(s ?? "").replace(/_\((.+?)\)_/g, "").trim();
 
@@ -292,7 +301,7 @@ const BP = (() => {
   const nothingRecorded = (r) => !!r && r.status === "done" && !(r.items || []).length;
 
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
-           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
+           initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, citeOrder, numberCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
            factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded,
            featuredDemo };

@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 // pure helpers live in lib.js (loaded first) so the Node unit tests can run them
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
-        initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
+        initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
         eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
 
@@ -1033,12 +1033,16 @@ $("#rfrom").onchange = () => clampDates("from");
 $("#rto").onchange = () => clampDates("to");
 clampDates();
 
-// the report Markdown as HTML (Preview and the fallback when the sections cannot be read)
-const mdHtml = (md) => esc(md)
+// the report Markdown as HTML (Preview and the fallback when the sections cannot be read); `order` numbers the notes
+const mdHtml = (md, order) => numberCites(esc(md)
   .replace(/^### (.*)$/gm, "<h3>$1</h3>").replace(/^## (.*)$/gm, "<h2>$1</h2>").replace(/^# (.*)$/gm, "<h1>$1</h1>")
   .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(?<!\w)_(.+?)_(?!\w)/g, "<i>$1</i>").replace(/^- (.*)$/gm, "&bull; $1")
-  .replace(/\[(m[\w-]+)\]/g, '<a class="cite" href="#" data-mid="$1">[$1]</a>').replace(/\n/g, "<br>");
-const sourceChips = (mids) => mids.map((m, i) => `<a class="chip cite" href="#" data-mid="${esc(m)}">${icon("doc")}Source${mids.length > 1 ? " " + (i + 1) : ""}</a>`).join("");
+  .replace(/\n/g, "<br>"), order);
+// one chip per note behind a line, labelled with the note's number in this report (the PDF's Evidence number)
+const sourceChips = (mids, order) => [...new Set(mids)].map((m) => [m, order.indexOf(m) + 1]).filter(([, n]) => n > 0)
+  .sort((a, b) => a[1] - b[1])
+  .map(([m, n]) => `<a class="chip cite" href="#" data-mid="${esc(m)}">${icon("doc")}Source [${n}]</a>`).join("");
+const reportOrder = (r) => r.citations || citeOrder(r.markdown);
 
 let REPORT = null;
 const REPORT_HINT = $("#reportout").innerHTML;   // the "pick dates and generate" empty state from index.html
@@ -1051,6 +1055,7 @@ $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
     const r = await api(P("/reports"), { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }), timeout: 60000 });
     REPORT = r;
     const rep = parseReport(r.markdown);
+    const order = reportOrder(r);
     const notesShown = (it) => it.notes.filter((n) => !isPhotoNote(n));   // the thumbnails say it
     const pdf = P(`/reports/${r.report_id}.pdf`);
     const obs = rep.groups.map((g) => `<div class="rgroup">${esc(g.section)}${g.count ? ` (${g.count})` : ""}</div>` + g.items.map((it) => `
@@ -1058,17 +1063,17 @@ $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
           <div class="what">${esc(it.text)}</div>
           ${notesShown(it).length ? `<div class="tiny muted">${notesShown(it).map(esc).join(" · ")}</div>` : ""}
           ${thumbs(photosFor(it.mids, r.photos))}
-          <div class="chips">${sourceChips(it.mids)}</div></div>`).join("")).join("");
+          <div class="chips">${sourceChips(it.mids, order)}</div></div>`).join("")).join("");
     const unc = rep.uncertainties.map((u) => `<div class="ut">${esc(u.title)}</div><div class="ud">${esc(u.text)}</div>
-        ${u.mids.length ? `<div class="chips" style="margin-top:6px">${sourceChips(u.mids)}</div>` : ""}`).join("");
+        ${u.mids.length ? `<div class="chips" style="margin-top:6px">${sourceChips(u.mids, order)}</div>` : ""}`).join("");
     $("#reportout").innerHTML = rep.groups.length || rep.summary ? `
-      ${rep.summary ? `<div class="card"><div class="rsect">${petAvatar(PET, "xs")}Summary</div><div class="small" style="margin-top:6px">${mdHtml(rep.summary)}</div></div>` : ""}
+      ${rep.summary ? `<div class="card"><div class="rsect">${petAvatar(PET, "xs")}Summary</div><div class="small" style="margin-top:6px">${mdHtml(rep.summary, order)}</div></div>` : ""}
       <div class="card"><div class="rsect"><span class="ic">${icon("check")}</span>Confirmed observations</div>
         ${obs || `<div class="empty">No confirmed observations in this period.</div>`}</div>
       <div class="card unc"><div class="rsect"><span class="ic">${icon("help")}</span>Uncertainty</div>
         ${unc || `<div class="ud" style="margin-top:8px">None recorded.</div>`}</div>
       ${rep.footer ? `<p class="foot">${esc(rep.footer)}</p>` : ""}`
-      : `<div class="card md">${mdHtml(r.markdown)}</div>`;
+      : `<div class="card md">${mdHtml(r.markdown, order)}</div>`;
     $("#reportout").insertAdjacentHTML("beforeend", `<a class="btn big block" href="${pdf}" download>${icon("doc")}Export PDF</a>`);
     $("#rpreview").disabled = false; $("#rpreview").title = "";
   } catch (e) {
@@ -1080,7 +1085,7 @@ $("#rpreview").onclick = () => {
   if (!REPORT) return;
   $("#previewdlg").innerHTML = `<div class="shead row" style="justify-content:space-between"><b>Preview</b>
       <button class="iconbtn" data-close aria-label="Close preview">${icon("x")}</button></div>
-    <div class="card md">${mdHtml(REPORT.markdown)}</div>
+    <div class="card md">${mdHtml(REPORT.markdown, reportOrder(REPORT))}</div>
     <a class="btn big block" href="${P(`/reports/${REPORT.report_id}.pdf`)}" download>${icon("doc")}Export PDF</a>`;
   $("#previewdlg").showModal();
 };
@@ -1139,8 +1144,9 @@ let view = 0;                  // bumped whenever #chat is repainted; an answer 
 const setConv = (id) => { CONV = id || ""; remember(CONV_KEY, CONV); };
 const turnHtml = (t) => userBubble(t.question) + botBubble(answerHtml(t.answer) + sourcesChip(t.citations));
 // Suggested questions only fill the question box: the caregiver reads, edits and sends it themselves.
-const ASK_SUGGESTIONS = ["How can I track my cat's appetite?", "What should I bring to my next vet visit?",
-  "How can I encourage my cat to drink more water?", "How can multiple caregivers coordinate daily care?"];
+// Each was checked against Gemini and the knowledge base: a specific answer with citations.
+const ASK_SUGGESTIONS = ["How can I encourage my cat to drink more water?", "What are signs that my cat is in pain?",
+  "What changes should I watch for in a senior cat?", "How can I help my cat with kidney disease eat well?"];
 // the introduction is for tablets and desktops (style.css hides .wide-only on phones, where the sentence alone shows)
 const askEmpty = () => `<div id="askempty" class="empty"><div class="askintro wide-only"><span class="aki">${icon("pawheart")}</span>
   <h2>What would you like to know?</h2><div class="asksug">${ASK_SUGGESTIONS.map((q) =>

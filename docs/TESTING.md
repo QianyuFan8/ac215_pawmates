@@ -183,26 +183,45 @@ cd src/frontend-app && npm ci && npx playwright install chromium && npm run test
 
 ## Validated test counts
 
-Every number here is read from one CI run's own log: **`94705e2`**, [run
-47249404622](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/47249404622), where all four jobs
-passed. Durations: `lint` 13s, `db-tests` 33s, `test` 1m, `e2e` 3m.
+Measured with the exact CI commands on the responsive-UI branch (PR #63). The unit suites and coverage were run
+on its final commit; `db-tests` and the live API tests are unchanged by that commit and are read from the PR's
+CI run on `ff2951b` ([run 49209549329](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/49209549329)).
+CI re-measures every number on each run and fails below 70% coverage in any Python container.
 
-| Suite | Passed | Skipped |
-|---|---|---|
-| data-collector | 4 | — |
-| data-processor | 5 | — |
-| deployment | 27 | — |
-| model-training | 37 | — |
-| workflow | 46 | — |
-| api-service unit | 174 | 45 |
-| rag-service unit | 180 | — |
-| frontend unit (`node --test`) | 41 | — |
-| Postgres integration (`db-tests`) | 28 | 17 |
-| Live API against the compose stack | 16 | 1 |
-| Playwright browser tests | 24 | — |
-| **Total** | **582** | **63** |
+| Suite | Passed | Skipped | Coverage |
+|---|---|---|---:|
+| data-collector | 11 | — | 98.21% |
+| data-processor | 14 | — | 94.57% |
+| deployment | 56 | — | 90.45% |
+| model-training | 50 | — | 84.39% |
+| workflow | 46 | — | 76.74% |
+| api-service unit | 235 | 48 | 76.41% |
+| rag-service unit (`SCOPE_REAL_MODEL=1`) | 193 | — | 79.10% |
+| frontend unit (`node --test`) | 68 | — | |
+| Postgres integration (`db-tests`) | 31 | 17 | |
+| Live API against the compose stack | 16 | 1 | |
+| Playwright browser tests (desktop + Pixel 7) | 67 | 9 | |
 
-Coverage from the same run: api-service **65.94%**, rag-service **73.96%**, against a 50% gate.
+The 9 skipped browser tests are the responsive tests in the Pixel 7 project: they set their own viewport sizes,
+so they run in the desktop project only.
+
+### Responsive layout tests
+
+[`src/frontend-app/e2e/responsive.spec.js`](../src/frontend-app/e2e/responsive.spec.js) pins the layout at 390, 768,
+1024, 1280, 1440 and 1920 px: which navigation each width shows (bottom bar, rail, sidebar), that no screen scrolls
+sideways, that exactly one Settings control is offered, that resizing keeps the open screen and pet, that a
+full-height view opens as a panel on the right with the app dimmed behind it, and that a suggested Ask question
+fills the question box without sending it. The phone layout itself is also exercised by every other spec in the
+Pixel 7 project.
+
+### Report citation tests
+
+`src/api-service/tests/test_report.py` covers the numbered evidence: numbering by first appearance, the same note
+keeping its number, adjacent and repeated markers collapsing into one bracket, unknown ids never numbered or shown,
+uncited notes still numbered for the Evidence section, the Evidence entries in citation order with author and time,
+PDF numbers linking to their entries, and `build()` rendering the PDF from the very list it returns to the app.
+`tests/unit/lib.test.js` checks the same rules in the browser code, and the summary instruction that a period
+without notes is "nothing recorded", not "no symptoms".
 
 | All four checks green | api-service coverage | rag-service coverage |
 |:---:|:---:|:---:|
@@ -240,13 +259,15 @@ cd src/<container> && uv run pytest --cov=. --cov-report=term-missing    # data-
 
 | Container | Lines covered |
 |---|---:|
-| api-service | 75.5% |
-| rag-service | 78.0% |
-| data-collector | 98.2% |
-| data-processor | 94.6% |
-| deployment | 79.3% |
-| model-training | 83.0% |
-| workflow | 76.7% |
+| api-service | 76.41% |
+| rag-service | 79.10% |
+| data-collector | 98.21% |
+| data-processor | 94.57% |
+| deployment | 90.45% |
+| model-training | 84.39% |
+| workflow | 76.74% |
+
+Measured on the PR #63 branch with the commands above (see [Validated test counts](#validated-test-counts)).
 
 Measured with CI's own commands on branch `m5-coverage` (2026-12-13). The numbers in
 [Validated test counts](#validated-test-counts) are from the earlier Milestone 4 run, when only the API and RAG
@@ -254,15 +275,15 @@ were measured, against a 50% gate.
 
 ### What is not unit-tested, and where it is tested instead
 
-Modules below 80%, and why:
+Modules below 80%, why, and the functions left uncovered (measured on the PR #63 branch):
 
 | Container | Module | Lines | Why it is low | Covered instead by |
 |---|---|---:|---|---|
 | api-service | `scripts/seed.py`, `scripts/migrate.py` | 0% | one-shot jobs that need a database | `migrate` runs in `db-tests` and at every stack start; `seed` is the `case-ingest` job in `e2e` |
 | api-service | `scripts/db_inspect.py` | 0% | a manual debugging tool | not tested |
-| api-service | `agent/pg_store.py` (27%), `db.py` (50%) | | the Postgres store and connection | the `db-tests` integration tests, which run against real Postgres but are not counted in the gate |
-| api-service | `routers/observations.py` (64%), `routers/pets.py` (73%) | | the parts that need a real database: invite acceptance, caregiver role changes, moving a note to another pet, audio upload | `db-tests`, the live API tests and the browser tests |
-| api-service | `auth.py` (23%), `storage.py` (77%), `signin.py` (77%) | | Cloud Run service-to-service ID tokens, the Cloud Storage backend, Google sign-in token checks | need Google credentials; checked by hand on Cloud Run |
+| api-service | `agent/pg_store.py` (27%), `db.py` (50%) | | the Postgres store (`create_event`, `update_event`, `_with_authors`, `pet_lock`, the pending-action helpers) and the connection pool (`pool`, `tx`, `q`) | the `db-tests` integration tests, which run against real Postgres but are not counted in the gate |
+| api-service | `routers/observations.py` (67%), `routers/pets.py` (73%) | | the parts that need a real database or speech-to-text: `post_audio`, `store_audio`, `message_audio` (voice notes), `process_held` and `_hold_for_wrong_pet` (a note about another pet), `versions` (event history), invite acceptance, caregiver role changes | `db-tests`, the live API tests and the browser tests; voice notes by hand in production |
+| api-service | `auth.py` (23%), `storage.py` (77%), `signin.py` (77%) | | `id_token_headers` (service-to-service ID tokens, used by the Cloud Run fallback; on GKE the services call each other inside the cluster), the Cloud Storage backend, Google sign-in token checks | need Google credentials; checked by hand in production |
 | rag-service | `pipeline/eval_scope.py`, `pipeline/retrieve_demo.py` (0%), `pipeline/eval_retrieval.py` (32%) | | offline evaluation jobs | run as the `scope-eval`, `retrieval-demo` and `retrieval-eval` compose jobs; their metrics are reported in [src/workflow/RAG_RESULTS.md](../src/workflow/RAG_RESULTS.md) |
 | rag-service | `vectordb.py` | 78% | the HTTP client to the ChromaDB container and its Cloud Run ID token | the compose stack (`e2e`) |
 | deployment | `setup_monitoring.py` | 79% | the calls that create alert policies in a live project | not tested beyond the generated commands |
@@ -308,7 +329,10 @@ can be skipped with `--no-verify`, so CI runs lint again and every test.
 ## Not covered by automated tests
 
 * Voice notes in the browser (microphone permission) and Google Speech-to-Text: covered by `tools/asr_wer_eval.py`
-  on the recorded cases and by hand on Cloud Run.
+  on the recorded cases and by hand in production (GKE).
+* The wording Gemini writes for a report summary, and the answers to the four suggested Ask questions: checked by
+  hand against Gemini and the knowledge base. CI runs without an LLM key, so it tests that the summary keeps only
+  sentences whose citations exist, not how they read.
 * Gemini output quality: CI runs without an LLM key, so it tests the fallbacks; answer and extraction quality are
   measured in [AGENT_EVALUATION.md](AGENT_EVALUATION.md) and [src/workflow/RAG_RESULTS.md](../src/workflow/RAG_RESULTS.md).
 * Google sign-in: the flow is unit-tested with a stubbed token check; CI runs in demo mode.
