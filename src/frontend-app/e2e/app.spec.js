@@ -165,9 +165,40 @@ test("visit report for the seeded period, with PDF export", async ({ page }) => 
 test("groups: recommended groups load; the newsletter segment is in the URL", async ({ page }) => {
   await openTab(page, "groups");
   await expect(page.locator("#grec .li").first()).toBeVisible();
+  await expect(page.locator("#grptitle")).toHaveText("Support Groups");
   await page.locator('.seg button[data-sub="news"]').click();
   await expect(page).toHaveURL(/[?&]tab=newsletter/);
   await expect(page.locator("#news")).toBeVisible();
+  await expect(page.locator("#grptitle")).toHaveText("Pet Care News");
+  await expect(page.locator("#scope button")).toHaveText(["Near me", "City & nearby", "Statewide"]);
+  await page.locator('.seg button[data-sub="grp"]').click();
+  await expect(page.locator("#grptitle")).toHaveText("Support Groups");
+});
+
+test("newsletter: loading, last updated, stale and unavailable states; no empty important section", async ({ page }) => {
+  const card = (title, extra = {}) => ({ title, link: "https://example.org/a", source: "WCVB", published: new Date().toISOString(),
+    category_label: "Event", geo_label: "Boston, MA", section: "local", important: false, ...extra });
+  const feed = (over) => ({ zip: "02115", scope: "city", area: "Boston, MA", status: "ok", stale: false,
+    updated_at: new Date(Date.now() - 2 * 3600e3).toISOString(), important: [], updates: [], local: [card("Adoption day at the ARL")], ...over });
+  let next = feed({}), delay = 1500;
+  await page.route("**/api/newsletter?**", async (r) => {
+    await new Promise((ok) => setTimeout(ok, delay));
+    await r.fulfill({ contentType: "application/json", body: JSON.stringify(next) });
+  });
+  await openTab(page, "groups");
+  await page.locator('.seg button[data-sub="news"]').click();
+  await expect(page.locator("#newslist .spin")).toBeVisible();                       // a cold search shows progress
+  await expect(page.locator("#newslist")).toContainText("screening");
+  await expect(page.locator(".newsupdated")).toHaveText("Updated 2 h ago");
+  await expect(page.locator(".newssect.imp")).toHaveCount(0);                         // nothing important: no section
+  await expect(page.locator(".newssect .sect")).toHaveText(["Local news & events"]);
+  delay = 0;
+  next = feed({ stale: true });
+  await page.locator('#scope button[data-scope="state"]').click();
+  await expect(page.locator("#newslist .notice")).toContainText("last updated 2 h ago");
+  next = feed({ status: "unavailable", local: [], updated_at: null });
+  await page.locator('#scope button[data-scope="near"]').click();
+  await expect(page.locator("#newslist")).toContainText("cannot be reached right now");
 });
 
 test("error state: a failing Ask shows a readable error, not a frozen spinner", async ({ page }) => {

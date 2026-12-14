@@ -41,11 +41,15 @@ def _c():
     return _client
 
 
-def chat_json(system: str, user: str, temperature: float = 0.0) -> tuple[dict, dict]:
-    """Returns (parsed_json, usage_meta)."""
+def chat_json(system: str, user: str, temperature: float = 0.0, timeout: float | None = None,
+              reasoning_effort: str | None = None) -> tuple[dict, dict]:
+    """Returns (parsed_json, usage_meta). `timeout` (seconds) bounds this one request and turns off retries;
+    `reasoning_effort` is passed through when given (Gemini: "minimal" answers a classification much faster)."""
     t0 = time.time()
-    r = _c().chat.completions.create(
+    client = _c() if timeout is None else _c().with_options(timeout=timeout, max_retries=0)
+    r = client.chat.completions.create(
         model=config.LLM_MODEL, temperature=temperature,
+        **({"reasoning_effort": reasoning_effort} if reasoning_effort else {}),
         response_format={"type": "json_object"},
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
     )

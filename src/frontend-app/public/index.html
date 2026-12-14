@@ -149,7 +149,7 @@
   <section id="groups" class="tab" aria-label="Support groups">
     <header class="hdr">
       <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
-      <div class="title"><h1>Support Groups</h1></div><span></span>
+      <div class="title"><h1 id="grptitle">Support Groups</h1></div><span></span>
     </header>
     <div class="seg" role="tablist"><button data-sub="grp" class="on" role="tab">Group</button><button data-sub="news" role="tab">Newsletter</button></div>
     <div id="grp">
@@ -172,11 +172,11 @@
         <button id="locbtn" class="iconbtn outline" aria-label="Use my location" title="Use my location" data-icon="pin"></button>
       </div>
       <div id="place" class="small muted" style="margin:6px 2px 0"></div>
-      <div class="within">Within <div class="chips" id="radius">
-        <button data-r="5">5 miles</button><button data-r="10" class="on">10 miles</button><button data-r="25">25 miles</button></div></div>
-      <div class="secthead"><h3>Local pet news &amp; events</h3><span id="samplebadge" class="pill hidden">Sample content</span></div>
-      <div id="newslist"><div class="card empty">Enter a ZIP code to see local pet news.</div></div>
-      <p class="foot">News and events from linked local sources.</p>
+      <!-- news feeds search by place name and cannot measure distance, so the area is named, not given in miles -->
+      <div class="within"><div class="chips" id="scope" role="group" aria-label="Search area">
+        <button data-scope="near" aria-pressed="false">Near me</button><button data-scope="city" class="on" aria-pressed="true">City &amp; nearby</button><button data-scope="state" aria-pressed="false">Statewide</button></div></div>
+      <div id="newslist"><div class="card empty">Enter a ZIP code to see pet care news.</div></div>
+      <p class="foot">Headlines are screened for pet relevance and link to the original source. General information, not veterinary advice.</p>
     </div>
   </section>
 </main>

@@ -1,27 +1,35 @@
-"""Newsletter radius -> search area (no network):  cd src/api-service && uv run pytest"""
-from app.routers.misc import merge_news, news_queries, news_scope
+"""Newsletter retrieval: search scope -> queries, merging, feeds (no network):  cd src/api-service && uv run pytest
+Filtering, classification and ranking are in test_newsfeed.py."""
+from app.routers.misc import LOCAL_TOPICS, NATIONAL_TOPICS, merge_news, news_queries
 
 
-def test_5_miles_requires_the_town_name():
-    qs = news_queries("Boston", "MA", "Massachusetts", 5)
-    assert qs == ['pet adoption event "Boston" MA', 'animal shelter "Boston" MA', 'cats "Boston" MA']
-    assert news_scope(5) == "town only"
+def test_near_me_requires_the_town_name():
+    qs = news_queries("Boston", "MA", "Massachusetts", "near")
+    assert [q for q, k in qs if k == "local"] == [f'{t} "Boston" MA' for t in LOCAL_TOPICS]
 
 
-def test_10_miles_is_town_and_state():
-    assert news_queries("Boston", "MA", "Massachusetts", 10) == [
-        "pet adoption event Boston MA", "animal shelter Boston MA", "cats Boston MA"]
+def test_city_scope_is_town_and_state():
+    qs = news_queries("Boston", "MA", "Massachusetts", "city")
+    assert [q for q, k in qs if k == "local"] == [f"{t} Boston MA" for t in LOCAL_TOPICS]
 
 
-def test_25_miles_adds_state_wide_searches():
-    qs = news_queries("Boston", "MA", "Massachusetts", 25)
-    assert qs[:3] == news_queries("Boston", "MA", "Massachusetts", 10)
-    assert qs[3:] == ["pet adoption event Massachusetts", "animal shelter Massachusetts"]
-    assert news_scope(25) == "town and the whole state"
+def test_statewide_scope_searches_the_state_name():
+    qs = news_queries("Boston", "MA", "Massachusetts", "state")
+    assert [q for q, k in qs if k == "local"] == [f"{t} Massachusetts" for t in LOCAL_TOPICS]
 
 
-def test_each_radius_gives_a_different_search():
-    assert len({tuple(news_queries("Boston", "MA", "Massachusetts", r)) for r in (5, 10, 25)}) == 3
+def test_national_topics_carry_no_place_and_the_search_count_is_bounded():
+    for scope in ("near", "city", "state"):
+        qs = news_queries("Boston", "MA", "Massachusetts", scope)
+        assert [q for q, k in qs if k == "national"] == list(NATIONAL_TOPICS)
+        assert len(qs) == 8
+    topics = " ".join(LOCAL_TOPICS + NATIONAL_TOPICS)
+    for need in ("recall", "veterinar", "shelter", "adoption", "event", "ordinance", "outbreak", "research"):
+        assert need in topics, need
+
+
+def test_each_scope_gives_a_different_search():
+    assert len({tuple(news_queries("Boston", "MA", "Massachusetts", s)) for s in ("near", "city", "state")}) == 3
 
 
 def _items(tag, n):
@@ -63,7 +71,8 @@ def test_feeds_follow_redirects(monkeypatch):
     from app.routers import misc
     seen = []
     monkeypatch.setattr(misc.httpx, "get", _fake_get(lambda url, fr: seen.append(fr) or _Resp(RSS)))
-    items = misc._fetch_news("02115", 10)
+    place, items = misc._fetch_news("02115", "city")
+    assert place == {"city": "Boston", "state": "MA", "state_name": "Massachusetts"}
     assert items and items[0]["title"] == "Adoption day - Globe" and all(seen)
 
 
@@ -73,24 +82,8 @@ def test_failed_feed_is_logged_with_status_and_final_url(monkeypatch, caplog):
     html = _Resp("<html>Before you continue to Google", url="https://consent.google.com/ml?continue=x", status=200)
     monkeypatch.setattr(misc.httpx, "get", _fake_get(lambda url, fr: html))
     with caplog.at_level(logging.WARNING, logger="betterpaws"):
-        assert misc._fetch_news("02115", 10) == []
+        assert misc._fetch_news("02115", "city")[1] == []
     ev = [r.fields for r in caplog.records if getattr(r, "fields", {}).get("event") == "news_feed_failed"]
     # Google: the first refused feed stops the rest (they would fail the same way); then Bing tries every query
-    assert [e["host"] for e in ev] == ["news.google.com"] + ["www.bing.com"] * 3
+    assert [e["host"] for e in ev] == ["news.google.com"] + ["www.bing.com"] * 8
     assert ev[0]["status"] == 200 and ev[0]["final_url"].startswith("https://consent.google.com")
-
-
-def test_empty_result_is_not_cached(monkeypatch):
-    from app.routers import misc
-    writes = []
-
-    def fake_q(sql, params=(), one=False):
-        if sql.lstrip().startswith("INSERT"):
-            writes.append(params)
-        return None if one else []
-    monkeypatch.setattr(misc, "q", fake_q)
-    monkeypatch.setattr(misc, "_fetch_news", lambda z, r: [])
-    assert misc.newsletter(zip="02115", radius=10)["items"] == [] and writes == []
-    monkeypatch.setattr(misc, "_fetch_news", lambda z, r: [{"title": "t"}])
-    misc.newsletter(zip="02115", radius=10)
-    assert len(writes) == 1

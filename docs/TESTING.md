@@ -213,6 +213,19 @@ discovery and participation side by side, that desktop Record lists saved record
 confirmation, and that phones and tablets keep saved records in the panel. The phone layout itself is also exercised by every other spec in the
 Pixel 7 project.
 
+### Pet Care News tests
+
+`src/api-service/tests/test_newsfeed.py` runs the newsletter pipeline on a labelled fixture
+(`tests/data/news_labelled.json`: local events, national research, recalls, a state policy change, obituaries,
+"dead cat bounce" market news, a bakery, a social post, an out-of-state adoption event, a duplicate, a sports
+headline, a sensational claim and an embedded instruction), with Gemini replaced by the labelled verdicts. It covers
+prefiltering, schema validation of model answers, acceptance by place, importance (including the pet-specific choice
+of the three highlights), ranking, malformed or failed model answers, the keyword fallback, cache isolation from
+pet data, ignored old cache rows, the stale-feed limit, `updated_at` and waiting for a feed another request is
+building. `tests/integration/test_newsletter_db.py` checks against a real Postgres that four concurrent cold
+requests build the feed once. The labelled fixture can also be sent to real Gemini for an evaluation; in December
+2026 all 17 labels matched.
+
 ### Report citation tests
 
 `src/api-service/tests/test_report.py` covers the numbered evidence: numbering by first appearance, the same note

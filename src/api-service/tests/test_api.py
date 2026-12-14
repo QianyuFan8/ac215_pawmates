@@ -325,10 +325,11 @@ BING_RSS = """<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:New
 
 def test_bing_items_link_the_article_and_its_outlet():
     import xml.etree.ElementTree as ET
-    a, b = misc._bing_items(ET.fromstring(BING_RSS), "animal shelter Boston MA", "Boston, MA")
+    a, b = misc._bing_items(ET.fromstring(BING_RSS), "animal shelter Boston MA", "local")
     assert a["link"] == "https://www.wcvb.com/article/arl-holidays/1"                 # the article, not Bing's click URL
     assert a["source"] == "WCVB Channel 5 on MSN" and a["logo"] == "/api/newsletter/logo?domain=wcvb.com"
     assert a["via"] == "bing" and "image" not in a                                  # Bing's pictures are not reliable
+    assert a["description"] == "Dedham shelter celebrates pets." and a["domain"] == "wcvb.com" and a["kind"] == "local"
     assert b["logo"] is None and b["link"] == "javascript:alert(1)"                 # kept as text, never fetched
 
 
@@ -344,9 +345,9 @@ def test_news_falls_back_to_bing_and_stops_waiting_on_a_rate_limited_google(monk
             raise httpx.ReadTimeout("The read operation timed out")
         return httpx.Response(200, request=req, text=BING_RSS)
     monkeypatch.setattr(misc.httpx, "get", get)
-    items = misc._fetch_news("02115", 10)
+    _, items = misc._fetch_news("02115", "city")
     assert calls.count("news.google.com") == 1                    # one timeout, then straight to Bing
-    assert calls.count("www.bing.com") == len(misc.news_queries("Boston", "MA", "Massachusetts", 10))
+    assert calls.count("www.bing.com") == len(misc.news_queries("Boston", "MA", "Massachusetts", "city"))
     assert items and items[0]["via"] == "bing" and items[0]["logo"]
 
 
@@ -362,5 +363,5 @@ def test_news_uses_google_when_it_answers(monkeypatch):
             return httpx.Response(200, request=req, json={"places": [{"place name": "Boston", "state abbreviation": "MA", "state": "Massachusetts"}]})
         return httpx.Response(200, request=req, text=google)
     monkeypatch.setattr(misc.httpx, "get", get)
-    items = misc._fetch_news("02115", 10)
+    _, items = misc._fetch_news("02115", "city")
     assert "www.bing.com" not in calls and items[0]["via"] == "google"
