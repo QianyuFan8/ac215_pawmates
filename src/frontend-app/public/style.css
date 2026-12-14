@@ -335,7 +335,9 @@ details summary { cursor:pointer; padding:10px 0; font-weight:700; min-height:44
 .msg .bubble { margin:4px 0; }
 .agent { display:flex; gap:10px; align-items:flex-start; }
 .agent .grow { flex:1; min-width:0; }
+.pend-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
 .pend .title { font-weight:800; font-size:16px; }
+.pend .submitted { text-align:right; }
 .pend .quote { font-size:13px; color:var(--muted); margin:4px 0 8px; }
 .pend .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 .pend .actions button { flex:1 1 30%; }
@@ -345,10 +347,24 @@ details summary { cursor:pointer; padding:10px 0; font-weight:700; min-height:44
 .recorder.off .halo, .recorder.off .composer, .recorder.off #addphoto { opacity:.5; }
 .daygroup h4 { margin:14px 2px 6px; font-size:14px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
 .ev { border-left:3px solid var(--primary); padding:8px 12px; margin:6px 0; background:var(--card); border-radius:10px; border-top:1px solid var(--line); border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
-.ev.unc { border-left-color:var(--warning); }
+.rec-saved { margin-top:16px; min-width:0; }
+.record-calendar { margin-top:12px; }
+.calendar-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.calendar-head h2 { margin:0; font-size:24px; }
+.calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); text-align:center; row-gap:2px; }
+.calendar-weekday { color:var(--muted); font-size:12px; padding:4px 0; }
+button.calendar-day { display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; min-height:49px;
+  padding:2px 0; border:0; background:transparent; color:var(--ink); font-weight:600; }
+button.calendar-day:hover { background:var(--primary-soft); }
+button.calendar-day.outside { color:var(--muted); font-weight:400; }
+.calendar-number { display:grid; place-items:center; width:34px; height:34px; max-width:100%; border-radius:50%; }
+.calendar-day[aria-current="date"] .calendar-number { box-shadow:inset 0 0 0 1px var(--primary); }
+.calendar-day[aria-pressed="true"] .calendar-number { background:var(--primary); color:var(--on-primary); }
+.calendar-dots { display:flex; justify-content:center; gap:3px; height:5px; }
+.calendar-dots > span { width:5px; height:5px; border-radius:50%; background:var(--primary); }
+.calendar-records { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+.calendar-records h3 { font-size:14px; margin:0 0 8px; }
 .tag.warn { background:var(--warning-soft); color:var(--warning-ink); border-color:color-mix(in srgb, var(--warning) 35%, transparent); font-weight:700; }
-.uncnote { display:flex; gap:6px; align-items:flex-start; margin-top:8px; font-size:13px; color:var(--warning-ink); }
-.uncnote .i { flex:none; width:16px; height:16px; margin-top:1px; }
 .chip.cite .rel { margin-left:4px; font-weight:500; opacity:.75; }
 
 /* --- 03 report --- */
@@ -604,19 +620,15 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .home-side > #accessbtn { margin-top:0; }
   .home-side h3.sect { margin-top:16px; }
 
-  /* Record: recording on the left, what waits for confirmation on the right */
-  /* Record: recording and what waits for confirmation on the left; the saved records beside them, on the right.
-     The right column spans every row, and the last row is 1fr, so a long history never opens gaps on the left. */
+  /* Record: recording and confirmations on the left, calendar and saved records entry on the right. */
   #record.tab.active { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start;
     grid-template-rows:auto auto auto 1fr; }
   #record > .hdr { grid-column:1 / -1; grid-row:1; }
   #record > .rec-main { grid-column:1; grid-row:2; }
   #record > .rec-side { grid-column:1; grid-row:3; }
-  #record > .rec-saved { display:block; grid-column:2; grid-row:2 / 5; }
+  #record > .rec-saved { grid-column:2; grid-row:2 / 5; margin-top:0; }
   .rec-main { background:var(--card); border:1px solid var(--line); border-radius:var(--r-card); padding:18px 22px 22px; box-shadow:var(--shadow); }
   .rec-side > .secthead { margin-top:20px; }
-  .rec-saved > .secthead { margin-top:2px; }
-  #record #savedbtn { display:none; }            /* the records are on the page itself */
 
   /* Ask: the conversations button says what it opens */
   #convbtn { width:auto; padding:0 14px 0 10px; gap:6px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
@@ -701,9 +713,6 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .navwho .nw b { font-size:14px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .navwho .nw span { font-size:12px; color:var(--muted); }
 
-  /* Record: on desktops tall enough for it, the saved records scroll on their own beside the recorder, under their
-     heading; on a shorter laptop screen they scroll with the page instead, so nothing scrolls inside a small box */
-
   /* Home: the pet and what to do next on the left; the care team, then managing it, on the right */
   .home-main > h3.sect { margin:22px 2px 10px; }
   .quick.wide-only { margin-top:0; }
@@ -715,8 +724,4 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
 @media (min-width:1024px) and (min-height:800px) {
   #record > .rec-saved { position:sticky; top:88px; max-height:calc(100dvh - 88px - 24px); overflow-y:auto;
     overscroll-behavior:contain; scrollbar-width:thin; padding-right:4px; }
-  #record > .rec-saved > .secthead { position:sticky; top:0; z-index:2; background:var(--surface); margin:0; padding:2px 0 8px; }
 }
-/* the saved-records column is for desktops; below that width the records stay behind "View saved records" */
-.rec-saved { display:none; }
-@media (min-width:1024px) { #record > .rec-saved { display:block; } }

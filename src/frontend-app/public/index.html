@@ -105,11 +105,20 @@
     <div class="rec-side">
     <div class="secthead"><h3>Waiting for confirmation</h3></div>
     <div id="pending"></div>
-    <button id="savedbtn" class="rowbtn white" style="margin-top:12px"><span data-icon="doc"></span><span class="grow">View saved records</span><span data-icon="chevR"></span></button>
     </div>
     <section class="rec-saved" aria-label="Saved records">
-      <div class="secthead"><h3>Saved records</h3></div>
-      <div class="rec-saved-slot"></div>
+      <button id="savedbtn" class="rowbtn white" type="button"><span data-icon="doc"></span><span class="grow">Saved records</span><span data-icon="chevR"></span></button>
+      <section class="card record-calendar" aria-label="Records calendar">
+        <header class="calendar-head">
+          <div><div id="calyear" class="small muted"></div><h2 id="calmonth"></h2></div>
+          <div class="row">
+            <button id="calprev" class="iconbtn" type="button" aria-label="Previous month" data-icon="chevL" disabled></button>
+            <button id="calnext" class="iconbtn" type="button" aria-label="Next month" data-icon="chevR" disabled></button>
+          </div>
+        </header>
+        <div id="caldays" class="calendar-grid" role="group" aria-label="Calendar dates"></div>
+        <div id="calrecords" class="calendar-records" aria-live="polite"></div>
+      </section>
     </section>
   </section>
 
@@ -225,7 +234,13 @@
       <div><label class="field" for="pf_born">Born</label><input type="date" id="pf_born"></div>
     </div>
     <label class="field" for="pf_breed">Breed (optional)</label><input id="pf_breed" maxlength="80">
-    <div class="field">Conditions</div><div id="pf_conds" class="conds small"></div>
+    <div id="pf_condchoices">
+      <div class="field">Conditions</div><div id="pf_conds" class="conds small"></div>
+    </div>
+    <div id="pf_condedit" class="hidden">
+      <label class="field" for="pf_condition_names">Conditions (one per line)</label>
+      <textarea id="pf_condition_names" rows="3"></textarea>
+    </div>
     <label class="field" for="pf_plan">Care plan from the vet (optional)</label>
     <textarea id="pf_plan" rows="4" placeholder="One instruction per line, for example:&#10;Renal diet, wet and dry&#10;Subcutaneous fluids 100 mL every other evening"></textarea>
     <div class="small muted">One instruction per line. BetterPaws uses it to recognise this pet's medicines and routines in your notes.</div>

@@ -33,10 +33,26 @@ test("manage access sheet lists the caregivers and the role legend", async ({ pa
 
 test("saved records: the seeded timeline, grouped by day", async ({ page }) => {
   await openTab(page, "record");
-  // phones and tablets open them from "View saved records"; desktops show them beside the recorder
-  if (await page.locator("#savedbtn").isVisible()) await page.click("#savedbtn");
+  await page.locator("#savedbtn").click();
   await expect(page.locator("#timeline .ev").first()).toBeVisible();
   await expect(page.locator("#timeline .daygroup").first()).toBeVisible();
+});
+
+test("saved records: a part-of-day record shows its title and evidence", async ({ page }) => {
+  await page.route("**/api/pets/p_mimi/timeline?*", (route) => route.fulfill({ json: [{
+    event_type: "weight",
+    occurred_start: "2026-12-12T13:00:00Z",
+    time_certainty: "part_of_day",
+    time_text: "this morning",
+    current_version: 1,
+    evidence: [{ author: "Rita", message_id: "m_weight", relation: "original" }],
+  }] }));
+
+  await openTab(page, "record");
+  await page.locator("#savedbtn").click();
+  const record = page.locator("#timeline .ev");
+  await expect(record).toHaveText("Weight Rita");
+  await expect(record.getByRole("link", { name: "Rita" })).toBeVisible();
 });
 
 test("record a typed note: the agent answers and the note is listed as waiting", async ({ page }) => {
@@ -78,6 +94,28 @@ test("a pending note with a photo appears before older text-only notes", async (
   const cards = page.locator("#pending .pend");
   await expect(cards.locator(".quote")).toHaveText([/Photo of dinner/, /Text-only note/]);
   await expect(cards.first().locator("[data-photo]")).toHaveAttribute("data-photo", "img_dinner");
+});
+
+test("a pending note shows when the caregiver submitted it", async ({ page }) => {
+  const submittedAt = "2026-12-12T20:30:00Z";
+  await page.route("**/api/pets/p_mimi/pending", (route) => route.fulfill({ json: [{
+    pending_id: 1, kind: "confirm", author: "Rita", transcript: "Mimi vomited.",
+    submitted_at: submittedAt,
+    candidate: { event_type: "vomiting", time_text: "this morning", occurred_start: "2026-12-12T13:00:00Z" },
+  }] }));
+
+  await openTab(page, "record");
+  const card = page.locator("#pending .pend");
+  const formatted = await page.evaluate((iso) => new Date(iso).toLocaleString([], {
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  }), submittedAt);
+  await expect(card).toContainText(`Submitted ${formatted}`);
+  await expect(card.locator("time")).toHaveAttribute("datetime", submittedAt);
+  const titleBox = await card.locator(".title").boundingBox();
+  const submittedBox = await card.locator(".submitted").boundingBox();
+  expect(submittedBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  expect(submittedBox.y).toBeLessThan(titleBox.y + titleBox.height);
+  await expect(card).not.toContainText("this morning");
 });
 
 test("a pet without a profile photo gets a generated avatar; editors see the camera badge", async ({ page }) => {

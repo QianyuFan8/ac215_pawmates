@@ -8,7 +8,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel
 
 from .. import config, obs, photos, storage, stt
 from ..access import PetAccess, active, can_resolve, check, pet_role
@@ -202,7 +202,7 @@ def resolve(pending_id: int, body: Resolve, acc: PetAccess = editor):
 @router.get("/pending")
 def list_pending(acc: PetAccess = viewer):
     rows = q("""SELECT p.pending_id, p.message_id, p.kind, p.decision, p.question, p.options, p.candidate,
-                       p.assignees, p.target_event_id, p.target_version, m.transcript, m.user_id AS author_id,
+                       p.assignees, p.target_event_id, p.target_version, m.transcript, m.submitted_at, m.user_id AS author_id,
                        u.display_name AS author,
                        (SELECT array_agg(a.display_name ORDER BY a.display_name) FROM users a
                         WHERE a.user_id = ANY(p.assignees)) AS assignee_names
@@ -216,7 +216,10 @@ def list_pending(acc: PetAccess = viewer):
 
 
 @router.get("/timeline")
-def timeline(limit: int = 50, offset: int = 0, acc: PetAccess = viewer):
+def timeline(limit: int = 50, offset: int = 0, start: AwareDatetime | None = None,
+             end: AwareDatetime | None = None, acc: PetAccess = viewer):
+    if start is not None and end is not None and start >= end:
+        raise HTTPException(422, "end must be after start")
     return q("""SELECT e.event_id, e.event_type, e.occurred_start, e.occurred_end, e.time_certainty, e.time_text,
                        e.attributes, e.uncertain_fields, e.current_version,
                        json_agg(json_build_object('message_id', ev.message_id, 'relation', ev.relation,
@@ -228,8 +231,10 @@ def timeline(limit: int = 50, offset: int = 0, acc: PetAccess = viewer):
                 FROM events e JOIN event_evidence ev USING (event_id)
                      JOIN messages m ON m.message_id = ev.message_id JOIN users u ON u.user_id = m.user_id
                 WHERE e.pet_id=%s AND e.status='confirmed'
-                GROUP BY e.event_id ORDER BY e.occurred_start DESC LIMIT %s OFFSET %s""",
-             (acc.pet_id, limit, offset))
+                  AND (%s::timestamptz IS NULL OR e.occurred_start >= %s::timestamptz)
+                  AND (%s::timestamptz IS NULL OR e.occurred_start < %s::timestamptz)
+                GROUP BY e.event_id ORDER BY e.occurred_start DESC, e.event_id DESC LIMIT %s OFFSET %s""",
+             (acc.pet_id, start, start, end, end, limit, offset))
 
 
 @router.get("/events/{event_id}/versions")

@@ -84,6 +84,24 @@ def _condition_list(codes: list[str]) -> list[dict]:
     return [{"name": packs[c]["condition"], "code": c} for c in conditions.codes_of(codes)]
 
 
+def _conditions_from_names(names: list[str], existing: list[dict]) -> list[dict]:
+    known = condition_list()
+    by_code = {c["code"]: c for c in known}
+    by_code.update({c["code"]: c for c in existing if c.get("code")})
+    by_name = {c["name"].casefold(): by_code[c["code"]] for c in known}
+    by_name.update({c["name"].strip().casefold(): c for c in existing if c.get("name")})
+    for code, entry in by_code.items():
+        by_name.setdefault(code.casefold(), entry)
+
+    selected = {}
+    for name in names:
+        name = name.strip()
+        if name:
+            entry = by_name.get(name.casefold(), {"name": name})
+            selected.setdefault(entry.get("code") or name.casefold(), entry)
+    return list(selected.values())
+
+
 class PetIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     species: str = "cat"
@@ -101,6 +119,7 @@ class PetPatch(BaseModel):
     sex: str | None = Field(None, max_length=40)
     birth_date: date | None = None
     condition_codes: list[str] | None = None
+    condition_names: list[str] | None = None
     care_plan: CarePlan | None = None
 
 
@@ -141,12 +160,16 @@ def update_pet(body: PetPatch, acc: PetAccess = owner):
             cols[k] = (getattr(body, k) or "").strip() or None
     if "birth_date" in sent:
         cols["birth_date"] = body.birth_date
-    if "condition_codes" in sent:
+    if "condition_codes" in sent or "condition_names" in sent:
         # a condition the pet keeps keeps its entry: the vet's notes on it (stage_note, diagnosed_on) are not
         # in the form, and rebuilding the list from the codes alone would drop them
         cur = q("SELECT conditions FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True) or {}
-        had = {c.get("code"): c for c in (cur.get("conditions") or []) if isinstance(c, dict)}
-        cols["conditions"] = J([had.get(c["code"], c) for c in _condition_list(body.condition_codes or [])])
+        existing = [c for c in (cur.get("conditions") or []) if isinstance(c, dict)]
+        if "condition_names" in sent:
+            cols["conditions"] = J(_conditions_from_names(body.condition_names or [], existing))
+        else:
+            had = {c.get("code"): c for c in existing}
+            cols["conditions"] = J([had.get(c["code"], c) for c in _condition_list(body.condition_codes or [])])
     if "care_plan" in sent:
         cols["care_plan"] = J(_care_plan(body.care_plan))
     if cols:

@@ -224,6 +224,29 @@ def test_editing_a_pet_changes_only_the_fields_sent(client):
     assert params[0] == "female (spayed)" and params[1].obj == ["Renal diet"] and params[2] == "p_mimi"
 
 
+def test_editing_condition_names_keeps_existing_details_and_accepts_custom_names(client, monkeypatch):
+    existing = {"code": "FCKD", "name": "chronic kidney disease", "stage_note": "IRIS stage 2"}
+    original_q = pets.q
+
+    def fake_q(sql, params=(), one=False):
+        if sql.startswith("SELECT conditions"):
+            return {"conditions": [existing]}
+        return original_q(sql, params, one)
+
+    monkeypatch.setattr(pets, "q", fake_q)
+    r = client.patch("/api/pets/p_mimi", json={
+        "condition_names": [" Chronic Kidney Disease ", "FCKD", "FHT", "", "Food sensitivity", "food sensitivity"],
+    })
+    assert r.status_code == 200
+    _, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))
+    assert params[0].obj == [existing, {"code": "FHT", "name": "hyperthyroidism"}, {"name": "Food sensitivity"}]
+
+    client.writes.clear()
+    assert client.patch("/api/pets/p_mimi", json={"condition_names": []}).status_code == 200
+    _, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))
+    assert params[0].obj == []
+
+
 def test_clearing_and_validating_pet_details(client):
     client.patch("/api/pets/p_mimi", json={"breed": None, "care_plan": []})
     sql, params = next(w for w in client.writes if w[0].startswith("UPDATE pets"))

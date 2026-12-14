@@ -115,10 +115,10 @@ async function resolvePending(page, text, choice) {
   await expect(card).toHaveCount(0);
 }
 
-/** The saved records for the open pet, loaded: the sheet on a phone or tablet, the page column on a desktop. */
+/** The saved records sheet for the open pet. */
 async function savedTimeline(page) {
   await openTab(page, "record");
-  if (await page.locator("#savedbtn").isVisible()) await page.click("#savedbtn");
+  await page.locator("#savedbtn").click();
   const tl = page.locator("#timeline");
   await expect(tl).not.toContainText("Loading");
   return tl;
