@@ -5,16 +5,17 @@ import re
 import time
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, StrictBool, StrictInt, StrictStr
 
 from .. import config, obs, photos, storage, stt
 from ..access import PetAccess, active, can_resolve, check, pet_role
 from ..agent import pipeline
 from ..agent.pg_store import PgStore
-from ..db import q
+from ..db import J, q, tx
 
 router = APIRouter(prefix="/api/pets/{pet_id}", tags=["record"])
 store = PgStore()
@@ -235,6 +236,98 @@ def timeline(limit: int = 50, offset: int = 0, start: AwareDatetime | None = Non
                   AND (%s::timestamptz IS NULL OR e.occurred_start < %s::timestamptz)
                 GROUP BY e.event_id ORDER BY e.occurred_start DESC, e.event_id DESC LIMIT %s OFFSET %s""",
              (acc.pet_id, start, start, end, end, limit, offset))
+
+
+DERIVED_FIELDS = {"compared_to", "change_lb", "change_pct"}
+RecordValue = StrictStr | StrictBool | StrictInt | FiniteFloat | None
+
+
+class EventPatch(BaseModel):
+    version: int = Field(ge=1)
+    occurred_start: AwareDatetime | None = None
+    time_certainty: Literal["exact", "day"] = "exact"
+    attributes: dict[str, RecordValue] = Field(default_factory=dict)
+
+
+def _locked_saved_event(conn, acc, event_id, version):
+    row = conn.execute("""SELECT * FROM events WHERE pet_id=%s AND event_id=%s AND status='confirmed' FOR UPDATE""",
+                       (acc.pet_id, event_id)).fetchone()
+    if row is None:
+        raise HTTPException(404, "saved record not found")
+    if row["current_version"] != version:
+        raise HTTPException(409, "This record has changed. Open it again to see the latest version.")
+    return row
+
+
+def _save_manual_version(conn, acc, row, change_type, fields):
+    snapshot = {k: v.isoformat() if isinstance(v, datetime) else v
+                for k, v in row.items() if k not in ("created_at", "updated_at", "current_version")}
+    snapshot["version"] = row["current_version"]
+    conn.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, changed_fields, changed_by)
+                    VALUES (%s,%s,%s,%s,%s,%s)""",
+                 (row["event_id"], row["current_version"], J(snapshot), change_type, fields, acc.user_id))
+
+
+@router.patch("/events/{event_id}")
+def edit_saved_event(event_id: str, body: EventPatch, acc: PetAccess = editor):
+    with store.pet_lock(acc.pet_id), tx() as conn:
+        row = _locked_saved_event(conn, acc, event_id, body.version)
+        attrs = dict(row["attributes"])
+        uncertain = set(row["uncertain_fields"] or [])
+        changed = set()
+        for key, value in body.attributes.items():
+            old = attrs.get(key)
+            if key not in attrs or key in DERIVED_FIELDS or key.endswith("_alternatives") or isinstance(old, (dict, list)):
+                raise HTTPException(422, f"field cannot be edited: {key}")
+            if value is not None and old is not None:
+                expected = (int, float) if type(old) in (int, float) else (type(old),)
+                if type(value) not in expected:
+                    raise HTTPException(422, f"invalid value for {key}")
+            path = f"attributes.{key}"
+            if old != value or path in uncertain:
+                changed.add(path)
+                uncertain.discard(path)
+                attrs.pop(f"{key}_alternatives", None)
+                if value is None:
+                    attrs.pop(key)
+                else:
+                    attrs[key] = value
+
+        start, end = row["occurred_start"], row["occurred_end"]
+        certainty, time_text = row["time_certainty"], row["time_text"]
+        if body.occurred_start is not None:
+            start, end, certainty, time_text = body.occurred_start, None, body.time_certainty, None
+            for field, value in {"occurred_start": start, "occurred_end": end, "time_certainty": certainty,
+                                 "time_text": time_text}.items():
+                if row[field] != value or field in uncertain:
+                    changed.add(field)
+                uncertain.discard(field)
+            if "time_alternatives" in attrs:
+                attrs.pop("time_alternatives")
+                changed.add("attributes.time_alternatives")
+        if row["event_type"] == "weight" and changed & {"occurred_start", "attributes.value", "attributes.unit"}:
+            for key in DERIVED_FIELDS & attrs.keys():
+                attrs.pop(key)
+                changed.add(f"attributes.{key}")
+        if changed:
+            row = conn.execute("""UPDATE events SET occurred_start=%s, occurred_end=%s, time_certainty=%s, time_text=%s,
+                                      attributes=%s, uncertain_fields=%s, current_version=current_version+1, updated_at=now()
+                                  WHERE event_id=%s RETURNING *""",
+                               (start, end, certainty, time_text, J(attrs), sorted(uncertain), event_id)).fetchone()
+            _save_manual_version(conn, acc, row, "correction", sorted(changed))
+        return row
+
+
+@router.delete("/events/{event_id}", status_code=204)
+def delete_saved_event(event_id: str, version: int, acc: PetAccess = editor):
+    with store.pet_lock(acc.pet_id), tx() as conn:
+        _locked_saved_event(conn, acc, event_id, version)
+        row = conn.execute("""UPDATE events SET status='retracted', current_version=current_version+1, updated_at=now()
+                              WHERE event_id=%s RETURNING *""", (event_id,)).fetchone()
+        _save_manual_version(conn, acc, row, "retract", ["status"])
+        conn.execute("""UPDATE pending_actions SET state='dismissed', resolved_at=now(), resolved_by=%s, resolution=%s
+                        WHERE pet_id=%s AND target_event_id=%s AND state='open'""",
+                     (acc.user_id, J({"choice": "record_deleted"}), acc.pet_id, event_id))
 
 
 @router.get("/events/{event_id}/versions")

@@ -55,6 +55,44 @@ test("saved records: a part-of-day record shows its title and evidence", async (
   await expect(record.getByRole("link", { name: "Rita" })).toBeVisible();
 });
 
+test("saved records: edit from the calendar and delete from the full history", async ({ page }) => {
+  let record = {
+    event_id: "ev_weight", event_type: "weight", occurred_start: "2026-12-12T13:00:00Z",
+    attributes: { value: 10, unit: "lb" }, time_certainty: "exact", current_version: 1,
+    evidence: [{ author: "Rita", message_id: "m_weight", relation: "new" }],
+  };
+  await page.route("**/api/pets/p_mimi/timeline?*", (route) => route.fulfill({ json: record ? [record] : [] }));
+  await page.route("**/api/pets/p_mimi/events/ev_weight*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      expect(route.request().postDataJSON()).toEqual({ version: 1, attributes: { value: 11 } });
+      record = { ...record, attributes: { ...record.attributes, value: 11 }, current_version: 2 };
+      await route.fulfill({ json: record });
+    } else {
+      expect(route.request().method()).toBe("DELETE");
+      expect(new URL(route.request().url()).searchParams.get("version")).toBe("2");
+      record = null;
+      await route.fulfill({ status: 204 });
+    }
+  });
+  await openTab(page, "record");
+  const day = page.locator("#calrecords");
+  await day.getByRole("button", { name: "More actions" }).click();
+  await day.getByRole("button", { name: "Edit record" }).click();
+  const form = page.getByRole("dialog", { name: "Edit weight record" });
+  await form.getByLabel("Value").fill("11");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form).toBeHidden();
+
+  await page.locator("#savedbtn").click();
+  const timeline = page.locator("#timeline");
+  await timeline.getByRole("button", { name: "More actions" }).click();
+  await timeline.getByRole("button", { name: "Delete record" }).click();
+  await page.locator("#confirmdlg").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(timeline).toHaveText("No confirmed records yet.");
+  await page.locator("#savedsheet [data-close]").click();
+  await expect(day).toContainText("No saved records for this date.");
+});
+
 test("record a typed note: the agent answers and the note is listed as waiting", async ({ page }) => {
   await openTab(page, "record");
   const note = `She vomited a hairball this morning (e2e ${Date.now()})`;

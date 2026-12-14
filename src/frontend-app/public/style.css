@@ -347,6 +347,8 @@ details summary { cursor:pointer; padding:10px 0; font-weight:700; min-height:44
 .recorder.off .halo, .recorder.off .composer, .recorder.off #addphoto { opacity:.5; }
 .daygroup h4 { margin:14px 2px 6px; font-size:14px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
 .ev { border-left:3px solid var(--primary); padding:8px 12px; margin:6px 0; background:var(--card); border-radius:10px; border-top:1px solid var(--line); border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+.ev .ev-heading { display:flex; align-items:center; justify-content:space-between; }
+#recordedit_save { margin-top:16px; }
 .rec-saved { margin-top:16px; min-width:0; }
 .record-calendar { margin-top:12px; }
 .calendar-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }

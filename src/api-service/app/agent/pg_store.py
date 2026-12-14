@@ -52,9 +52,9 @@ class PgStore:
         if not events:
             return events
         ids = [e["event_id"] for e in events]
-        vs = q("""SELECT v.event_id, v.version, v.changed_fields, m.user_id AS stated_by, u.display_name
-                  FROM event_versions v JOIN messages m ON m.message_id = v.source_message_id
-                  JOIN users u ON u.user_id = m.user_id
+        vs = q("""SELECT v.event_id, v.version, v.changed_fields, u.user_id AS stated_by, u.display_name
+                  FROM event_versions v LEFT JOIN messages m ON m.message_id = v.source_message_id
+                  JOIN users u ON u.user_id = COALESCE(m.user_id, v.changed_by)
                   WHERE v.event_id = ANY(%s) ORDER BY v.event_id, v.version""", (ids,))
         ev_msgs = q("SELECT event_id, message_id FROM event_evidence WHERE event_id = ANY(%s)", (ids,))
         by_id = {e["event_id"]: e for e in events}

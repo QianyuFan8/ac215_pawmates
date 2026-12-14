@@ -220,6 +220,17 @@
 </dialog>
 <!-- evidence: the caregiver message behind a citation -->
 <dialog id="evidence" class="sheet" aria-label="Source"></dialog>
+<dialog id="recordedit" class="sheet page" aria-labelledby="recordedit_title">
+  <div class="shead"><button class="iconbtn" data-close aria-label="Back" data-icon="chevL"></button><h2 id="recordedit_title">Edit saved record</h2></div>
+  <form id="recordedit_form">
+    <div class="grid2">
+      <div><label class="field" for="recordedit_day">Date</label><input id="recordedit_day" type="date" required></div>
+      <div><label class="field" for="recordedit_time">Time (optional)</label><input id="recordedit_time" type="time"></div>
+    </div>
+    <div id="recordedit_fields"></div>
+    <button id="recordedit_save" class="block" type="submit">Save changes</button>
+  </form>
+</dialog>
 <dialog id="previewdlg" class="full" aria-label="Report preview"></dialog>
 <dialog id="confirmdlg" class="modal"></dialog>
 <!-- add a pet, or (owner) edit its details: the same form -->
