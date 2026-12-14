@@ -1,7 +1,7 @@
 # Testing and CI
 
 Every pull request, and every push to `main`, runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): four
-test jobs, no GCP access needed. On `main`, a fifth job then deploys to Kubernetes
+test jobs, no GCP access needed. On `main`, qualifying changes deploy to Kubernetes after the test and retraining checks
 ([DEPLOY_K8S.md → Continuous deployment](../DEPLOY_K8S.md#continuous-deployment)). Before that, the same lint runs on your own machine at every commit (pre-commit, below). This page
 says what each level of test covers, how to run it locally, and what it does not cover.
 
@@ -26,9 +26,9 @@ for the user flows that matter most.
 | Level | How many | What it proves | What is real, what is replaced |
 |---|---|---|---|
 | Lint (every commit and push) | all code | no syntax errors, unused or undefined names | nothing runs |
-| Unit | Python unit tests + 43 frontend tests | each function and route does the right thing, including failures (LLM down, bad input, wrong role) | the database, Gemini, Speech-to-Text and Cloud Storage are stubbed; no network |
-| Integration | 28 DB + 17 live API test cases + the ChromaDB tests | the API and the database agree (schema, migrations, multi-caregiver rules); RAG retrieval works on a real vector store; the API answers over HTTP | real Postgres 16, real ChromaDB, real containers; still no Gemini |
-| System (end-to-end) | 28 browser tests (14 app + 14 caregiving), each at two screen sizes | a caregiver can record, ask, build a report and use groups in a real browser; caregivers share, confirm and are kept apart by role and pet; and errors are shown, not swallowed | the whole `docker compose` stack, Chromium via Playwright; offline |
+| Unit | Python and frontend unit tests (counts below) | each function and route does the right thing, including failures (LLM down, bad input, wrong role) | the database, Gemini, Speech-to-Text and Cloud Storage are stubbed; no network |
+| Integration | Database, live API and ChromaDB tests (counts below) | the API and the database agree (schema, migrations, multi-caregiver rules); RAG retrieval works on a real vector store; the API answers over HTTP | real Postgres 16, real ChromaDB, real containers; still no Gemini |
+| System (end-to-end) | Playwright app, caregiving and responsive tests (counts below) | a caregiver can record, ask, build a report and use groups in a real browser; caregivers share, confirm and are kept apart by role and pet; and errors are shown, not swallowed | the whole `docker compose` stack, Chromium via Playwright; offline |
 
 Choices behind it:
 
@@ -74,20 +74,20 @@ uvx ruff@0.8.6 check .
 
 # 2. unit tests (one environment per container; uv creates it on first run)
 for S in data-collector data-processor deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
-(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 174 passed, 45 skipped, 66%
-(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 162 passed, 18 skipped
-(cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q)                     # 180 passed, real MiniLM
+(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 235 passed, 48 skipped, ~76%
+(cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 175 passed, 18 skipped
+(cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q)                     # 193 passed, real MiniLM
 python tools/build_mixed_scope.py --check                                       # mixed-intent sets rebuild
 (cd src/rag-service && uv run python ../../tools/eval_scope_strategies.py \
     ../../data/scope/mixed/eval.jsonl)                                          # four guards compared
 (cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q tests/test_scope_hybrid_real.py)  # real MiniLM only
-(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 43 passed
+(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 68 passed
 
 # 3. integration tests against a scratch Postgres (the database name must end in _test: the tests drop the schema)
 docker run -d --name bp-test-db -p 5433:5432 -e POSTGRES_USER=betterpaws -e POSTGRES_PASSWORD=betterpaws \
   -e POSTGRES_DB=betterpaws_test postgres:16-alpine
 (cd src/api-service && TEST_DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5433/betterpaws_test \
-  uv run pytest tests/integration -q)                 # 28 passed; the live API tests skip without a running stack
+  uv run pytest tests/integration -q)                 # 31 passed; the live API tests skip without a running stack
 docker rm -f bp-test-db
 
 # 4. system tests: the whole stack + live API tests + Playwright (see "System (end-to-end) tests" below)
@@ -108,12 +108,12 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 
 | Container | Tests | What they cover |
 |---|---|---|
-| api-service | 174 unit, 45 skipped (+ 28 database and 17 live API integration tests, below) | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
-| rag-service | 180 (18 of them skipped without `SCOPE_REAL_MODEL=1`) | scope rules (emergency, dosing, diagnosis, treatment change) on a labelled dataset, citation renumbering, dietary note, LLM failure falls back to an extractive answer, BM25 / RRF fusion, plus the ChromaDB integration tests below (including reopening the collection after the knowledge base is reloaded). The frozen scope classifier: artifact loading and validation (missing, malformed, wrong shape, wrong classes, non-finite, bad metadata, bad tau), the hybrid policy (rules are a floor, the model only adds), the emergency short-circuit embedding nothing, failure handling that falls back to rules in optional mode and returns HTTP 503 for unscreened requests when the classifier is required, the hash backend disabling the classifier, `/answer` routing, and embedding reuse. `tests/test_scope_hybrid_real.py` repeats the decisions with the real artifact and real MiniLM embeddings and reproduces the Milestone 3 gold numbers; CI runs it with `SCOPE_REAL_MODEL=1`. `tests/test_scope_clauses.py` covers Phase 2B: segmentation and its bounds, emergency precedence and upgrades, the clause-vote restriction, batching, embedding reuse, strategy toggles, malformed and very long input, and failing closed when a required classifier cannot screen a question |
-| data-collector, data-processor | 9 | source validation, snapshot ids, chunking, sentence overlap, dedupe |
-| model-training, workflow | 83 | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
-| deployment | 27 | deploy and monitoring scripts generate the expected commands and policies |
-| frontend-app | 43 unit + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range, and when a note had nothing to record. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
+| api-service | See validated counts | Record & Reconcile agent (extraction, time parsing, the six decisions, multi-caregiver conflicts), role checks, every route with the database stubbed, sign-in, report builder, storage, LLM fallback, structured logging, schema/migration status |
+| rag-service | See validated counts | scope rules (emergency, dosing, diagnosis, treatment change) on a labelled dataset, citation renumbering, dietary note, LLM failure falls back to an extractive answer, BM25 / RRF fusion, plus the ChromaDB integration tests below (including reopening the collection after the knowledge base is reloaded). The frozen scope classifier: artifact loading and validation (missing, malformed, wrong shape, wrong classes, non-finite, bad metadata, bad tau), the hybrid policy (rules are a floor, the model only adds), the emergency short-circuit embedding nothing, failure handling that falls back to rules in optional mode and returns HTTP 503 for unscreened requests when the classifier is required, the hash backend disabling the classifier, `/answer` routing, and embedding reuse. `tests/test_scope_hybrid_real.py` repeats the decisions with the real artifact and real MiniLM embeddings and reproduces the Milestone 3 gold numbers; CI runs it with `SCOPE_REAL_MODEL=1`. `tests/test_scope_clauses.py` covers Phase 2B: segmentation and its bounds, emergency precedence and upgrades, the clause-vote restriction, batching, embedding reuse, strategy toggles, malformed and very long input, and failing closed when a required classifier cannot screen a question |
+| data-collector, data-processor | See validated counts | source validation, snapshot ids, chunking, sentence overlap, dedupe |
+| model-training, workflow | See validated counts | scope classifier stages, metrics, W&B sync, pipeline definitions compile |
+| deployment | See validated counts | deploy and monitoring scripts generate the expected commands and policies |
+| frontend-app | See validated counts + static checks | `tests/unit/lib.test.js` (`npm run test:unit`, Node's built-in test runner): the helpers in `public/lib.js` that `app.js` uses: HTML escaping, error messages from failed requests and timeouts, the error card, role checks, rendering of Ask answers and their cited sources, the report date range, and when a note had nothing to record. `tests/check_static.sh`: every request goes through `/api/`, pet data only through the pet-scoped helper, no token in `localStorage`, nginx proxy settings |
 
 ### Integration tests
 
@@ -121,7 +121,7 @@ One `tests/` folder per container, run with `uv run pytest` in that folder. No n
 |---|---|---|
 | `src/api-service/tests/integration/test_*_db.py` | a real Postgres, schema rebuilt from `db/init/*.sql`; the API through FastAPI's test client | `TEST_DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5432/betterpaws_test uv run pytest tests/integration` (the database name must end in `_test`: the tests drop the schema) |
 | `src/rag-service/tests/test_integration_chroma.py` | an embedded ChromaDB in a temp folder; real retrieval in all four modes and the `/answer`, `/stats`, `/health` endpoints | part of `uv run pytest` in `src/rag-service` |
-| `src/api-service/tests/integration/test_live_api.py` | a running deployment over HTTP (CI: the compose stack) | `API_URL=http://localhost:8000 EXPECT_LLM=0 uv run pytest tests/integration/test_live_api.py`; against Cloud Run leave out `EXPECT_LLM=0`, so it also checks that Gemini answered |
+| `src/api-service/tests/integration/test_live_api.py` | a running deployment over HTTP (CI: the compose stack) | `API_URL=http://localhost:8000 EXPECT_LLM=0 uv run pytest tests/integration/test_live_api.py`; for an authorized isolated cloud test environment, omit `EXPECT_LLM=0` to check Gemini; verify ingress compatibility first |
 | migrations | empty Postgres | `python -m app.scripts.migrate` twice, then `--check` (CI `db-tests`) |
 
 ### System (end-to-end) tests
@@ -178,15 +178,11 @@ docker compose ps -a case-ingest     # repeat until it shows "Exited (0)": the s
 cd src/frontend-app && npm ci && npx playwright install chromium && npm run test:e2e
 ```
 
-`npx playwright show-report` opens the HTML report; `BASE_URL=https://...` runs the same tests against Cloud Run
-(they add notes to the demo pet, so only against a demo deployment).
+`npx playwright show-report` opens the HTML report; `BASE_URL=https://...` can target a separate deployment. These tests write data; never point them at shared production demo pets.
 
 ## Validated test counts
 
-Measured with the exact CI commands on the responsive-UI branch (PR #63). The unit suites and coverage were run
-on its final commit; `db-tests` and the live API tests are unchanged by that commit and are read from the PR's
-CI run on `ff2951b` ([run 49209549329](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/49209549329)).
-CI re-measures every number on each run and fails below 70% coverage in any Python container.
+Reference results from the verified December 13 release `156c3f5` ([CI run 49214604078](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/49214604078)), with detailed counts from the preceding green PR #64. The final UI branch changed only the frontend and documentation; its Playwright row (73 passed, 15 skipped) and frontend unit count (68) were re-measured on that branch, and the Python rows are unchanged from the release. CI re-measures every number on each run and fails below 70% coverage in any Python container.
 
 | Suite | Passed | Skipped | Coverage |
 |---|---|---|---:|
@@ -200,9 +196,9 @@ CI re-measures every number on each run and fails below 70% coverage in any Pyth
 | frontend unit (`node --test`) | 68 | — | |
 | Postgres integration (`db-tests`) | 31 | 17 | |
 | Live API against the compose stack | 16 | 1 | |
-| Playwright browser tests (desktop + Pixel 7) | 67 | 9 | |
+| Playwright browser tests (desktop + Pixel 7) | 73 | 15 | |
 
-The 9 skipped browser tests are the responsive tests in the Pixel 7 project: they set their own viewport sizes,
+The 15 skipped browser tests are the responsive tests in the Pixel 7 project: they set their own viewport sizes,
 so they run in the desktop project only.
 
 ### Responsive layout tests
@@ -211,7 +207,10 @@ so they run in the desktop project only.
 1024, 1280, 1440 and 1920 px: which navigation each width shows (bottom bar, rail, sidebar), that no screen scrolls
 sideways, that exactly one Settings control is offered, that resizing keeps the open screen and pet, that a
 full-height view opens as a panel on the right with the app dimmed behind it, and that a suggested Ask question
-fills the question box without sending it. The phone layout itself is also exercised by every other spec in the
+fills the question box without sending it. Since the final UI round it also checks that switching caregiver at 1280 and 768 px opens Home with
+the new caregiver's pet and clears the previous screen and typed text, that refresh and resize keep the screen, that desktop Groups shows
+discovery and participation side by side, that desktop Record lists saved records inline and updates them after a
+confirmation, and that phones and tablets keep saved records in the panel. The phone layout itself is also exercised by every other spec in the
 Pixel 7 project.
 
 ### Report citation tests
@@ -223,26 +222,7 @@ PDF numbers linking to their entries, and `build()` rendering the PDF from the v
 `tests/unit/lib.test.js` checks the same rules in the browser code, and the summary instruction that a period
 without notes is "nothing recorded", not "no symptoms".
 
-| All four checks green | api-service coverage | rag-service coverage |
-|:---:|:---:|:---:|
-| <img src="screenshots/m4_10_ci_pass.png" width="300" alt="Four GitHub Actions checks passing"> | <img src="screenshots/m4_11a_api_coverage.png" width="300" alt="API coverage 65.94%"> | <img src="screenshots/m4_11b_rag_coverage.png" width="300" alt="RAG coverage 73.96%"> |
-| `lint`, `test`, `db-tests`, `e2e` on `94705e2` | 174 passed, 45 skipped, total 65.94% | 180 passed, total 73.96%; `scope_classifier.py` 99% (156 statements, 2 missed) |
-
-All three are from that one run, so the figures in the table above and in the images agree line for line.
-
-Separately, 17/17 live API tests pass against the **deployed** service, which is the earlier commit
-`63eaf67` ([DEPLOY.md](../DEPLOY.md#production-state-last-verified-2026-12-03)). The browser-test count rose
-from 22 on `63eaf67` to 24 here, because the conversation-history feature merged after the deployment added
-its own `ask conversations` test, which now passes.
-
-### What these counts exclude
-
-* **The collaborative caregiving browser tests** ([above](#collaborative-caregiving-tests), PR #36) and the
-  two `nothingRecorded` unit tests were merged after this run, so they are not in any figure above.
-
-Nothing above is excluded for failing on the branch: `94705e2` is green on all four jobs. Note that it is
-**not** the deployed commit - production runs `63eaf67`, and the conversation-history feature counted here is
-merged but not deployed.
+Historical CI and Cloud Run verification evidence remains in the repository and [legacy deployment guide](../DEPLOY.md). It does not represent current coverage or the current deployment.
 
 ## Coverage
 
@@ -267,15 +247,11 @@ cd src/<container> && uv run pytest --cov=. --cov-report=term-missing    # data-
 | model-training | 84.39% |
 | workflow | 76.74% |
 
-Measured on the PR #63 branch with the commands above (see [Validated test counts](#validated-test-counts)).
-
-Measured with CI's own commands on branch `m5-coverage` (2026-12-13). The numbers in
-[Validated test counts](#validated-test-counts) are from the earlier Milestone 4 run, when only the API and RAG
-were measured, against a 50% gate.
+Reference values for the December 13 release; see [Validated test counts](#validated-test-counts).
 
 ### What is not unit-tested, and where it is tested instead
 
-Modules below 80%, why, and the functions left uncovered (measured on the PR #63 branch):
+Reference list of modules below 80% and uncovered functions; refresh from the final coverage report:
 
 | Container | Module | Lines | Why it is low | Covered instead by |
 |---|---|---:|---|---|

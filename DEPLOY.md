@@ -1,5 +1,8 @@
 # Deploy to Cloud Run
 
+> **Legacy Cloud Run reference.** Current production deployment uses GKE Autopilot and Pulumi. Follow [DEPLOY_K8S.md](DEPLOY_K8S.md) for current operations. The following historical configuration, commands and evidence are retained for reproducibility and fallback reference; do not execute them as the normal release workflow. The legacy environment shares production Cloud SQL, so changes to it require explicit operator approval.
+
+
 BetterPaws runs serverless on **Cloud Run**, deployed by hand the way the course tutorial
 ([serverless-deployment](https://github.com/dlops-io/serverless-deployment)) does: build an image, then
 `gcloud run deploy` it with a runtime service account and environment variables. Two scripts do every

@@ -1,4 +1,4 @@
-# Environment setup: from a new GCP VM to the running pipeline
+# Environment setup: local development and optional GCP VM
 
 What we use (Google Cloud project `ac215-project-509923`):
 
@@ -6,11 +6,19 @@ What we use (Google Cloud project `ac215-project-509923`):
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | VM        | Compute Engine, e2-standard-4 (4 vCPU, 16 GB), Debian 13 (Ubuntu 24.04 works the same), **50 GB** boot disk, zone us-central1-a |
 | Identity  | the VM's default service account (`<project-number>-compute@developer.gserviceaccount.com`); no JSON keys anywhere                  |
-| On the VM | Docker Engine + Compose v2, git, GitHub CLI; the repo (branch `milestone2`) and a `.env`                                          |
+| On the VM | Docker Engine + Compose v2, git, GitHub CLI; the repo (branch `main`) and a `.env`                                          |
 | Google Cloud services | Speech-to-Text, Cloud Storage bucket, and Gemini on Vertex AI (Agent Platform API), all through the VM's service account (§6) |
 
-Our run: VM `instance-20261017-224131`, Docker 29.9.1, Compose v5.6.0. Its logs and outputs are in
+Historical reference run: VM `instance-20261017-224131`, Docker 29.9.1, Compose v5.6.0. Its logs and outputs are in
 [docs/sample_run_vm/](docs/sample_run_vm/).
+
+## Local development
+
+For ordinary local development, use Git and Docker Compose v2. From a clean checkout of `main`, run `docker compose up -d`, then open http://localhost:8080 after the jobs and services become healthy. See the [README](README.md#prerequisites-and-setup) for local ports and commands. No cloud credentials are needed in the default demo mode.
+
+To test the public sign-in screen locally, use a local `.env` with `AUTH_MODE=google`, `DEMO_LOGIN=1`, a locally generated `SESSION_SECRET` (`openssl rand -base64 48`), `SESSION_COOKIE_SECURE=0` for localhost HTTP, and a valid OAuth web client ID with localhost:8080 as an authorized origin. Keep `STORAGE_BACKEND=local` and the Compose database; do not connect to production for development. Real Google sign-in requires the authorized origin. Never commit `.env` or credentials.
+
+The following VM guide is optional for cloud-backed pipeline reproduction, not the production deployment procedure. For production GKE, follow [DEPLOY_K8S.md](DEPLOY_K8S.md).
 
 ## 1. Create the VM (Google Cloud Console)
 
@@ -49,13 +57,13 @@ docker run --rm hello-world      # "Hello from Docker!"
 docker compose version           # Docker Compose version v2.x or newer
 ```
 
-## 3. Get the code (private repo, branch `milestone2`)
+## 3. Get the code (main branch)
 
 ```bash
 sudo apt update && sudo apt install -y git gh
 gh auth login          # GitHub.com → HTTPS → Yes → Login with a web browser:
                        # open github.com/login/device on your laptop and enter the code shown
-git clone -b milestone2 https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
+git clone -b main https://github.com/QianyuFan8/ac215_pawmates.git betterpaws && cd betterpaws
 cp .env.example .env   # defaults: everything offline (local storage, gold transcripts, no LLM)
 ```
 
@@ -211,33 +219,6 @@ gcloud compute ssh google-username@instance-20261017-224131 --zone us-central1-a
 
 Open http://localhost:8080 while that SSH session is open.
 
-## 8. Save the evidence and stop paying
+## 8. Preserve run artifacts and stop unused resources
 
-Start from a clean run, so the evidence holds only this run (`artifacts/` survives `down -v` and job logs are
-appended to, so old lines would otherwise stay in them). `artifacts/` is created by the containers as root:
-
-```bash
-cd ~/betterpaws && git pull origin milestone2
-sudo rm -rf artifacts && docker compose down -v && docker compose up -d
-docker compose ps -a        # wait: 7 jobs Exited (0), 5 services Up
-```
-
-Then copy the outputs and add the container list, images, all logs, one Gemini answer and the bucket listing
-(the `README.md` in `docs/sample_run_vm/` is kept):
-
-```bash
-find docs/sample_run_vm -mindepth 1 ! -name README.md -delete && cp -r artifacts/* docs/sample_run_vm/
-docker compose ps -a > docs/sample_run_vm/logs/ps.txt
-docker images | grep -E "REPOSITORY|betterpaws|postgres|chroma" > docs/sample_run_vm/logs/images.txt
-docker compose logs --no-color --timestamps | grep -v "GET /health" > docs/sample_run_vm/logs/run.log
-curl -s localhost:8002/answer -H 'content-type: application/json' \
-  -d '{"question": "How can I get my cat with kidney disease to drink more water?"}' \
-  | python3 -m json.tool > docs/sample_run_vm/retrieval/ask_gemini.json
-gcloud storage ls -r gs://ac215-project-509923-betterpaws/ > docs/sample_run_vm/logs/gcs_bucket.txt
-git add docs/sample_run_vm && git commit -m "VM run evidence"
-git pull --rebase origin milestone2 && git push origin milestone2
-```
-
-Update `docs/sample_run_vm/README.md` (date, `.env` settings, data versions) to match the run. When you are done,
-Console › VM instances › **Stop**: a running e2-standard-4 costs about $0.13/hour; a stopped VM only pays for
-its disk. After **Start**, run `cd ~/betterpaws && docker compose up -d` again (data volumes are kept).
+`artifacts/` contains job outputs and logs. Preserve new evidence in a separate run directory rather than overwriting the archived `docs/sample_run_vm/` evidence. Review logs for secrets or private data before committing any artifacts, and use the normal pull-request workflow. Stop the optional VM when it is no longer needed to avoid compute charges. This does not stop the production GKE application.
