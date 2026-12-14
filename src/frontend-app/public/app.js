@@ -90,17 +90,6 @@ $$("dialog.sheet").forEach((d) => d.addEventListener("close", () => {
 }));
 sheetDim.addEventListener("click", () => sheetStack[sheetStack.length - 1]?.close());
 WIDE.addEventListener("change", layoutSheets);      // resizing across the breakpoint with a page open
-// Desktop Record: the recording panel sticks below the screen header while the confirmations beside it scroll.
-// Only when the whole panel fits in the window - a taller one (a long agent reply, a short laptop screen) scrolls
-// with the page instead, so no control is ever out of reach and nothing scrolls inside the panel.
-{
-  const DESK = matchMedia("(min-width: 1024px)");
-  const recMain = document.querySelector(".rec-main");
-  const fit = () => recMain.classList.toggle("stick", DESK.matches && recMain.offsetHeight + 112 <= innerHeight);
-  new ResizeObserver(fit).observe(recMain);
-  addEventListener("resize", fit);
-  DESK.addEventListener("change", fit);
-}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && sheetStack.length && !document.querySelector("dialog:modal")) {
     e.preventDefault();
@@ -164,6 +153,7 @@ const api = async (path, { timeout = 25000, ...opts } = {}) => {
     if (r.status === 401) {
       if (/bp_user=/.test(document.cookie)) {   // the demo identity no longer exists (or sign-in is now required): start over
         document.cookie = "bp_user=; path=/; max-age=0";
+        forgetAccountState();
         location.reload();
       } else showLogin();                       // AUTH_MODE=google and no (or an expired) session
     }
@@ -236,6 +226,14 @@ const onEnter = (input, btn) => input.addEventListener("keydown", (e) => { if (e
 const TAB_KEY = "betterpaws.tab";
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not worth telling the user */ } };
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+// A page load restores the open tab, the open pet and the Ask conversation. They belong to the signed-in caregiver:
+// a refresh keeps them, but an account change must not hand them to the next one. Every sign-in, caregiver switch
+// and sign-out (and the sign-in page itself) forgets them, with any half-typed text, before the page reloads, so
+// the next account opens on Home with its own first pet and no conversation. The reload closes every dialog.
+function forgetAccountState() {
+  for (const k of [TAB_KEY, PET_KEY, CONV_KEY]) { try { localStorage.removeItem(k); } catch { /* nothing stored */ } }
+  for (const id of ["#typed", "#question", "#gsearch"]) { const el = $(id); if (el) el.value = ""; }
+}
 
 function openTab(name, { load = true } = {}) {
   closeSheets();
@@ -323,10 +321,12 @@ $("#usersel").onchange = async () => {
   } else {
     document.cookie = `bp_user=${encodeURIComponent($("#usersel").value)}; path=/; max-age=31536000; samesite=lax`;
   }
+  forgetAccountState();                // another caregiver: start on Home with their own pets
   location.reload();
 };
 $("#signout").onclick = () => busy($("#signout"), "Signing out", async () => {
   try { await api("/api/auth/logout", { method: "POST" }); } catch (e) { toast(e.message); return; }
+  forgetAccountState();
   location.reload();
 });
 // a sheet takes the focus itself: otherwise the browser rings its first button (the close x) on opening
@@ -352,6 +352,7 @@ let loginShown = false;
 async function showLogin() {
   if (loginShown) return;
   loginShown = true;
+  forgetAccountState();                // nobody is signed in: whoever signs in next starts on Home
   document.body.classList.add("signedout");
   $("#login").classList.remove("hidden");
   let cfg;
@@ -375,7 +376,7 @@ async function showLogin() {
       $("#demousers").innerHTML = choices.map((u) => `<button class="ghost" data-demo="${esc(u.user_id)}">${esc(u.display_name)}
         <span class="small">(${u.pets} pet${u.pets === 1 ? "" : "s"})</span></button>`).join("");
       $$("[data-demo]").forEach((b) => b.onclick = () => busy(b, "Signing in", async () => {
-        try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: b.dataset.demo }) }); location.reload(); }
+        try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: b.dataset.demo }) }); forgetAccountState(); location.reload(); }
         catch (e) { toast(e.message); }
       }));
       $("#demobox").classList.remove("hidden");
@@ -385,6 +386,7 @@ async function showLogin() {
 async function signedInWithGoogle(resp) {
   try {
     await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: resp.credential }) });
+    forgetAccountState();
     location.reload();
   } catch (e) { $("#loginerr").innerHTML = errBox(e); }
 }
@@ -930,6 +932,7 @@ function bindRoute(r) {
 
 const OPTION_LABEL = { confirm: "Confirm", discard: "Discard", keep_existing: "Keep existing", use_new: "Use new", mark_uncertain: "Mark uncertain" };
 async function loadPending() {
+  if (savedInline() && $("#record").classList.contains("active")) refreshTimeline();
   try {
     if (!PET) { $("#pending").innerHTML = `<div class="card empty">Add a pet or join one on Home to start recording.</div>`; return; }
     if (!$("#pending").children.length) $("#pending").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
@@ -973,14 +976,15 @@ async function loadPending() {
 }
 
 // saved records (confirmed events), newest first, grouped by day
-let tlOffset = 0;
+let tlOffset = 0, tlSeq = 0;
 const TL_PAGE = 30;
 $("#savedbtn").onclick = () => { $("#timeline").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`; tlOffset = 0; $("#savedsheet").showModal(); loadTimeline(); };
 $("#moretl").onclick = () => busy($("#moretl"), "Loading", () => loadTimeline(true));
-async function loadTimeline(more = false) {
+async function loadTimeline(more = false, seq) {
   if (!PET) { $("#timeline").innerHTML = `<div class="empty">No pet yet.</div>`; return; }
   try {
     const tl = await api(P(`/timeline?limit=${TL_PAGE}&offset=${tlOffset}`));
+    if (seq !== undefined && seq !== tlSeq) return;     // a newer refresh is on its way: keep its page count
     tlOffset += tl.length;
     const html = [];
     let last = more ? $("#timeline").dataset.last : "";
@@ -1008,6 +1012,23 @@ async function loadTimeline(more = false) {
     $("#retrytl").onclick = () => { tlOffset = 0; loadTimeline(); };
   }
 }
+
+// Desktop Record shows the saved records in their own column beside the recorder (index.html .rec-saved). There is
+// one #timeline: on desktops it is moved into that column, below that width back into the Saved records panel, so
+// the list, its renderer and its page count are never duplicated. It refreshes with the confirmations: on opening
+// Record, after a note, a confirmation or a correction, and on switching pets (all go through loadPending).
+const REC_WIDE = matchMedia("(min-width: 1024px)");
+const savedInline = () => REC_WIDE.matches;
+const tlParts = [$("#timeline"), $("#moretl").parentElement];
+function refreshTimeline() { tlOffset = 0; loadTimeline(false, ++tlSeq); }
+function placeSaved() {
+  const home = savedInline() ? $(".rec-saved-slot") : $("#savedsheet");
+  if (savedInline() && $("#savedsheet").open) $("#savedsheet").close();
+  for (const el of tlParts) if (el.parentElement !== home) home.append(el);
+  if (savedInline() && $("#record").classList.contains("active")) refreshTimeline();
+}
+REC_WIDE.addEventListener("change", placeSaved);
+placeSaved();
 
 // ---------- 03 visit report ----------
 // A report can only cover days that have happened, and the range has to run forwards.
@@ -1345,6 +1366,8 @@ async function openChat(gid) {
   $("#gchat").dataset.gid = gid;
   try {
     const ms = (await api(`/api/groups/${gid}/messages`)).reverse();
+    // another group was opened while this one loaded (preview one, then join another): keep the newer one
+    if (OPEN_GROUP !== gid) return;
     // group chat is community content: it shows only what members posted, never pet records
     $("#gchat").innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><div class="name">${esc(g.name)}</div>
         <div class="tiny muted">${esc(g.description || "")}</div></div><button class="iconbtn" id="gclose" aria-label="Close chat">${icon("x")}</button></div>
@@ -1370,6 +1393,7 @@ async function openChat(gid) {
       try { await api(`/api/groups/messages/${a.dataset.rep}/report`, { method: "POST" }); toast("Reported.", "ok"); openChat(gid); } catch (e) { toast(e.message); }
     });
   } catch (e) {
+    if (OPEN_GROUP !== gid) return;
     $("#gchat").innerHTML = errBox(e, "retrychat");
     $("#retrychat").onclick = () => openChat(gid);
   }
