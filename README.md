@@ -10,6 +10,13 @@ https://betterpaws.duckdns.org/docs. Every merge to `main` is tested, built
 and deployed there automatically (documentation-only merges skip the deploy), so the site runs the latest code
 on `main`. The older address https://34.110.197.213.sslip.io still works and serves the same deployment.
 
+<a href="https://betterpaws.duckdns.org"><img src="docs/qr_betterpaws.png" width="180" alt="QR code linking to https://betterpaws.duckdns.org"></a>
+
+Scan to open the app on a phone. The QR code ([PNG](docs/qr_betterpaws.png), [SVG](docs/qr_betterpaws.svg) for
+print) was made with `uvx --from segno==1.6.6 segno "https://betterpaws.duckdns.org" --error=h --scale=12
+--output=docs/qr_betterpaws.png`; it encodes only the URL, with high error correction so it still scans when
+printed small or partly covered.
+
 | Guide | What it covers |
 |---|---|
 | [DEPLOY_K8S.md](DEPLOY_K8S.md) | **Milestone 5 production:** Kubernetes with Pulumi, continuous deployment, migrations, scaling, rollback, cleanup |
@@ -42,6 +49,7 @@ seconds longer.
 
 | Requirement | Where |
 |---|---|
+| App on GCP at a public URL, with a QR code | https://betterpaws.duckdns.org, [QR code](docs/qr_betterpaws.png) at the [top of this README](#betterpaws) |
 | GitHub repository: modular code, README with prerequisites, setup, deployment, usage, known issues | This README: [Quick start](#quick-start) (prerequisites and setup), [Usage](#usage), [Deployment](#deployment), [Known issues and limitations](#known-issues-and-limitations), [Repo layout](#repo-layout). One folder per service under `src/`, each with its own Dockerfile, `pyproject.toml` + `uv.lock`, README and tests |
 | Kubernetes deployment with Pulumi (GKE Autopilot, HTTPS Ingress, manual scaling) | [DEPLOY_K8S.md](DEPLOY_K8S.md), [`k8s/infra.py`](src/deployment/k8s/infra.py), [`k8s/k8s.sh`](src/deployment/k8s/k8s.sh), tests [`test_k8s_infra.py`](src/deployment/tests/test_k8s_infra.py); scaling demo [output](docs/k8s/), screenshots [workloads](docs/screenshots/26_k8s_workloads.png), [api 3 pods](docs/screenshots/25_k8s_api_3_pods.png) |
 | CI/CD: every PR and push runs lint, unit, integration and e2e tests; every merge to main is built and deployed to GKE, signing in with Workload Identity Federation (no JSON key) | [DEPLOY_K8S.md → Continuous deployment](DEPLOY_K8S.md#continuous-deployment), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`setup_cd.sh`](src/deployment/k8s/setup_cd.sh), [docs/TESTING.md](docs/TESTING.md) |
