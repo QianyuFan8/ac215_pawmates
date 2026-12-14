@@ -160,3 +160,13 @@ def test_checks_on_another_address_are_replaced_and_left_for_deletion():
     assert [m for m, _ in api.calls].count("POST") == 2 and [m for m, _ in api.calls].count("PATCH") == 1
     assert ids["frontend /"] == current["name"].rsplit("/", 1)[-1] and set(ids) == set(IDS)
     assert not any(m == "DELETE" for m, _ in api.calls), "deleting before the policies move would be refused"
+
+
+def test_the_default_address_is_the_configured_domain(tmp_path):
+    cfg = tmp_path / "Pulumi.prod.yaml"
+    cfg.write_text("config:\n  betterpaws-k8s:dbJob: check\n  betterpaws-k8s:domain: betterpaws.duckdns.org\n")
+    assert mon.configured_domain(cfg) == "betterpaws.duckdns.org"
+    cfg.write_text("config:\n  betterpaws-k8s:dbJob: check\n")
+    assert mon.configured_domain(cfg) == ""
+    assert mon.configured_domain(tmp_path / "missing.yaml") == ""
+    assert mon.configured_domain() == "betterpaws.duckdns.org", "the stack config names the public address"

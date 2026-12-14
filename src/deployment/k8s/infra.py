@@ -57,9 +57,9 @@ class Settings:
     # The approved scope classifier (Milestone 5): {"version", "uri", "sha256"} from approved.json in the models
     # bucket, set by k8s.sh. Empty = rag uses the copy baked into its image.
     scope_model: dict = field(default_factory=dict)
-    # A domain name whose A record points at the static IP (e.g. betterpaws.duckdns.org). It gets its own
-    # Google-managed certificate next to the <ip>.sslip.io one, so the old address keeps working while the new
-    # certificate is issued. Empty = only <ip>.sslip.io.
+    # A domain name whose A record points at the static IP (e.g. betterpaws.duckdns.org): the public address.
+    # It gets its own Google-managed certificate next to the <ip>.sslip.io one, which stays so that older links
+    # keep working. Empty = the public address is <ip>.sslip.io.
     domain: str = ""
 
     def __post_init__(self):
@@ -356,15 +356,18 @@ def application(s: Settings, provider, ip, depends_on=()):
              "backend": {"service": {"name": "api", "port": {"number": 8000}}}},
             {"path": "/", "path_type": "Prefix", "backend": {"service": {"name": "frontend", "port": {"number": 8080}}}},
         ]}}]}, opts=in_ns)
-    return host
+    return host.apply(lambda h: public_host(s, h))
+
+
+def public_host(s: Settings, sslip_host: str) -> str:
+    """The address people use, and that k8s.sh smoke and the CD job test: the domain, if there is one."""
+    return s.domain or sslip_host
 
 
 def deploy(s: Settings):
     cluster, ip, provider = google_cloud(s)
     host = application(s, provider, ip, depends_on=[cluster])
-    pulumi.export("url", host.apply(lambda h: f"https://{h}"))
-    if s.domain:
-        pulumi.export("domain_url", f"https://{s.domain}")
+    pulumi.export("url", host.apply(lambda h: f"https://{h}"))   # the public address; k8s.sh smoke tests it
     pulumi.export("ip", ip.address)
     pulumi.export("cluster", cluster.name)
     pulumi.export("kubectl", pulumi.Output.concat(

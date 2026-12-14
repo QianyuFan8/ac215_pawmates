@@ -9,7 +9,7 @@ database, the same runtime service accounts and the same Secret Manager secrets 
 
 | | |
 |---|---|
-| URL | https://34.110.197.213.sslip.io (static IP `betterpaws-ip`, 34.110.197.213) |
+| URL | https://betterpaws.duckdns.org (static IP `betterpaws-ip`, 34.110.197.213; the first address, https://34.110.197.213.sslip.io, still works) |
 | Cluster | `betterpaws`, GKE Autopilot, us-central1, Kubernetes 1.36 |
 | Images | First deployment: `24d81c7` (main), built on the team VM with `deploy_cloudrun.sh build`. Since then CD builds and deploys every merge to main ([below](#continuous-deployment)); at the time of writing `b90bca0`, with scope classifier `20261213-b90bca0` |
 | First `up` | 29 resources created in 8 min 34 s. The certificate was Active 16 minutes later. |
@@ -21,7 +21,7 @@ database, the same runtime service accounts and the same Secret Manager secrets 
 
 ```
 Internet ─► Ingress "betterpaws": static IP betterpaws-ip, HTTPS with a Google-managed certificate
-            for <ip>.sslip.io, HTTP redirected to HTTPS
+            for betterpaws.duckdns.org and <ip>.sslip.io, HTTP redirected to HTTPS
               ├─ /api/*, /docs, /openapi.json ─► api   Deployment, FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
               └─ /*     ─► frontend  Deployment, nginx with the web app
              api ─► rag (ClusterIP) ─► chromadb (ClusterIP, 1 replica, knowledge base built into the image)
@@ -94,8 +94,9 @@ bash src/deployment/k8s/k8s.sh up
 
 The first `up` takes about 15 minutes. Most of that is the cluster.
 
-The `up` output ends with `url: https://<ip>.sslip.io`. sslip.io is a public DNS name that resolves to the IP inside
-it, so the app gets a real hostname and a real certificate without a domain of our own.
+The `up` output ends with `url:`, the public address. Without a domain name it is `https://<ip>.sslip.io`:
+sslip.io is a public DNS name that resolves to the IP inside it, so the app gets a real hostname and a real
+certificate with no domain of our own. Production has one, see [Domain name](#domain-name) below.
 
 Google provisions the certificate only after the load balancer exists. It can take up to an hour; until then
 HTTPS fails. Watch it with:
@@ -117,10 +118,28 @@ bash src/deployment/k8s/k8s.sh smoke
 The OAuth web client only accepts origins listed on it.
 
 1. Open APIs & Services → Credentials → "betterpaws-web".
-2. Under Authorized JavaScript origins, add `https://<ip>.sslip.io` (the `url` that `up` printed).
+2. Under Authorized JavaScript origins, add the `url` that `up` printed (production: `https://betterpaws.duckdns.org`; `https://<ip>.sslip.io` is there too).
 3. Save. It takes a few minutes to apply.
 
 The Cloud Run origins stay on the list.
+
+## Domain name
+
+Production is served at **betterpaws.duckdns.org**, a free [DuckDNS](https://www.duckdns.org) name whose A record
+points at the static IP 34.110.197.213. It is set as `domain` in
+[`Pulumi.prod.yaml`](src/deployment/k8s/Pulumi.prod.yaml). [`infra.py`](src/deployment/k8s/infra.py) gives it
+its own Google-managed certificate (`betterpaws-cert-domain`) next to the sslip.io one (`betterpaws-cert`), and
+both are on the Ingress. A separate certificate matters when the name changes: editing the domains of an existing
+certificate re-issues it and HTTPS fails until it is Active again, while a new one is issued alongside.
+
+To move to another name (for example a domain of your own):
+
+1. Point its A record at the static IP (`dig +short <name>` must print 34.110.197.213).
+2. Set `domain` in `Pulumi.prod.yaml` and merge; CD runs `pulumi up`. The certificate takes 15-60 minutes
+   (`k8s.sh status`); until then the new name has no HTTPS. CD's smoke test uses the new name, so merge this
+   only once the DNS record exists, or expect the first smoke test to fail until the certificate is Active.
+3. Add `https://<name>` to the OAuth client's Authorized JavaScript origins (above).
+4. Run `python3 src/deployment/setup_monitoring.py` to move the uptime checks.
 
 ## Database: migrations are deliberate
 
@@ -306,15 +325,16 @@ python3 src/deployment/setup_monitoring.py               # apply; add --email yo
 | Alerts | service down, database or schema unavailable, API 5xx at the load balancer, Ask p95 > 15 s, Gemini fallbacks, application errors, a container restarting more than once in 10 minutes. Each has a runbook in its description. |
 | Dashboard | "BetterPaws production": API traffic and latency at the load balancer, the Ask charts, agent decisions, errors, running containers, CPU and memory per container, Cloud SQL CPU. |
 
-The address defaults to `<static IP>.sslip.io`. After moving to a domain name, run it again with
-`--host <name>`: an uptime check's address cannot be edited, so it creates checks on the new name, moves the
-alerts to them and then deletes the old ones. The first run on GKE does the same for the Cloud Run checks of
+The address defaults to `domain` in [`Pulumi.prod.yaml`](src/deployment/k8s/Pulumi.prod.yaml) (else
+`<static IP>.sslip.io`). After changing the domain, run it again: an uptime check's address cannot be edited, so
+it creates checks on the new name, moves the alerts to them and then deletes the old ones. The first run on GKE does the same for the Cloud Run checks of
 Milestone 4.
 
 ## Known limitations
 
-* **The certificate waits for DNS.** sslip.io must resolve to the IP; if it is unreachable, Google cannot issue
-  the certificate.
+* **The address depends on a free DNS service.** betterpaws.duckdns.org is a DuckDNS name. If DuckDNS is down,
+  the name does not resolve and Google cannot renew its certificate; the sslip.io address is a fallback with
+  the same dependency on sslip.io.
 * **Shared database.** As above, migrations must stay additive while both platforms run.
 
 ## Cost and cleanup

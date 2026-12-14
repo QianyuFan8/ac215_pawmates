@@ -16,7 +16,8 @@ Creates or updates, in place (safe to run again):
     python3 src/deployment/setup_monitoring.py --test-alert           # write 3 test fallback events -> alert fires
     python3 src/deployment/setup_monitoring.py --dry-run              # print what would be sent, call nothing
 
-The public address defaults to <static IP betterpaws-ip>.sslip.io, the name the Ingress certificate is for.
+The public address defaults to `domain` in src/deployment/k8s/Pulumi.prod.yaml (the name the Ingress serves),
+or <static IP betterpaws-ip>.sslip.io when no domain is set.
 Uptime checks on any other address (the Cloud Run ones from Milestone 4, or the old name after --host) are
 deleted at the end, once no alert policy refers to them.
 
@@ -321,8 +322,26 @@ class Api:
         return r
 
 
+STACK_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "k8s", "Pulumi.prod.yaml")
+
+
+def configured_domain(path=STACK_CONFIG):
+    """`betterpaws-k8s:domain` from the stack config (a flat `key: value` line; no YAML library needed)."""
+    try:
+        with open(path) as f:
+            for line in f:
+                key, _, value = line.strip().partition(":")
+                if line.startswith("  betterpaws-k8s") and value.startswith("domain:"):
+                    return value.split(":", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return ""
+
+
 def public_host():
-    """<static IP>.sslip.io: the name infra.py puts on the Ingress certificate."""
+    """The address infra.py makes public: the configured domain, else <static IP>.sslip.io."""
+    if domain := configured_domain():
+        return domain
     ip = subprocess.run(["gcloud", "compute", "addresses", "describe", STATIC_IP, "--global", f"--project={PROJECT}",
                          "--format=value(address)"], check=True, capture_output=True, text=True).stdout.strip()
     return f"{ip}.sslip.io"
@@ -374,7 +393,7 @@ def main():
     ap.add_argument("--test-alert", action="store_true", help="only write test events that fire the Gemini fallback alert")
     ap.add_argument("--dry-run", action="store_true", help="print the requests instead of sending them")
     ap.add_argument("--host", default=os.getenv("MONITOR_HOST"),
-                    help="public address of the app (default: <static IP betterpaws-ip>.sslip.io)")
+                    help="public address of the app (default: the domain in Pulumi.prod.yaml, else <static IP>.sslip.io)")
     a = ap.parse_args()
     api = Api(a.dry_run)
     if a.test_alert:
