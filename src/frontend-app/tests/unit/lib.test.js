@@ -418,3 +418,26 @@ describe("featuredDemo: the three demo caregivers offered at sign-in and in Sett
     assert.deepEqual(BP.featuredDemo(undefined), []);
   });
 });
+
+describe("report citations: numbered once per report, from the server's order", () => {
+  const order = ["msg_b", "msg_a", "msg_c"];                       // report.py citation_order, sent as `citations`
+  const nums = (html) => [...html.matchAll(/data-mid="(m[\w-]+)">(\d+)</g)].map((m) => `${m[1]}=${m[2]}`);
+  test("adjacent markers become one bracket, in ascending order, each a link to its note", () => {
+    const html = BP.numberCites("Clustered in December [msg_a][msg_b].", order);
+    assert.equal(html.replace(/<[^>]+>/g, ""), "Clustered in December [1, 2].");
+    assert.deepEqual(nums(html), ["msg_b=1", "msg_a=2"]);
+  });
+  test("a repeated note keeps its number and appears once in its bracket", () => {
+    const html = BP.numberCites("x [msg_a][msg_a] y [msg_a]", order);
+    assert.equal(html.replace(/<[^>]+>/g, ""), "x [2] y [2]");
+  });
+  test("an id the report does not carry is dropped, never numbered or shown", () => {
+    const html = BP.numberCites("seen [msg_c] and [msg_zz][msg_yy]", order);
+    assert.equal(html.replace(/<[^>]+>/g, ""), "seen [3] and ");
+    assert.ok(!html.includes("msg_zz") && !html.includes("msg_yy"));
+  });
+  test("without the server's list, the same first-appearance rule gives the same numbers", () => {
+    const md = "Summary [msg_b][msg_a].\n- Appetite [msg_c]\n- Vomiting [msg_a]";
+    assert.deepEqual(BP.citeOrder(md), order);
+  });
+});

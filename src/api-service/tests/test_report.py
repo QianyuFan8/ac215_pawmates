@@ -142,3 +142,87 @@ def test_open_items_without_a_question_never_print_none():
     assert "disagrees with an earlier record and needs a decision [m3]" in md
     assert "- Unresolved: An observation is waiting for a caregiver to confirm it [m4]" in md
     assert md.count("- Unresolved:") == 4                                   # nothing hidden
+
+
+# ---- numbered citations: one order per report, shared by the API (`citations`) and the PDF ----
+from datetime import datetime, timezone  # noqa: E402
+
+
+def _msg(mid, who="Rita", minute=0, text="note"):
+    return {"message_id": mid, "submitted_at": datetime(2026, 12, 12, 14, minute, tzinfo=timezone.utc),
+            "modality": "text", "transcript": text, "asr_confidence": None, "author": who, "relation": "owner"}
+
+
+MSGS = [_msg("msg_a", text="She vomited a hairball"), _msg("msg_b", "Dan", 5, "Vomited again after dinner"),
+        _msg("msg_c", minute=9, text="Ate all her breakfast")]
+
+
+def test_citations_are_numbered_by_first_appearance():
+    from app import report
+    md = "Summary [msg_b][msg_a].\n- Vomiting [msg_a]\n- Appetite [msg_c]"
+    order = report.citation_order(md, MSGS)
+    assert order == ["msg_b", "msg_a", "msg_c"]
+    assert report.number_citations(md, order) == "Summary [1, 2].\n- Vomiting [2]\n- Appetite [3]"  # same note, same number
+
+
+def test_repeated_and_adjacent_citations_collapse_into_one_bracket():
+    from app import report
+    assert report.number_citations("x [msg_b][msg_a][msg_b] y [msg_a][msg_a].", ["msg_a", "msg_b"]) == "x [1, 2] y [1]."
+
+
+def test_unknown_ids_are_never_numbered_or_shown():
+    from app import report
+    order = report.citation_order("a [msg_a] b [msg_other]", MSGS)
+    assert "msg_other" not in order
+    out = report.number_citations("seen [msg_a] and [msg_other].", order)
+    assert out == "seen [1] and." and "msg_" not in out
+
+
+def test_notes_the_text_never_cites_still_get_numbers_for_the_evidence():
+    from app import report
+    assert report.citation_order("only [msg_c]", MSGS) == ["msg_c", "msg_a", "msg_b"]
+
+
+def test_evidence_is_numbered_in_citation_order_with_author_time_and_note():
+    from app import report
+    ev = report.evidence_markdown(MSGS, None, ["msg_b", "msg_a", "msg_c"])
+    anchors = [line for line in ev.splitlines() if line.startswith("ANCHOR:")]
+    assert [a.split("|")[:2] for a in anchors] == [["ANCHOR:msg_b", "1"], ["ANCHOR:msg_a", "2"], ["ANCHOR:msg_c", "3"]]
+    assert "Dan" in anchors[0] and "12 Dec" in anchors[0]             # who wrote it, and when
+    assert "> Vomited again after dinner" in ev                        # the caregiver's own words
+
+
+def test_pdf_numbers_jump_to_their_evidence_entries():
+    from app import report
+    html = report.number_citations("seen [msg_a][msg_b]", ["msg_a", "msg_b"], link=True)
+    assert html == ('seen [<link href="#msg_a" color="#2a7f62">1</link>, '
+                    '<link href="#msg_b" color="#2a7f62">2</link>]')
+    assert report.render_pdf("# r\n- seen [msg_a][msg_b]", MSGS[:2], None, ["msg_a", "msg_b"]).startswith(b"%PDF")
+
+
+def test_the_app_and_the_pdf_get_one_and_the_same_numbering(monkeypatch):
+    """build() returns `citations` to the app and renders the PDF from that very list."""
+    from app import config, report
+    pending = [{"kind": "confirm", "question": None, "message_id": "msg_b",
+                "candidate": {"event_type": "vomiting", "attributes": {}}},
+               {"kind": "clarify", "question": "When was it?", "message_id": "msg_a", "candidate": {}}]
+    monkeypatch.setattr(report, "collect", lambda *a: {
+        "pet": {"name": "Mimi", "sex": None, "species": "cat", "conditions": []}, "events": [], "pending": pending,
+        "messages": MSGS[:2], "start": a[1], "end": a[2], "photos": {}})
+    seen = {}
+
+    def fake_pdf(md, messages, photos, order):
+        seen["order"] = order
+        return b"%PDF"
+    monkeypatch.setattr(report, "render_pdf", fake_pdf)
+    monkeypatch.setattr(report.storage, "put_bytes", lambda *a, **k: None)
+    monkeypatch.setattr(report, "q", lambda *a, **k: None)
+    monkeypatch.setattr(config, "REPORT_SUMMARY", "counts")
+    r = report.build("p_mimi", date(2026, 12, 1), date(2026, 12, 13))
+    assert r["citations"] == seen["order"] == ["msg_b", "msg_a"]
+    assert "[msg_b]" in r["markdown"]                                   # the ids stay internal, for the evidence links
+
+
+def test_summary_instructions_separate_recorded_from_actual_health():
+    from app import report
+    assert "not a day without symptoms" in report.SYS and "never \"she had no vomiting\"" in report.SYS

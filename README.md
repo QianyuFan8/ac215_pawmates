@@ -147,6 +147,32 @@ curl -s -b demo.jar -X POST $B/api/ask -H 'Content-Type: application/json' \
   -d '{"pet_id": "p_mimi", "question": "How can I get my cat with kidney disease to drink more water?"}'
 ```
 
+### Phones, tablets and desktops
+
+One app adapts to the screen, from the same pages and the same state (resizing keeps the open screen, the pet and
+the conversation):
+
+| Width | Navigation | Layout |
+|---|---|---|
+| Phone, under 768px | bottom tab bar | the original mobile design, unchanged (pixel-compared against the pre-responsive version) |
+| Tablet, 768-1023px | icon rail on the left | one wider column |
+| Desktop, 1024px and up | sidebar with the wordmark, the signed-in caregiver and Settings | Home as a dashboard, Record beside its confirmations (the recorder stays in view while it fits on screen), Report with the dates on one line, Ask in a readable column with four suggested questions when a conversation is empty |
+
+On wide screens the sign-in page is a product page (introduction, demo and Google sign-in, the four features),
+short sheets open as centred dialogs, and full-height views (Saved records, Manage Access, Conversations) open as a
+panel on the right. The layouts are checked at 390, 768, 1024, 1280, 1440 and 1920 px by
+[`e2e/responsive.spec.js`](src/frontend-app/e2e/responsive.spec.js).
+
+### Visit reports: numbered evidence
+
+A report cites the caregiver notes behind each line as numbers - `[1, 2]` - not as internal ids. The numbers are
+assigned once per report, in the order the report first cites each note (summary, then observations, then open
+items); the same note keeps its number everywhere, in the app, the preview and the PDF, whose Evidence section lists
+each numbered note with its author, time and the caregiver's own words. In the app every number opens the note; in
+the PDF it jumps to the Evidence entry. Open items say what they wait for ("Vomiting (hairball) is waiting for a
+caregiver to confirm it", or the caregiver's question), and the summary describes what was *recorded*: a period
+with no notes is reported as "nothing recorded", never as "no symptoms".
+
 More endpoints and examples are in [API](#api). Every endpoint can also be tried from the browser in the
 interactive documentation: https://betterpaws.duckdns.org/docs.
 
@@ -186,7 +212,7 @@ tests and the browser end-to-end tests. Commands for each suite: [docs/TESTING.m
 
 ## Changes since Milestone 2
 
-**Production deployment (Cloud Run)**
+**Production deployment (Cloud Run, Milestones 3-4 - historical; production moved to GKE in Milestone 5)**
 * All four services run on Cloud Run: `bp-frontend` and `bp-api` are public, `bp-rag` and `bp-chromadb` are private and
   accept only Google ID tokens from the one service allowed to call them. The ChromaDB image includes the
   **32-document, 223-chunk** knowledge base (`kb-3f6ea74b4d7f`), so every new instance starts with its vectors.
@@ -501,7 +527,7 @@ caller. With curl, sign in as a demo caregiver and keep the session cookie in a 
 sends it):
 
 ```bash
-API=https://bp-api-6yhcjibbna-uc.a.run.app
+API=https://betterpaws.duckdns.org        # production (GKE)
 curl -s $API/health
 curl -s $API/api/me                     # {"detail": "sign in first"} (401)
 curl -s -c rita.jar -X POST $API/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id": "u_rita"}'
@@ -578,7 +604,8 @@ Errors use FastAPI's `{"detail": "..."}` with a status code: 401 (not signed in)
 low), 404 (unknown id, or a pet you do not care for), 422 (invalid body, with the field),
 502 (Speech-to-Text failed: type the note instead), 503/504 (the knowledge base service is unavailable or slow).
 
-`bp-rag` (private) has its own API: `POST /answer`, `GET /health`, `GET /stats`; only bp-api can call it on Cloud Run.
+`bp-rag` (private) has its own API: `POST /answer`, `GET /health`, `GET /stats`. On GKE it is a cluster-internal
+service that only `api` reaches (on the historical Cloud Run deployment, only bp-api could call it).
 
 ### API tests
 
@@ -591,7 +618,7 @@ low), 404 (unknown id, or a pet you do not care for), 422 (invalid body, with th
 ```bash
 cd src/api-service
 uv run pytest                                   # unit + endpoint tests (integration tests are skipped without API_URL)
-API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration/test_live_api.py -v    # 17 passed against Cloud Run
+API_URL=https://bp-api-6yhcjibbna-uc.a.run.app uv run pytest tests/integration/test_live_api.py -v    # Milestone 4: 17 passed against Cloud Run (historical)
 ```
 
 The integration tests only read, apart from one chat-log row per Ask, so they are safe to run against production.
@@ -881,7 +908,12 @@ Postgres stores only the location + sha256 of each audio file and report, not th
   written against `case01`, so its 13/13 is a smoke test, not an independent result.
 
 **App**
-* **Demo data is shared.** Everyone who chooses Try the demo writes to the same pets.
+* **Demo data is shared.** Everyone who chooses Try the demo writes to the same pets, as the same seeded
+  caregivers. Notes, confirmations and conversations from one visitor show up for the next, and the owner and
+  caregiver actions are real: a visitor signed in as Rita can change Dan's role or remove him from Pepper, and a
+  caregiver can leave a pet. Nothing restores the demo households automatically (`k8s.sh seed` is for a fresh
+  database only), so a disrupted demo has to be repaired by hand. A guard for the seeded demo pets is not
+  implemented.
 * **Not medical advice.** The system never diagnoses or gives doses; it refers dosing, diagnosis, treatment-change
   and emergency questions to a vet, and answers others only from the curated knowledge base, with citations.
 
