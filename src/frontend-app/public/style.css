@@ -443,10 +443,15 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 @media (prefers-reduced-motion: reduce) { .spin, .typing span, .halo.rec::after, dialog.sheet { animation:none; } #toast { transition:none; } }
 
 /* --- sign in + legal pages --- */
-#login { padding-top:16px; }
+body.signedout .app { display:flex; flex-direction:column; min-height:100dvh;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)); }
+body.signedout .app::after { position:absolute; bottom:0; }
+#login { display:flex; flex:1; flex-direction:column; padding-top:16px; }
 #login .hero { display:block; width:100%; height:auto; aspect-ratio:16 / 9; border-radius:var(--r-card); margin:0 0 14px;
                box-shadow:var(--shadow); background:#FCF4EC; }
 #login h2 { margin:4px 0 6px; font-size:20px; }
+#login .card + .card { margin-top:0; }
+#login .legal { margin:auto 0 0; padding-top:4px; }
 a.logo { text-decoration:none; }
 .doc h1 { font-size:22px; } .doc h2 { font-size:16px; margin-top:22px; } .doc li { margin:4px 0; }
 .legal { text-align:center; margin-top:14px; }
