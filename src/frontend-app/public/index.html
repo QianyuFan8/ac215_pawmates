@@ -223,11 +223,8 @@
 <dialog id="recordedit" class="sheet page" aria-labelledby="recordedit_title">
   <div class="shead"><button class="iconbtn" data-close aria-label="Back" data-icon="chevL"></button><h2 id="recordedit_title">Edit saved record</h2></div>
   <form id="recordedit_form">
-    <div class="grid2">
-      <div><label class="field" for="recordedit_day">Date</label><input id="recordedit_day" type="date" required></div>
-      <div><label class="field" for="recordedit_time">Time (optional)</label><input id="recordedit_time" type="time"></div>
-    </div>
-    <div id="recordedit_fields"></div>
+    <label class="field" for="recordedit_text">Record text</label>
+    <textarea id="recordedit_text" rows="5" required></textarea>
     <button id="recordedit_save" class="block" type="submit">Save changes</button>
   </form>
 </dialog>

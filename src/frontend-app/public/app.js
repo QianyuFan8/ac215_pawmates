@@ -6,7 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        factLabel, evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
+        evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -993,12 +993,7 @@ function savedRecord(e) {
   const canManage = e.event_id && can("editor");
   let actions = "";
   if (canManage) {
-    const fields = Object.fromEntries(Object.entries(e.attributes || {}).filter(([key, value]) =>
-      ["string", "number", "boolean"].includes(typeof value) &&
-      !["change_lb", "change_pct"].includes(key) && !key.endsWith("_alternatives")));
-    const edit = { id: e.event_id, version: e.current_version, type: e.event_type,
-      start: e.occurred_start, certainty: e.time_certainty, fields };
-    actions = kebab(`<button type="button" data-edit-record="${esc(JSON.stringify(edit))}">Edit record</button>
+    actions = kebab(`<button type="button" data-edit-record="${esc(e.event_id)}" data-event-type="${esc(e.event_type)}">Edit record</button>
       <button type="button" class="danger" data-delete-record="${esc(e.event_id)}" data-version="${esc(e.current_version)}">Delete record</button>`);
   }
   return `<div class="ev">
@@ -1010,55 +1005,37 @@ function savedRecord(e) {
 
 let recordEdit = null;
 const recordPath = (petId, id) => `/api/pets/${encodeURIComponent(petId)}/events/${encodeURIComponent(id)}`;
-function openRecordEdit(record) {
-  const start = record.start ? new Date(record.start) : null;
-  const dayInput = $("#recordedit_day"), timeInput = $("#recordedit_time");
-  dayInput.value = start ? calendarDayKey(start) : "";
-  timeInput.value = start && ["exact", "approx"].includes(record.certainty)
-    ? start.toTimeString().slice(0, 5) : "";
-  recordEdit = { ...record, petId: PET.pet_id, day: dayInput.value, time: timeInput.value };
-  $("#recordedit_title").textContent = `Edit ${humanize(record.type).toLowerCase()} record`;
-  $("#recordedit_fields").innerHTML = Object.entries(record.fields).map(([key, value], i) => {
-    const id = `recordedit_field_${i}`;
-    const field = `id="${id}" data-record-field="${esc(key)}"`;
-    let input;
-    if (typeof value === "boolean") {
-      input = `<select ${field}><option value="true"${value ? " selected" : ""}>Yes</option>
-        <option value="false"${value ? "" : " selected"}>No</option></select>`;
-    } else if (typeof value === "number") {
-      input = `<input ${field} type="number" step="any" value="${esc(value)}">`;
-    } else {
-      input = `<textarea ${field} rows="2">${esc(value)}</textarea>`;
-    }
-    return `<label class="field" for="${id}">${esc(factLabel(key))}</label>${input}`;
-  }).join("");
-  $("#recordedit").showModal();
+async function openRecordEdit(id, type) {
+  const record = { petId: PET.pet_id, id };
+  recordEdit = record;
+  const dialog = $("#recordedit"), input = $("#recordedit_text"), save = $("#recordedit_save");
+  $("#recordedit_title").textContent = `Edit ${humanize(type).toLowerCase()} record`;
+  input.value = "";
+  input.disabled = save.disabled = true;
+  input.placeholder = "Loading…";
+  dialog.showModal();
+  try {
+    const note = await api(`${recordPath(record.petId, id)}/note`);
+    if (recordEdit !== record || !dialog.open) return;
+    record.version = note.version;
+    input.value = note.transcript;
+    input.placeholder = "";
+    input.disabled = save.disabled = false;
+  } catch (e) {
+    if (recordEdit === record && dialog.open) { dialog.close(); toast(e.message); }
+  }
 }
 $("#recordedit_form").onsubmit = (e) => {
   e.preventDefault();
   const record = recordEdit;
-  if (!record || record.petId !== PET?.pet_id) return;
+  if (!record?.version || record.petId !== PET?.pet_id) return;
   busy($("#recordedit_save"), "Saving", async () => {
-    const day = $("#recordedit_day").value, time = $("#recordedit_time").value;
-    const body = { version: record.version };
-    if (day !== record.day || time !== record.time) {
-      const when = new Date(`${day}T${time || "12:00"}`);
-      if (!Number.isFinite(when.getTime()) || calendarDayKey(when) !== day ||
-          (time && when.toTimeString().slice(0, 5) !== time)) {
-        toast("Choose a valid date and time.");
-        return;
-      }
-      body.occurred_start = when.toISOString();
-      body.time_certainty = time ? "exact" : "day";
-    }
-    body.attributes = Object.fromEntries([...$$("#recordedit_fields [data-record-field]")].flatMap((input) => {
-      const key = input.dataset.recordField, old = record.fields[key];
-      const value = input.type === "number" ? (input.value ? input.valueAsNumber : null)
-        : typeof old === "boolean" ? input.value === "true" : input.value;
-      return (typeof old === "string" ? input.defaultValue : old) !== value ? [[key, value]] : [];
-    }));
+    const transcript = $("#recordedit_text").value.trim();
+    if (!transcript) { toast("Enter the text of the note."); return; }
     try {
-      await api(recordPath(record.petId, record.id), { method: "PATCH", body: JSON.stringify(body) });
+      await api(`${recordPath(record.petId, record.id)}/note`, {
+        method: "PATCH", body: JSON.stringify({ version: record.version, transcript }), timeout: 60000,
+      });
       if (recordEdit === record) $("#recordedit").close();
       toast("Record updated.", "ok");
       if (record.petId === PET?.pet_id && $("#record").classList.contains("active")) loadPending();
@@ -1072,7 +1049,7 @@ document.addEventListener("click", async (e) => {
   const edit = e.target.closest("[data-edit-record]");
   const remove = e.target.closest("[data-delete-record]");
   if ((!edit && !remove) || !can("editor")) return;
-  if (edit) { openRecordEdit(JSON.parse(edit.dataset.editRecord)); return; }
+  if (edit) { openRecordEdit(edit.dataset.editRecord, edit.dataset.eventType); return; }
   const petId = PET.pet_id;
   if (!await askConfirm("Delete saved record?", "This removes the record from the saved list and calendar.", "Delete", true)) return;
   try {

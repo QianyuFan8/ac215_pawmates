@@ -13,7 +13,7 @@ from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, StrictBool, S
 
 from .. import config, obs, photos, storage, stt
 from ..access import PetAccess, active, can_resolve, check, pet_role
-from ..agent import pipeline
+from ..agent import extract, pipeline
 from ..agent.pg_store import PgStore
 from ..db import J, q, tx
 
@@ -225,12 +225,18 @@ def timeline(limit: int = 50, offset: int = 0, start: AwareDatetime | None = Non
                        e.attributes, e.uncertain_fields, e.current_version,
                        json_agg(json_build_object('message_id', ev.message_id, 'relation', ev.relation,
                                                   'user_id', m.user_id, 'author', u.display_name)
-                                ORDER BY m.submitted_at) AS evidence,
+                                ORDER BY (ev.message_id = note_edit.source_message_id) DESC NULLS LAST,
+                                         m.submitted_at, m.message_id) AS evidence,
                        COALESCE((SELECT json_agg(i.image_id ORDER BY i.uploaded_at, i.image_id)
                                  FROM event_evidence ev2 JOIN image_files i ON i.message_id = ev2.message_id
                                  WHERE ev2.event_id = e.event_id), '[]') AS photos
                 FROM events e JOIN event_evidence ev USING (event_id)
                      JOIN messages m ON m.message_id = ev.message_id JOIN users u ON u.user_id = m.user_id
+                     LEFT JOIN LATERAL (
+                         SELECT v.source_message_id FROM event_versions v
+                         WHERE v.event_id=e.event_id AND 'transcript'=ANY(v.changed_fields)
+                         ORDER BY v.version DESC LIMIT 1
+                     ) note_edit ON true
                 WHERE e.pet_id=%s AND e.status='confirmed'
                   AND (%s::timestamptz IS NULL OR e.occurred_start >= %s::timestamptz)
                   AND (%s::timestamptz IS NULL OR e.occurred_start < %s::timestamptz)
@@ -259,13 +265,15 @@ def _locked_saved_event(conn, acc, event_id, version):
     return row
 
 
-def _save_manual_version(conn, acc, row, change_type, fields):
+def _save_manual_version(conn, acc, row, change_type, fields, source_message_id=None):
     snapshot = {k: v.isoformat() if isinstance(v, datetime) else v
                 for k, v in row.items() if k not in ("created_at", "updated_at", "current_version")}
     snapshot["version"] = row["current_version"]
-    conn.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, changed_fields, changed_by)
-                    VALUES (%s,%s,%s,%s,%s,%s)""",
-                 (row["event_id"], row["current_version"], J(snapshot), change_type, fields, acc.user_id))
+    conn.execute("""INSERT INTO event_versions(event_id, version, snapshot, change_type, changed_fields, changed_by,
+                                                source_message_id)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+                 (row["event_id"], row["current_version"], J(snapshot), change_type, fields, acc.user_id,
+                  source_message_id))
 
 
 @router.patch("/events/{event_id}")
@@ -316,6 +324,118 @@ def edit_saved_event(event_id: str, body: EventPatch, acc: PetAccess = editor):
                                (start, end, certainty, time_text, J(attrs), sorted(uncertain), event_id)).fetchone()
             _save_manual_version(conn, acc, row, "correction", sorted(changed))
         return row
+
+
+class NotePatch(BaseModel):
+    version: int = Field(ge=1)
+    transcript: str = Field(min_length=1)
+
+
+def _saved_note(event_id, pet_id):
+    row = q("""SELECT e.event_type, e.current_version AS version, m.transcript,
+                      COALESCE(original.submitted_at, m.submitted_at) AS reference_time
+               FROM events e JOIN event_evidence ee ON ee.event_id=e.event_id
+               JOIN messages m ON m.message_id=ee.message_id AND m.pet_id=e.pet_id
+               LEFT JOIN event_versions created ON created.event_id=e.event_id AND created.version=1
+               LEFT JOIN messages original ON original.message_id=created.source_message_id
+               LEFT JOIN LATERAL (
+                   SELECT v.source_message_id FROM event_versions v
+                   WHERE v.event_id=e.event_id AND 'transcript'=ANY(v.changed_fields)
+                   ORDER BY v.version DESC LIMIT 1
+               ) note_edit ON true
+               WHERE e.event_id=%s AND e.pet_id=%s AND e.status='confirmed'
+               ORDER BY (m.message_id=note_edit.source_message_id) DESC NULLS LAST,
+                        (m.message_id=created.source_message_id) DESC NULLS LAST,
+                        (ee.relation='new') DESC, m.submitted_at, m.message_id LIMIT 1""", (event_id, pet_id), one=True)
+    if row is None:
+        raise HTTPException(404, "saved record note not found")
+    return row
+
+
+@router.get("/events/{event_id}/note")
+def saved_event_note(event_id: str, acc: PetAccess = editor):
+    note = _saved_note(event_id, acc.pet_id)
+    return {"transcript": note["transcript"], "version": note["version"]}
+
+
+def _apply_note_fields(row, previous, candidate):
+    if not candidate:
+        return row, []
+    attrs = dict(row["attributes"])
+    previous_attrs = (previous or {}).get("attributes") or {}
+    revised_attrs = candidate.get("attributes") or {}
+    updated = {}
+    uncertain = set(row["uncertain_fields"] or [])
+    for key, value in revised_attrs.items():
+        if value is not None and value != previous_attrs.get(key):
+            attrs[key] = value
+            attrs.pop(f"{key}_alternatives", None)
+            uncertain.discard(f"attributes.{key}")
+    certainty = candidate.get("time_certainty")
+    time_fields = ("occurred_start", "occurred_end", "time_certainty", "time_text")
+    changed_time = any(candidate.get(field) != (previous or {}).get(field) for field in time_fields)
+    if changed_time and certainty in ("exact", "approx", "part_of_day", "window", "day") and candidate.get("time_text") != "(reported time)":
+        try:
+            start = datetime.fromisoformat(candidate["occurred_start"])
+            end = datetime.fromisoformat(candidate["occurred_end"]) if candidate.get("occurred_end") else None
+        except (ValueError, TypeError, KeyError):
+            start = end = None
+        if start and start.utcoffset() is not None and (end is None or (end.utcoffset() is not None and end >= start)):
+            updated.update(occurred_start=start, occurred_end=end, time_certainty=certainty, time_text=candidate.get("time_text"))
+            uncertain = {field for field in uncertain if field.startswith("attributes.")}
+            attrs.pop("time_alternatives", None)
+    if row["event_type"] == "weight" and (
+        any(attrs.get(key) != row["attributes"].get(key) for key in ("value", "unit"))
+        or updated.get("occurred_start", row["occurred_start"]) != row["occurred_start"]
+    ):
+        for key in DERIVED_FIELDS:
+            attrs.pop(key, None)
+    updated["uncertain_fields"] = sorted(uncertain)
+    changed = {key: value for key, value in updated.items() if row[key] != value}
+    fields = list(changed)
+    if attrs != row["attributes"]:
+        changed["attributes"] = attrs
+        fields.extend(f"attributes.{key}" for key in attrs.keys() | row["attributes"].keys()
+                      if attrs.get(key) != row["attributes"].get(key))
+    return {**row, **changed}, fields
+
+
+def _matching_note_candidate(text, note, conditions, care_plan):
+    parsed = extract.extract_rules(text, note["reference_time"].astimezone(config.TZ),
+                                   conditions=conditions, care_plan=care_plan)
+    matching = [c for c in parsed["candidates"] if c.get("event_type") == note["event_type"]]
+    return matching[0] if len(matching) == 1 else None
+
+
+@router.patch("/events/{event_id}/note")
+def edit_saved_event_note(event_id: str, body: NotePatch, acc: PetAccess = editor):
+    text = body.transcript.strip()
+    if not text:
+        raise HTTPException(422, "Enter the text of the note.")
+    original = _saved_note(event_id, acc.pet_id)
+    if original["version"] != body.version:
+        raise HTTPException(409, "This record has changed. Open it again to see the latest version.")
+    if text == original["transcript"].strip():
+        return {"version": body.version, "transcript": original["transcript"]}
+    conditions, care_plan = store.conditions(acc.pet_id), store.care_plan(acc.pet_id)
+    previous = _matching_note_candidate(original["transcript"], original, conditions, care_plan)
+    candidate = _matching_note_candidate(text, original, conditions, care_plan)
+    with store.pet_lock(acc.pet_id), tx() as conn:
+        row = _locked_saved_event(conn, acc, event_id, body.version)
+        revised, fields = _apply_note_fields(row, previous, candidate)
+        mid = "msg_" + uuid.uuid4().hex[:10]
+        conn.execute("""INSERT INTO messages(message_id, pet_id, user_id, submitted_at, modality, transcript, status)
+                        VALUES (%s,%s,%s,now(),'text',%s,'done')""", (mid, acc.pet_id, acc.user_id, text))
+        conn.execute("""INSERT INTO event_evidence(event_id, message_id, relation, quote)
+                        VALUES (%s,%s,'correction',%s)""", (event_id, mid, text))
+        row = conn.execute("""UPDATE events SET occurred_start=%s, occurred_end=%s, time_certainty=%s,
+                                  time_text=%s, attributes=%s, uncertain_fields=%s, current_version=current_version+1,
+                                  updated_at=now() WHERE event_id=%s RETURNING *""",
+                           (revised["occurred_start"], revised["occurred_end"], revised["time_certainty"],
+                            revised["time_text"], J(revised["attributes"]),
+                            revised["uncertain_fields"], event_id)).fetchone()
+        _save_manual_version(conn, acc, row, "correction", sorted(["transcript", *fields]), mid)
+    return {"version": row["current_version"], "transcript": text}
 
 
 @router.delete("/events/{event_id}", status_code=204)
