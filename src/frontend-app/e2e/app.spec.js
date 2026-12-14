@@ -9,12 +9,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 const openTab = (page, name) => page.locator(`nav button[data-tab="${name}"]`).click();
+// Settings: the gear in Home's header on a phone, the sidebar's Settings on a tablet or desktop (the same sheet)
+const settingsButton = (page) => page.locator("#settingsbtn:visible, #navsettings:visible").first();
 
 test("home shows the pet and its care team; settings has the demo caregiver switcher", async ({ page }) => {
   await expect(page.locator("#profile")).toContainText(/chronic kidney disease/i);
   await expect(page.locator("#profile")).toContainText("Signed in as");
   await expect(page.locator("#carers .li").first()).toBeVisible();
-  await page.click("#settingsbtn");
+  await settingsButton(page).click();
   await expect(page.locator("#usersel")).toBeVisible();                   // demo caregiver switcher
 });
 

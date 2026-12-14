@@ -13,20 +13,40 @@
 
 <!-- sign in (AUTH_MODE=google): shown instead of the app when there is no session -->
 <section id="login" class="hidden">
+  <!-- tablet and desktop only: what BetterPaws is, beside the sign-in stack (style.css hides it on phones) -->
+  <div class="lintro">
+    <div class="lbrand logo" data-icon="pawheart" data-label="BetterPaws"></div>
+    <h1>One health record for your cat, shared with everyone who cares for them.</h1>
+    <p class="lsub">Owners, family and pet sitters keep one shared record of how your cat is doing, so everyone knows what
+      happened and the vet gets the full picture.</p>
+    <ul class="lfeatures">
+      <li><span class="lfi" data-icon="people"></span><div><b>Shared care records</b>
+        <span>Every caregiver works from the same record, as an owner, editor or viewer.</span></div></li>
+      <li><span class="lfi" data-icon="mic"></span><div><b>Record and reconcile</b>
+        <span>Speak or type what you noticed. BetterPaws structures it and asks you to confirm before it is saved.</span></div></li>
+      <li><span class="lfi" data-icon="doc"></span><div><b>Reports for vet visits</b>
+        <span>Pick the visit dates for a report of confirmed observations, each linked to the notes behind it.</span></div></li>
+      <li><span class="lfi" data-icon="chat"></span><div><b>Care questions, with sources</b>
+        <span>Ask general care questions and get answers that cite trusted pet-care resources. Not a diagnosis.</span></div></li>
+    </ul>
+  </div>
+  <div class="lauth">
   <!-- the logo artwork carries the wordmark, so no separate .logo here -->
   <img class="hero" src="brand/hero.webp" width="800" height="450" alt="BetterPaws: caregivers sharing one cat's care record">
   <div class="card center">
     <h2>Sign in to BetterPaws</h2>
-    <p class="muted small">One health record for your cat, shared with everyone who cares for them.</p>
+    <p class="muted small ltag">One health record for your cat, shared with everyone who cares for them.</p>
     <div id="gbtn" class="gbtn"></div>
     <div id="loginerr" class="small"></div>
   </div>
   <div class="card hidden" id="demobox">
-    <b>Or try the demo</b>
+    <!-- phones list it after Google ("Or try"); wider screens put it first ("Try") -->
+    <b><span class="phone-only">Or try</span><span class="wide-only">Try</span> the demo</b>
     <div class="small muted">Sign in as one of the sample caregivers. Demo data is shared: anyone can see and change it.</div>
     <div id="demousers" class="row" style="margin-top:8px"></div>
   </div>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
+  </div>
 </section>
 
 <main>
@@ -35,13 +55,25 @@
     <header class="hdr brand">
       <span></span>
       <div class="logo" data-icon="pawheart" data-label="BetterPaws"></div>
+      <div class="title wide-only"><h1 id="homegreet">Home</h1><div class="sub" id="homesub"></div></div>
       <button id="settingsbtn" class="iconbtn right" aria-label="Settings" data-icon="gear"></button>
     </header>
+    <div class="home-main">
     <div class="card" id="profile"><div class="empty"><span class="spin"></span>Loading...</div></div>
+    <!-- tablet and desktop: shortcuts to the other screens (the same navigation as the sidebar) -->
+    <h3 class="sect wide-only">Quick actions</h3>
+    <div class="quick wide-only" aria-label="Quick actions">
+      <button class="qa" data-goto="record"><span class="qi" data-icon="mic"></span><b>Record a note</b><span class="small muted">Voice, text or photos</span></button>
+      <button class="qa" data-goto="report"><span class="qi" data-icon="doc"></span><b>Prepare a report</b><span class="small muted">For the next vet visit</span></button>
+      <button class="qa" data-goto="ask"><span class="qi" data-icon="chat"></span><b>Ask a question</b><span class="small muted">Answers with sources</span></button>
+    </div>
+    </div>
+    <div class="home-side">
     <button id="accessbtn" class="rowbtn hidden"><span data-icon="people"></span><span class="grow center">Manage Access</span><span data-icon="chevR"></span></button>
     <div id="teamwrap" class="hidden">
       <h3 class="sect">Care team</h3>
       <div class="card list" id="carers"></div>
+    </div>
     </div>
   </section>
 
@@ -51,6 +83,7 @@
       <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
       <div class="title"><h1>Record &amp; Confirm</h1></div><span></span>
     </header>
+    <div class="rec-main">
     <!-- the same switcher as Home's: the pet's avatar and name, a native select laid over it -->
     <div class="center"><label id="petpick" class="petpick hidden" title="Switch pet"><span id="petpickav"></span><b id="petpickname"></b><span data-icon="chevD"></span><select id="petsel2" aria-label="Switch pet"></select></label></div>
     <div class="notice hidden" id="readonly"></div>
@@ -68,9 +101,12 @@
       <div id="replyhint" class="replyhint hidden"></div>
     </div>
     <div id="agentout"></div>
+    </div>
+    <div class="rec-side">
     <div class="secthead"><h3>Waiting for confirmation</h3></div>
     <div id="pending"></div>
     <button id="savedbtn" class="rowbtn white" style="margin-top:12px"><span data-icon="doc"></span><span class="grow">View saved records</span><span data-icon="chevR"></span></button>
+    </div>
   </section>
 
   <!-- 03 Visit Report -->
@@ -85,7 +121,7 @@
       <label>To <input type="date" id="rto"></label>
       <button id="mkreport">Generate report</button>
     </div>
-    <div id="reportout"><div class="card empty">Pick the dates of the visit period and generate the report. It lists the confirmed observations, with the caregiver notes behind each one, and what is still uncertain.</div></div>
+    <div id="reportout"><div class="card empty"><div class="rempty wide-only"><span class="rei" data-icon="doc"></span><h2>Prepare a report for the vet</h2></div>Pick the dates of the visit period and generate the report. It lists the confirmed observations, with the caregiver notes behind each one, and what is still uncertain.</div></div>
   </section>
 
   <!-- 04 Ask BetterPaws -->
@@ -114,10 +150,13 @@
     <div class="seg" role="tablist"><button data-sub="grp" class="on" role="tab">Group</button><button data-sub="news" role="tab">Newsletter</button></div>
     <div id="grp">
       <div class="search"><span data-icon="search"></span><input id="gsearch" placeholder="Search groups" aria-label="Search groups"></div>
+      <div class="grp-cols"><div class="grp-a">
       <h3 class="sect">Recommended for you</h3><div id="grec" class="card list"></div>
       <h3 class="sect">Your groups</h3><div id="gmine" class="card list"></div>
+      </div><div class="grp-b">
       <div id="gchat" class="card gchat hidden"></div>
       <h3 class="sect">More groups</h3><div id="glist" class="card list"></div>
+      </div></div>
     </div>
     <div id="news" class="hidden">
       <div class="ziprow">
@@ -202,11 +241,14 @@
 <input type="file" id="petphotoin" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="Choose a profile photo">
 
 <nav class="tabbar" aria-label="Main">
+  <div class="navbrand logo" data-icon="pawheart" data-label="BetterPaws"></div>
   <button data-tab="home" class="on"><span data-icon="home"></span>Home</button>
   <button data-tab="record"><span data-icon="mic"></span>Record</button>
   <button data-tab="report"><span data-icon="doc"></span>Report</button>
   <button data-tab="ask"><span data-icon="chat"></span>Ask</button>
   <button data-tab="groups"><span data-icon="people"></span>Groups</button>
+  <div id="navwho" class="navwho" aria-label="Signed in"></div>
+  <button id="navsettings" class="navsettings" type="button" aria-label="Settings"><span data-icon="gear"></span>Settings</button>
 </nav>
 <script src="lib.js"></script>
 <script src="app.js"></script>

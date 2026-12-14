@@ -71,13 +71,14 @@ const openTab = async (page, name) => {
 };
 
 /**
- * Switch demo caregiver. The switcher is in the settings sheet, opened from the gear on Home only.
+ * Switch demo caregiver. The switcher is in the settings sheet, opened from the gear on Home (phone) or the
+ * sidebar's Settings (tablet, desktop).
  * app.js answers the change with location.reload(), so this waits for the page to be the new caregiver's.
  * The open pet is remembered, so the page comes back on the same pet if the new caregiver has it.
  */
 async function signInAs(page, displayName) {
   await openTab(page, "home");
-  await page.click("#settingsbtn");
+  await page.locator("#settingsbtn:visible, #navsettings:visible").first().click();
   const sel = page.locator("#usersel");
   await expect(sel).toBeVisible();
   await sel.selectOption({ label: displayName });

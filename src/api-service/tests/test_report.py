@@ -120,3 +120,25 @@ def test_trend_paragraph_drops_uncited_sentences(monkeypatch):
 def test_trend_prompt_forbids_repeating_the_list():
     from app.report import SYS
     assert "Do not repeat those" in SYS and "no counts" in SYS
+
+
+def test_open_items_without_a_question_never_print_none():
+    """Only clarify items have a question; confirm and conflict items have NULL there, which printed
+    "Unresolved: None". Each open item is still listed, described by what it waits for."""
+    from app.report import facts_markdown
+    pending = [
+        {"kind": "confirm", "question": None, "message_id": "m1",
+         "candidate": {"event_type": "appetite", "attributes": {"meal": "breakfast"}}},
+        {"kind": "clarify", "question": "How much did she drink?", "message_id": "m2",
+         "candidate": {"event_type": "water_intake", "attributes": {}}},
+        {"kind": "conflict", "question": None, "message_id": "m3",
+         "candidate": {"event_type": "weight", "attributes": {"value": None, "unit": "lb"}}},
+        {"kind": "confirm", "question": None, "message_id": "m4", "candidate": {}},
+    ]
+    md, _ = facts_markdown({"events": [], "pending": pending})
+    assert "None" not in md
+    assert "- Unresolved: Appetite (breakfast) is waiting for a caregiver to confirm it [m1]" in md
+    assert "- Unresolved: How much did she drink? [m2]" in md               # a genuine question is unchanged
+    assert "disagrees with an earlier record and needs a decision [m3]" in md
+    assert "- Unresolved: An observation is waiting for a caregiver to confirm it [m4]" in md
+    assert md.count("- Unresolved:") == 4                                   # nothing hidden

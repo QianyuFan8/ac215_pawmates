@@ -234,7 +234,10 @@ const BP = (() => {
         if (/^none recorded\.?$/i.test(body)) continue;
         const unresolved = /^unresolved:\s*/i.test(body);
         const text = stripCites(body.replace(/^unresolved:\s*/i, ""));
-        const title = unresolved ? "Waiting for an answer" : /exact time/i.test(text) ? "Exact time unknown"
+        // an open item: a question for a caregiver, an observation to confirm, or one that disagrees (report.py _pending_text)
+        const title = unresolved ? (/waiting for a caregiver to confirm/i.test(text) ? "Waiting for confirmation"
+            : /disagrees with an earlier record/i.test(text) ? "Conflicting reports" : "Waiting for an answer")
+          : /exact time/i.test(text) ? "Exact time unknown"
           : /conflicting/i.test(text) ? "Conflicting reports" : "Uncertain detail";
         out.uncertainties.push({ title, text, mids: citeIds(body) });
       }
