@@ -209,6 +209,16 @@ describe("parseReport: the report Markdown read back into sections", () => {
     assert.deepEqual(r.uncertainties[0].mids, ["m09", "m10"]);
     assert.equal(r.uncertainties[2].text, "Which meal was it?");
   });
+  test("open items without a question are titled by what they wait for, never 'None'", () => {
+    const u = BP.parseReport(["### Uncertainties",
+      "- Unresolved: Appetite (breakfast) is waiting for a caregiver to confirm it [m20]",
+      "- Unresolved: Water intake (~2 bowls) disagrees with an earlier record and needs a decision [m21]",
+      "- Unresolved: How much did she drink? [m22]"].join("\n")).uncertainties;
+    assert.deepEqual(u.map((x) => x.title), ["Waiting for confirmation", "Conflicting reports", "Waiting for an answer"]);
+    assert.equal(u[2].text, "How much did she drink?");                 // a genuine question still shows as asked
+    assert.ok(u.every((x) => !/none/i.test(x.text)));
+    assert.deepEqual(u.map((x) => x.mids[0]), ["m20", "m21", "m22"]);    // and keeps its source
+  });
   test("'None recorded.' is not an uncertainty; empty input gives empty sections", () => {
     assert.deepEqual(BP.parseReport("### Uncertainties\n- None recorded.").uncertainties, []);
     assert.deepEqual(BP.parseReport("").groups, []);

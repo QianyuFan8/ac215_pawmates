@@ -79,6 +79,27 @@ def collect(pet_id: str, start: date, end: date) -> dict:
             "photos": photos.by_message(cited)}
 
 
+def _pending_text(p: dict) -> str:
+    """What an open pending item is waiting on, in words.
+
+    Only a `clarify` item carries a question. A `confirm` item is a candidate observation waiting for a caregiver to
+    confirm it, and a `conflict` item is one that disagrees with an earlier record; neither has a question (the column
+    is NULL), and formatting it directly printed "Unresolved: None". Every open item is still listed - this only
+    says accurately what each one is."""
+    if p.get("question"):
+        return p["question"]
+    cand = p.get("candidate") or {}
+    et = cand.get("event_type")
+    what = conditions.section(et) if et else "An observation"
+    # a candidate is often partial (that is why it waits): leave out what is unknown rather than print "None"
+    known = {k: v for k, v in (cand.get("attributes") or {}).items() if v is not None}
+    details = _fmt_attrs(et, known) if et and known else ""
+    what += f" ({details})" if details and "None" not in details else ""
+    if p.get("kind") == "conflict":
+        return f"{what} disagrees with an earlier record and needs a decision"
+    return f"{what} is waiting for a caregiver to confirm it"
+
+
 def _names(names: list[str]) -> str:
     names = sorted(names)
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
@@ -119,7 +140,7 @@ def facts_markdown(d: dict) -> tuple[str, dict]:
             lines.append(f"- Exact time of {e['event_type']} on {e['occurred_start'].astimezone(config.TZ):%b %-d} is not known "
                          f"(caregiver said \"{e['time_text']}\"). {''.join(f'[{m}]' for m in e['msgs'])}")
     for p in d["pending"]:
-        lines.append(f"- Unresolved: {p['question']} [{p['message_id']}]")
+        lines.append(f"- Unresolved: {_pending_text(p)} [{p['message_id']}]")
     return "\n".join(lines), evidence
 
 

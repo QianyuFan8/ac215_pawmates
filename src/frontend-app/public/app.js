@@ -59,11 +59,14 @@ const sheetStack = [];
 const sheetDim = document.createElement("div");
 sheetDim.className = "sheet-dim hidden";
 document.body.append(sheetDim);
+// tablets and desktops (style.css): a page is a panel on the right rather than the whole screen
+const WIDE = matchMedia("(min-width: 768px)");
 function layoutSheets() {
   sheetStack.forEach((d, i) => { d.style.zIndex = String(40 + i * 2); });
   const top = sheetStack[sheetStack.length - 1];
-  // the dim sits just under the topmost sheet; a page on top needs none (it fills the space above the tab bar)
-  const dimmed = top && !top.classList.contains("page");
+  // the dim sits just under the topmost sheet; on a phone a page on top needs none (it fills the space above the
+  // tab bar), but on a wide screen it is a panel beside the app, so the app behind it is dimmed too
+  const dimmed = top && (!top.classList.contains("page") || WIDE.matches);
   sheetDim.classList.toggle("hidden", !dimmed);
   if (dimmed) sheetDim.style.zIndex = String(40 + (sheetStack.length - 1) * 2 - 1);
   document.body.classList.toggle("sheet-open", sheetStack.length > 0);
@@ -86,6 +89,18 @@ $$("dialog.sheet").forEach((d) => d.addEventListener("close", () => {
   layoutSheets();
 }));
 sheetDim.addEventListener("click", () => sheetStack[sheetStack.length - 1]?.close());
+WIDE.addEventListener("change", layoutSheets);      // resizing across the breakpoint with a page open
+// Desktop Record: the recording panel sticks below the screen header while the confirmations beside it scroll.
+// Only when the whole panel fits in the window - a taller one (a long agent reply, a short laptop screen) scrolls
+// with the page instead, so no control is ever out of reach and nothing scrolls inside the panel.
+{
+  const DESK = matchMedia("(min-width: 1024px)");
+  const recMain = document.querySelector(".rec-main");
+  const fit = () => recMain.classList.toggle("stick", DESK.matches && recMain.offsetHeight + 112 <= innerHeight);
+  new ResizeObserver(fit).observe(recMain);
+  addEventListener("resize", fit);
+  DESK.addEventListener("change", fit);
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && sheetStack.length && !document.querySelector("dialog:modal")) {
     e.preventDefault();
@@ -226,7 +241,7 @@ function openTab(name, { load = true } = {}) {
   closeSheets();
   const btn = document.querySelector(`nav button[data-tab="${name}"]`);
   if (!btn) return openTab("home", { load });
-  $$("nav button").forEach((x) => { x.classList.toggle("on", x === btn); x.toggleAttribute("aria-current", x === btn); });
+  $$("nav button[data-tab]").forEach((x) => { x.classList.toggle("on", x === btn); x.toggleAttribute("aria-current", x === btn); });
   $$(".tab").forEach((t) => t.classList.toggle("active", t.id === name));
   remember(TAB_KEY, name);
   if (name !== "groups") setUrlTab(null);
@@ -235,8 +250,11 @@ function openTab(name, { load = true } = {}) {
   applyRole();
   window.scrollTo(0, 0);
 }
-$$("nav button").forEach((b) => b.onclick = () => openTab(b.dataset.tab));
+$$("nav button[data-tab]").forEach((b) => b.onclick = () => openTab(b.dataset.tab));
 $$("[data-back]").forEach((b) => b.onclick = () => openTab("home"));
+// wider screens: Home's shortcuts and the sidebar's Settings reuse the same navigation and the same sheet
+$$("[data-goto]").forEach((b) => b.onclick = () => openTab(b.dataset.goto));
+$("#navsettings").onclick = () => $("#settingsbtn").click();
 
 // ---------- who is signed in, which pet ----------
 // ME = /api/me (user + every pet they care for, with their role); PET = the pet the app is showing.
@@ -261,6 +279,8 @@ async function loadMe() {
   if (!$("#zip").dataset.touched) $("#zip").value = ME.user.zip_code || $("#zip").value;
   $("#signout").classList.toggle("hidden", ME.auth_mode !== "google");
   $("#whoami").textContent = ME.user.display_name;
+  // wide screens: who is signed in, at the foot of the sidebar (above Settings, where it can be changed)
+  $("#navwho").innerHTML = `${avatar(ME.user.display_name, "sm")}<span class="nw"><b>${esc(ME.user.display_name)}</b><span>Signed in</span></span>`;
   // the switcher: anyone in demo mode; under real sign-in only while signed in as a demo caregiver
   if ((ME.auth_mode === "demo" || (ME.demo_login && ME.user.is_demo)) && !$("#usersel").options.length) {
     try {
@@ -430,8 +450,10 @@ $("#petphotoin").onchange = async () => {
 async function loadHome(attempt = 0) {
   try {
     await loadMe();
+    $("#homegreet").textContent = `Hi, ${ME.user.display_name}`;
+    $("#homesub").textContent = PET ? `${PET.name}'s shared care record` : "Add a pet to start a shared care record";
     if (!PET) {
-      $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div><b class="pname">Hi ${esc(ME.user.display_name)}</b>
+      $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div><b class="pname"><span class="phone-only">Hi ${esc(ME.user.display_name)}</span><span class="wide-only">Add your first pet</span></b>
         <div class="meta">No pets yet. Add your pet, or join one with the code its owner gave you.</div></div></div>
         <div class="row" style="margin-top:12px"><button id="homeadd">Add a pet</button><button id="homejoin" class="ghost">Join with a code</button></div>`;
       $("#homeadd").onclick = () => openPetForm();
@@ -1114,7 +1136,19 @@ let asking = false;            // a question is in flight: a tab revisit must no
 let view = 0;                  // bumped whenever #chat is repainted; an answer arriving for an older view is dropped
 const setConv = (id) => { CONV = id || ""; remember(CONV_KEY, CONV); };
 const turnHtml = (t) => userBubble(t.question) + botBubble(answerHtml(t.answer) + sourcesChip(t.citations));
-const askEmpty = () => `<div id="askempty" class="empty">Ask anything about caring for your cat. Your questions are saved here.</div>`;
+// Suggested questions only fill the question box: the caregiver reads, edits and sends it themselves.
+const ASK_SUGGESTIONS = ["How can I track my cat's appetite?", "What should I bring to my next vet visit?",
+  "How can I encourage my cat to drink more water?", "How can multiple caregivers coordinate daily care?"];
+// the introduction is for tablets and desktops (style.css hides .wide-only on phones, where the sentence alone shows)
+const askEmpty = () => `<div id="askempty" class="empty"><div class="askintro wide-only"><span class="aki">${icon("pawheart")}</span>
+  <h2>What would you like to know?</h2><div class="asksug">${ASK_SUGGESTIONS.map((q) =>
+    `<button type="button" class="sug" data-suggest="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>Ask anything about caring for your cat. Your questions are saved here.</div>`;
+$("#chat").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-suggest]");
+  if (!b) return;
+  $("#question").value = b.dataset.suggest;
+  $("#question").focus();
+});
 const turnsUrl = (before) => `/api/conversations/${encodeURIComponent(CONV)}/turns?limit=${TURN_PAGE}${before ? `&before=${before}` : ""}`;
 
 // force = the user picked a conversation (or a new one): always repaint, even with an answer still on its way

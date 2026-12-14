@@ -487,3 +487,210 @@ dialog.lightbox { margin:auto; padding:0; background:transparent; max-width:min(
 dialog.lightbox img { display:block; max-width:min(96vw, 900px); max-height:88vh; border-radius:12px; cursor:zoom-out; }
 dialog.lightbox .iconbtn { position:absolute; top:-14px; right:-6px; background:var(--card); border-radius:50%; }
 dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
+
+/* ===================================================================================================== */
+/* --- tablets and desktops ---
+   One app, one set of screens: the same DOM and state at every width, rearranged by these rules. Phones (under
+   768px) are the design above, untouched. Tablets (768-1023px) get a navigation rail on the left and a wider
+   column. Desktops (1024px and up) get a labelled sidebar and multi-column screens. The tab bar's height token
+   drops to 0 here, which by itself releases every rule that left room for it (app padding, sheet insets, the Ask
+   screen's height, the composer's dock). Elements that only make sense on wide screens are hidden on phones. */
+.lintro, .navbrand, .navsettings, .wide-only { display:none; }
+.lauth { display:flex; flex-direction:column; flex:1; }          /* on phones: the sign-in stack exactly as before */
+
+@media (min-width:768px) {
+  :root { --tabbar:0px; --side:96px; --gutter:32px; --pad-top:18px; --pad-bottom:32px; }
+  html, body { background:var(--surface); }
+  .app { max-width:none; margin:0 0 0 var(--side); padding:var(--pad-top) var(--gutter) var(--pad-bottom); box-shadow:none; min-height:100dvh; }
+  .app::after { left:var(--side); transform:none; width:calc(100% - var(--side)); bottom:0; height:150px; }
+  main { max-width:1180px; margin:0 auto; }
+
+  /* navigation: the tab bar becomes a rail down the left edge (same buttons, same handlers, same .on state) */
+  nav.tabbar { top:0; bottom:0; left:0; transform:none; width:var(--side); height:100%; flex-direction:column; align-items:stretch;
+    gap:4px; border-top:0; border-right:1px solid var(--line); padding:16px 10px calc(16px + env(safe-area-inset-bottom, 0px)); overflow-y:auto; }
+  nav.tabbar button { flex:none; min-height:64px; border-radius:16px; padding:8px 4px; }
+  nav.tabbar button.on { background:var(--primary-soft); color:var(--primary-dark); }
+  nav.tabbar button:hover:not(.on) { background:var(--surface); color:var(--ink); }
+  .navbrand { display:flex; margin:0 0 14px; }
+  .navbrand span { display:none; }
+  .navbrand svg { width:44px; height:44px; }
+  nav.tabbar .navsettings { display:flex; margin-top:auto; }
+
+  /* screen headers: the title on the left, and no back arrow - the rail is always one click away */
+  .tab > .hdr { grid-template-columns:minmax(0, 1fr) auto; min-height:56px; margin:0 0 14px; padding:8px 0 10px; }
+  .tab > .hdr [data-back], .hdr.brand > span:first-child, .hdr.brand > .logo { display:none; }
+  .hdr.brand #settingsbtn { display:none; }           /* the rail's Settings opens the same sheet, from every screen */
+  .tab > .hdr .title { text-align:left; }
+  .tab > .hdr .title.wide-only { display:block; }
+  .tab > .hdr h1 { font-size:26px; letter-spacing:-.01em; }
+  .tab > .hdr .sub { font-size:14px; }
+
+  /* sheets become centred dialogs, and pages become a panel on the right; the drag handle goes */
+  dialog.sheet { inset:0; margin:auto; width:min(560px, calc(100vw - 48px)); max-width:none; height:fit-content;
+    max-height:min(86vh, 820px); max-height:min(86dvh, 820px); border-radius:22px; clip-path:inset(0 round 22px);
+    box-shadow:0 24px 64px rgb(40 30 20 / .22); }
+  dialog.sheet::before { display:none; }
+  dialog.sheet .shead { padding-top:16px; }
+  dialog.sheet.page { inset:0 0 0 auto; margin:0; width:min(620px, 100vw); height:100%; max-height:none;
+    border-radius:22px 0 0 22px; clip-path:inset(0 round 22px 0 0 22px); border-left:1px solid var(--line); }
+  dialog.full { width:min(980px, 100vw); max-width:none; }
+
+  /* Home: shortcuts to the other screens */
+  .quick.wide-only { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:12px 0; }
+  .qa { flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; gap:2px; min-height:118px;
+    padding:16px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:var(--r-card);
+    box-shadow:var(--shadow); font-weight:400; }
+  .qa:hover { background:var(--card); border-color:var(--primary); }
+  .qa b { font-size:16px; margin-top:8px; }
+  .qa .qi svg { width:38px; height:38px; padding:8px; border-radius:50%; background:var(--primary); color:var(--on-primary); }
+
+  /* Report: the dates and the button on one line */
+  #report.tab.active { max-width:960px; margin:0 auto; }
+  .daterow { grid-template-columns:minmax(0, 1fr) minmax(0, 1fr) auto; align-items:end; gap:14px; padding:18px; }
+  .daterow button { grid-column:auto; min-width:180px; }
+  #reportout .btn.block { width:fit-content; min-width:280px; display:flex; margin-left:auto; margin-right:auto; }
+
+  /* Ask: a readable column; only the conversation scrolls, the question box stays at the bottom */
+  #ask.tab.active { max-width:880px; margin:0 auto;
+    height:calc(100vh - var(--pad-top) - var(--pad-bottom)); height:calc(100dvh - var(--pad-top) - var(--pad-bottom)); }
+  #ask .chatscroll { margin:0; padding:0 4px; }
+  #ask .bubble { max-width:min(86%, 680px); }
+
+  /* Groups and the newsletter: narrower controls, cards that fill the width */
+  #groups.tab.active { max-width:1100px; margin:0 auto; }
+  #groups .seg { max-width:420px; }
+  #grp > .search, #news .ziprow { max-width:560px; }
+  #newslist { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px; margin-top:6px; }
+  #newslist > .card { margin:0; }
+  #newslist > .empty, #newslist > .notice { grid-column:1 / -1; }
+
+  /* sign in: what BetterPaws is, above the sign-in stack */
+  body.signedout .app { margin-left:0; padding:40px var(--gutter); }
+  body.signedout .app::after { left:0; width:100%; }
+  #login { max-width:640px; width:100%; margin:0 auto; padding-top:0; flex:none; }
+  .lintro { display:block; margin:0 0 24px; }
+  .lintro h1 { font-size:30px; line-height:1.2; letter-spacing:-.015em; margin:0 0 10px; color:var(--ink); }
+  .lsub { font-size:16px; color:var(--muted); margin:0 0 20px; max-width:56ch; }
+  .lfeatures { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+  .lfeatures li { display:flex; gap:12px; align-items:flex-start; padding:14px; background:var(--card); border:1px solid var(--line);
+    border-radius:18px; box-shadow:var(--shadow); }
+  .lfeatures b { display:block; margin-bottom:2px; }
+  .lfeatures li > div > span { font-size:14px; color:var(--muted); }
+  .lfi svg { width:36px; height:36px; padding:8px; border-radius:50%; background:var(--primary); color:var(--on-primary); flex:none; }
+  .ltag { display:none; }                     /* the headline says it */
+  #demobox { order:-1; border:2px solid var(--primary); }   /* demo first: visitors get in with one click */
+  #demobox > b { font-size:17px; }
+  #demobox .phone-only { display:none; }
+  #demobox .wide-only { display:inline; }
+  #login .lauth .card + .card { margin-top:10px; }
+}
+
+@media (min-width:1024px) {
+  :root { --side:248px; --gutter:40px; --pad-top:22px; }
+  /* the rail grows into a labelled sidebar with the wordmark */
+  nav.tabbar { padding:24px 16px calc(20px + env(safe-area-inset-bottom, 0px)); gap:6px; }
+  nav.tabbar button { flex-direction:row; justify-content:flex-start; gap:12px; min-height:50px; padding:10px 16px; font-size:15px; font-weight:700; }
+  nav.tabbar button.on { font-weight:800; }
+  .navbrand { justify-content:flex-start; padding:0 10px 22px; font-size:21px; }
+  .navbrand span { display:inline; }
+  .navbrand svg { width:38px; height:38px; }
+
+  /* Home: a dashboard - the pet and shortcuts on the left, access and the care team on the right */
+  #home.tab.active { display:grid; grid-template-columns:minmax(0, 1.5fr) minmax(320px, 1fr); column-gap:28px; align-items:start; }
+  #home > .hdr { grid-column:1 / -1; }
+  #home #profile { margin-top:0; padding:22px; }
+  #home .profile .av.lg { width:104px; height:104px; font-size:34px; }
+  #home .profile .pname { font-size:26px; }
+  .home-side > #accessbtn { margin-top:0; }
+  .home-side h3.sect { margin-top:16px; }
+
+  /* Record: recording on the left, what waits for confirmation on the right */
+  #record.tab.active { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start; }
+  #record > .hdr { grid-column:1 / -1; }
+  .rec-main { background:var(--card); border:1px solid var(--line); border-radius:var(--r-card); padding:18px 22px 22px; box-shadow:var(--shadow); }
+  .rec-side > .secthead { margin-top:2px; }
+
+  /* Ask: the conversations button says what it opens */
+  #convbtn { width:auto; padding:0 14px 0 10px; gap:6px; border-radius:999px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  #convbtn::after { content:"Conversations"; font-size:14px; font-weight:700; }
+
+  /* Groups: recommended and yours beside the full list */
+  .grp-cols { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); column-gap:28px; align-items:start; }
+
+  /* sign in: a product page. A brand header across the top; the message and the two ways in beside the artwork;
+     then what BetterPaws does. The two wrappers step aside (display:contents) so their children share one grid -
+     on phones and tablets they are the plain stack above, unchanged. */
+  body.signedout .app { padding-top:0; }
+  body.signedout .app::before { content:""; position:absolute; left:0; right:0; top:0; height:72px; z-index:-1;
+    background:var(--card); border-bottom:1px solid var(--line); }
+  #login { max-width:1180px; display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.05fr); column-gap:56px;
+    grid-template-areas:"brand brand" "title hero" "sub hero" "demo hero" "google hero" "feat feat" "legal legal";
+    grid-template-rows:auto auto auto auto 1fr auto auto; align-items:start; }
+  .lintro, .lauth { display:contents; }
+  .lbrand { grid-area:brand; display:flex; justify-content:flex-start; align-items:center; min-height:72px; margin:0 0 52px; font-size:22px; }
+  .lintro h1 { grid-area:title; font-size:44px; margin:0 0 14px; }
+  .lsub { grid-area:sub; font-size:17px; margin:0 0 24px; }
+  #login #demobox { grid-area:demo; margin:0; }
+  /* Google, as the second way in: one compact row under the demo */
+  #login .lauth > .card.center { grid-area:google; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:8px 16px; text-align:left; margin:12px 0 0; padding:12px 18px; }
+  #login .lauth > .card.center h2 { font-size:16px; margin:0; }
+  #login .lauth > .card.center .gbtn { margin:0; min-height:40px; }
+  #login .lauth > .card.center #loginerr { flex-basis:100%; }
+  #login .hero { grid-area:hero; align-self:center; margin:0; }
+  .lfeatures { grid-area:feat; grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:56px; }
+  .lfeatures li { flex-direction:column; gap:10px; }
+  #login .legal { grid-area:legal; margin:28px 0 8px; }
+}
+/* the sign-in page's small logo is for desktops only (on tablets the artwork below carries the wordmark) */
+@media (max-width:1023.98px) { .lbrand { display:none !important; } }
+/* tablets: the artwork at a size that keeps Google's sign-in on the first screen */
+@media (min-width:768px) and (max-width:1023.98px) { #login .hero { max-width:440px; margin-left:auto; margin-right:auto; } }
+
+/* --- wide screens: second round (identity in the nav, empty states, the sticky recorder, Home's order) --- */
+.navwho { display:none; }
+@media (min-width:768px) {
+  /* who is signed in, above Settings: the avatar on the rail */
+  nav.tabbar .navwho { display:flex; justify-content:center; align-items:center; margin-top:auto; padding:8px 0 2px; }
+  nav.tabbar .navwho .nw { display:none; }
+  nav.tabbar .navsettings { margin-top:0; }
+  .tab > .hdr h3.sect.wide-only, h3.sect.wide-only { display:block; }
+  /* Home without a pet: the page heading already greets ("Hi, Rita"), so the card says what to do next */
+  #profile .pname .phone-only { display:none; }
+  #profile .pname .wide-only { display:inline; }
+
+  /* Ask: an empty conversation - the mark, a heading, the sentence, then four questions to start from */
+  #askempty { display:flex; flex-direction:column; align-items:center; gap:4px; padding:28px 8px 12px; font-size:15px; }
+  .askintro.wide-only { display:contents; }
+  .aki { order:-2; }
+  .aki svg { width:56px; height:56px; }
+  .askintro h2 { order:-1; font-size:22px; color:var(--ink); margin:8px 0 2px; }
+  .asksug { order:1; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; width:100%; max-width:640px; margin-top:18px; }
+  .sug { justify-content:flex-start; text-align:left; min-height:52px; padding:12px 16px; background:var(--card); color:var(--ink);
+    border:1px solid var(--line); border-radius:16px; font-weight:600; }
+  .sug:hover { background:var(--card); border-color:var(--primary); color:var(--primary-dark); }
+
+  /* Report: the empty state - the document mark and a heading above the existing sentence */
+  #reportout > .card.empty { padding:32px 40px 34px; font-size:15px; line-height:1.55; }
+  .rempty.wide-only { display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:8px; }
+  .rei svg { width:52px; height:52px; padding:12px; border-radius:50%; background:var(--primary); color:var(--on-primary); }
+  .rempty h2 { font-size:19px; color:var(--ink); margin:0; }
+}
+@media (min-width:1024px) {
+  /* the sidebar: avatar, name and "Signed in" */
+  nav.tabbar .navwho { justify-content:flex-start; gap:10px; padding:10px 14px 6px; }
+  nav.tabbar .navwho .nw { display:flex; flex-direction:column; min-width:0; line-height:1.25; }
+  .navwho .nw b { font-size:14px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .navwho .nw span { font-size:12px; color:var(--muted); }
+
+  /* Record: the recording panel stays in view while the confirmations scroll (app.js adds .stick only when it fits) */
+  .rec-main.stick { position:sticky; top:88px; }
+
+  /* Home: the pet and what to do next on the left; the care team, then managing it, on the right */
+  .home-main > h3.sect { margin:22px 2px 10px; }
+  .quick.wide-only { margin-top:0; }
+  .home-side { display:flex; flex-direction:column; }
+  .home-side > #teamwrap { order:1; }
+  .home-side > #teamwrap > h3.sect { margin-top:0; }
+  .home-side > #accessbtn { order:2; margin-top:12px; }
+}
