@@ -23,6 +23,7 @@ const ICON_PATHS = {
   image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
   check: '<path d="m5 12 5 5 9-10"/>', help: '<path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5"/><path d="M12 18h.01"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-5M12 8h.01"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   pin: '<path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
@@ -1309,6 +1310,7 @@ function setSub(sub) {
   $$(".seg button").forEach((x) => { x.classList.toggle("on", x.dataset.sub === sub); x.setAttribute("aria-selected", x.dataset.sub === sub); });
   $("#grp").classList.toggle("hidden", sub !== "grp");
   $("#news").classList.toggle("hidden", sub !== "news");
+  $("#grptitle").textContent = sub === "news" ? "Pet Care News" : "Support Groups";
   setUrlTab(sub === "news" ? "newsletter" : null);
   if (sub === "news" && !$("#newslist").dataset.loaded) loadNews();
 }
@@ -1399,11 +1401,11 @@ async function openChat(gid) {
   }
 }
 
-// newsletter: ZIP + radius -> /api/newsletter
-let RADIUS = "10";
-$$("#radius button").forEach((b) => b.onclick = () => {
-  RADIUS = b.dataset.r;
-  $$("#radius button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+// Pet Care News: ZIP + search area (+ the selected pet, for ranking) -> /api/newsletter
+let NEWS_SCOPE = "city";
+$$("#scope button").forEach((b) => b.onclick = () => {
+  NEWS_SCOPE = b.dataset.scope;
+  $$("#scope button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
   loadNews();
 });
 $("#zip").oninput = () => { $("#zip").dataset.touched = "1"; };
@@ -1432,31 +1434,52 @@ async function loadNews() {
   const zip = $("#zip").value.trim();
   if (!/^\d{5}$/.test(zip)) { toast("Enter a 5-digit ZIP code."); return; }
   $("#newslist").dataset.loaded = "1";
-  $("#newslist").innerHTML = `<div class="card empty"><span class="spin"></span>Fetching local news...</div>`;
+  // a cold search (nothing cached for this area) fetches and screens the news first: it can take several seconds
+  $("#newslist").innerHTML = `<div class="card empty"><span class="spin"></span>Finding and screening pet care news
+    for this area. This can take a few seconds...</div>`;
   try {
-    const r = await api(`/api/newsletter?zip=${encodeURIComponent(zip)}&radius=${encodeURIComponent(RADIUS)}`, { timeout: 40000 });
-    const area = r.items.find((i) => i.area && i.area !== "any")?.area;
-    $("#place").textContent = `${area || `ZIP ${r.zip}`}${r.scope ? ` · ${r.scope}` : ""}`;
-    $("#samplebadge").classList.toggle("hidden", !r.fallback);
-    // Google News carries no article image: a card shows the publisher's logo (served by the API, so the
-    // browser never calls a third party), or an icon for what the headline is about when there is no logo
-    const thumb = (i) => {
-      const topic = icon(newsTopic(i.title));
-      return i.logo ? `<div class="thumb logo"><img src="${esc(i.logo)}" alt="" loading="lazy" data-fallback="${esc(topic)}"></div>`
-        : `<div class="thumb">${topic}</div>`;
-    };
-    $("#newslist").innerHTML = (r.fallback ? `<div class="notice">Live sources are unavailable - showing saved items.</div>` : "") +
-      (r.items.map((i) => `<div class="card news">${thumb(i)}<div class="grow">
-          <div class="kind k-news">NEWS</div><div class="ttl">${esc(i.title)}</div>
-          <div class="src">${[i.source, shortDate(i.published)].filter(Boolean).map(esc).join(" · ")}</div>
-          <a class="btn ghost sm" href="${esc(i.link)}" target="_blank" rel="noopener">Read source</a></div></div>`).join("")
-        // an empty list usually means every news feed failed on the server (it only falls back when the ZIP lookup fails)
-        || `<div class="card empty">No news found for this area. The server may not be able to reach its news source
-             right now - try again later or a wider radius.</div>`);
+    const pet = PET ? `&pet_id=${encodeURIComponent(PET.pet_id)}` : "";
+    const r = await api(`/api/newsletter?zip=${encodeURIComponent(zip)}&scope=${encodeURIComponent(NEWS_SCOPE)}${pet}`, { timeout: 60000 });
+    $("#place").textContent = r.area || `ZIP ${r.zip}`;
+    $("#newslist").innerHTML = newsHtml(r);
   } catch (e) {
     $("#newslist").innerHTML = errBox(e, "retrynews");
     $("#retrynews").onclick = loadNews;
   }
+}
+// Google News carries no article image: a card shows the publisher's logo (served by the API, so the browser
+// never calls a third party), or an icon for what the headline is about when there is no logo
+function newsThumb(i) {
+  const topic = icon(newsTopic(i.title));
+  return i.logo ? `<div class="thumb logo"><img src="${esc(i.logo)}" alt="" loading="lazy" data-fallback="${esc(topic)}"></div>`
+    : `<div class="thumb">${topic}</div>`;
+}
+function newsCard(i) {
+  const tags = [i.category_label, i.geo_label].filter(Boolean).map(esc).join(" · ");
+  const why = i.relevance_label ? `<div class="why">${i.important ? icon("star") : ""}${esc(i.relevance_label)}</div>` : "";
+  return `<article class="card news${i.important ? " important" : ""}">${newsThumb(i)}<div class="grow">
+      <div class="kind k-news">${tags || "Pet news"}</div>
+      <h4 class="ttl">${esc(i.title)}</h4>${why}
+      ${i.snippet ? `<p class="snip">${esc(i.snippet)}</p>` : ""}
+      <div class="src">${[i.source, shortDate(i.published)].filter(Boolean).map(esc).join(" · ")}</div>
+      <a class="btn ghost sm" href="${esc(i.link)}" target="_blank" rel="noopener">Read source</a></div></article>`;
+}
+function newsHtml(r) {
+  if (r.status === "unavailable") {
+    return `<div class="card empty">News sources cannot be reached right now. Please try again in a few minutes.</div>`;
+  }
+  const sect = (title, items, cls = "") => items.length
+    ? `<section class="newssect ${cls}"><h3 class="sect">${title}</h3><div class="newsgrid">${items.map(newsCard).join("")}</div></section>` : "";
+  const when = relTime(r.updated_at);
+  const ago = when === "Yesterday" ? "yesterday" : /^[A-Z][a-z]{2} \d/.test(when) ? `on ${when}` : when;
+  const note = r.stale
+    ? `<div class="notice">News sources cannot be reached right now. Showing results last updated ${esc(ago)}.</div>`
+    : ago ? `<div class="small muted newsupdated">Updated ${esc(ago)}</div>` : "";
+  const body = sect(`${icon("star")}Important updates`, r.important || [], "imp")
+    + sect("Health &amp; policy updates", r.updates || [])
+    + sect("Local news &amp; events", r.local || []);
+  return note + (body || `<div class="card empty">No relevant pet care news was found for ${esc(r.area || `ZIP ${r.zip}`)}
+    right now.${r.scope !== "state" ? " Try Statewide for a wider search." : ""}</div>`);
 }
 
 // Home first: it loads ME and PET, which every other tab needs. The tab to restore is read before that, because

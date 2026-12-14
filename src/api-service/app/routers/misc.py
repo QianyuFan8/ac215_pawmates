@@ -5,6 +5,9 @@ import re
 import secrets
 import time
 import xml.etree.ElementTree as ET
+import zlib
+from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qs, quote_plus, urlparse
 
@@ -14,8 +17,8 @@ from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel
 
-from .. import conditions, config, obs
-from ..access import active, current_user
+from .. import conditions, config, db, llm, newsfeed, obs
+from ..access import active, check, current_user
 from ..auth import id_token_headers
 from ..db import J, q
 
@@ -186,33 +189,36 @@ def report_msg(msg_id: int):
     return {"ok": True}
 
 
-# ---------------- newsletter ----------------
+# ---------------- newsletter (Pet Care News) ----------------
+# Retrieval only: which searches to run and how to read the feeds. Choosing what to show (clean-up,
+# Gemini classification, ranking, the no-model fallback) is app/newsfeed.py.
 NEWS_TIMEOUT_S = 5        # per request
-NEWS_BUDGET_S = 18        # total, so a slow network cannot hang the Newsletter tab
-NEWS_TOPICS = ("pet adoption event", "animal shelter", "cats")
+NEWS_BUDGET_S = 18        # all feeds together, so a slow network cannot hang the Newsletter tab
+NEWS_PER_QUERY = 15       # items kept from each search
+NEWS_WORKERS = 4
+# Searches about the requested area: the place is added to each (see news_queries)
+LOCAL_TOPICS = ("animal shelter OR pet adoption",
+                "pet event OR adoption event OR dog park",
+                "veterinarian OR animal hospital OR animal control",
+                "pet ordinance OR dog license OR animal welfare law")
+# Searches that matter wherever they happen: no place is added, the classifier decides the scope
+NATIONAL_TOPICS = ("pet food recall OR cat food recall OR dog food recall",
+                   "pet medication recall OR FDA veterinary drug approval",
+                   "veterinary research study cats OR dogs",
+                   "bird flu cats OR pet disease outbreak")
 
 
-def news_scope(radius: int) -> str:
-    return "town only" if radius <= 5 else "town and surroundings" if radius <= 10 else "town and the whole state"
-
-
-def news_queries(city: str, state_abbr: str, state_name: str, radius: int) -> list[str]:
-    """Google News RSS searches by keyword only: it does not know where an article happened, so a distance
-    cannot be measured. The radius widens the search area instead:
-      <= 5 mi   the town's name must appear ("Boston" in quotes)
-      <= 10 mi  town + state, unquoted (Google also returns nearby places)
-      >  10 mi  the same, plus state-wide searches"""
-    if radius <= 5:
-        return [f'{t} "{city}" {state_abbr}' for t in NEWS_TOPICS]
-    queries = [f"{t} {city} {state_abbr}" for t in NEWS_TOPICS]
-    if radius > 10:
-        queries += [f"{t} {state_name}" for t in NEWS_TOPICS[:2]]
-    return queries
+def news_queries(city: str, state_abbr: str, state_name: str, scope: str) -> list[tuple[str, str]]:
+    """(search, kind) pairs. News feeds search by keyword only and cannot measure distance, so the scope widens
+    the place words instead:  near = the town's name in quotes,  city = town + state (nearby places match too),
+    state = the state's name. A place in the search does not make a result local: the classifier checks."""
+    place = {"near": f'"{city}" {state_abbr}', "city": f"{city} {state_abbr}"}.get(scope, state_name)
+    return [(f"{t} {place}", "local") for t in LOCAL_TOPICS] + [(t, "national") for t in NATIONAL_TOPICS]
 
 
 def merge_news(per_query: list[list[dict]], limit: int = 30) -> list[dict]:
     """Take results from each search in turn (1st of each, then 2nd of each, ...), dropping repeated titles,
-    so every search contributes before the cap - otherwise the first search alone fills all 30 slots."""
+    so every search contributes before the cap - otherwise the first search alone fills every slot."""
     seen, out = set(), []
     for rank in range(max((len(x) for x in per_query), default=0)):
         for results in per_query:
@@ -256,14 +262,15 @@ def _fetch_logo(domain: str) -> tuple[bytes | None, str]:
         return None, ""
 
 
-def _google_items(root, query: str, area: str) -> list[dict]:
+def _google_items(root, query: str, kind: str = "local") -> list[dict]:
     rows = []
-    for it in root.iter("item"):
+    for it in list(root.iter("item"))[:NEWS_PER_QUERY]:
         src = it.find("source")
         domain = news_domain(src.get("url") if src is not None else None)
         rows.append({"title": it.findtext("title"), "link": it.findtext("link"), "published": it.findtext("pubDate"),
-                     "source": it.findtext("source"), "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
-                     "via": "google", "query": query, "area": area})
+                     "source": it.findtext("source"), "description": it.findtext("description"), "domain": domain,
+                     "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                     "via": "google", "query": query, "kind": kind})
     return rows
 
 
@@ -287,14 +294,15 @@ def _bing_article(link: str | None) -> str | None:
     return u if u and urlparse(u).scheme in ("http", "https") and urlparse(u).hostname else None
 
 
-def _bing_items(root, query: str, area: str) -> list[dict]:
+def _bing_items(root, query: str, kind: str = "local") -> list[dict]:
     rows = []
-    for it in root.iter("item"):
+    for it in list(root.iter("item"))[:NEWS_PER_QUERY]:
         article = _bing_article(it.findtext("link"))
         domain = news_domain(article)
         rows.append({"title": it.findtext("title"), "link": article or it.findtext("link"), "published": it.findtext("pubDate"),
-                     "source": _child(it, "Source"), "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
-                     "via": "bing", "query": query, "area": area})
+                     "source": _child(it, "Source"), "description": it.findtext("description"), "domain": domain,
+                     "logo": f"/api/newsletter/logo?domain={domain}" if domain else None,
+                     "via": "bing", "query": query, "kind": kind})
     return rows
 
 
@@ -313,31 +321,48 @@ def _feed(url: str, query: str):
         return None
 
 
-def _fetch_news(zip_code: str, radius: int) -> list[dict]:
+class ZipNotFound(Exception):
+    pass
+
+
+def news_place(zip_code: str) -> dict:
+    """ZIP -> {"city", "state", "state_name"} (zippopotam.us). ZipNotFound for an unknown ZIP."""
+    r = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S)
+    if r.status_code == 404:
+        raise ZipNotFound(zip_code)
+    p = r.json()["places"][0]
+    return {"city": p["place name"], "state": p["state abbreviation"], "state_name": p["state"]}
+
+
+def _run_feeds(url_of, reader, queries: list[tuple[str, str]], deadline: float) -> list[list[dict]]:
+    """Every search in parallel (bounded), each answer read by `reader`; a search that fails or is late is skipped."""
+    def one(qk):
+        query, kind = qk
+        if time.time() > deadline:
+            return []
+        root = _feed(url_of(query), query)
+        return reader(root, query, kind) if root is not None else []
+    with ThreadPoolExecutor(max_workers=NEWS_WORKERS) as pool:
+        return list(pool.map(one, queries))
+
+
+def _google_url(query: str) -> str:
+    return f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en"
+
+
+def _fetch_news(zip_code: str, scope: str = "city") -> tuple[dict, list[dict]]:
+    """(place, raw feed items). Google News first; when its first search fails (it rate-limits by IP, and every
+    other search would wait out the same timeout) Bing News answers the same searches."""
     deadline = time.time() + NEWS_BUDGET_S
-    z = httpx.get(f"https://api.zippopotam.us/us/{zip_code}", timeout=NEWS_TIMEOUT_S).json()
-    place = z["places"][0]
-    city, state = place["place name"], place["state abbreviation"]
-    area = f"{city}, {state}"
-    queries = news_queries(city, state, place["state"], radius)
-    per_query = []
-    for query in queries:
-        if time.time() > deadline:        # keep whatever we already have
-            break
-        root = _feed(f"https://news.google.com/rss/search?q={quote_plus(query)}+when:30d&hl=en-US&gl=US&ceid=US:en", query)
-        if root is None:                  # rate-limited: the next query would wait out the same timeout
-            break
-        per_query.append(_google_items(root, query, area))
-    if not any(per_query):                # Google gave nothing: ask Bing the same searches
-        per_query = []
-        for query in queries:
-            if time.time() > deadline:
-                break
-            root = _feed(BING_NEWS.format(quote_plus(query)), query)
-            if root is not None:
-                per_query.append(_bing_items(root, query, area))
+    place = news_place(zip_code)
+    queries = news_queries(place["city"], place["state"], place["state_name"], scope)
+    first = _feed(_google_url(queries[0][0]), queries[0][0])
+    if first is not None:
+        per_query = [_google_items(first, *queries[0])] + _run_feeds(_google_url, _google_items, queries[1:], deadline)
+    else:
+        per_query = _run_feeds(lambda q_: BING_NEWS.format(quote_plus(q_)), _bing_items, queries, deadline)
         obs.event("news_fallback", source="bing", items=sum(len(x) for x in per_query))
-    return merge_news(per_query)
+    return place, merge_news(per_query, limit=len(queries) * NEWS_PER_QUERY)
 
 
 # ---- the Newsletter's locate button: a point -> its ZIP code ----
@@ -384,24 +409,125 @@ def news_logo(domain: str, user: dict = Me):
     return Response(data, media_type=ctype, headers={"Cache-Control": "private, max-age=604800"})
 
 
-@router.get("/newsletter", tags=["newsletter"])
-def newsletter(zip: str | None = None, radius: int = 10, user: dict = Me):
-    zip_code = zip or user.get("zip_code") or "02115"
+NEWS_TTL_H = {"gemini": 6, "mixed": 2, "rules": 1}     # a model-classified feed is kept longest
+NEWS_STALE_MAX_H = 48     # an expired feed may stand in while sources are down, but never for longer than this
+NEWS_WAIT_S = 30          # how long a request waits for another one that is already building the same feed
+
+
+def _news_profile(pet_id: str | None, user: dict) -> dict | None:
+    """The selected pet's species and condition topics for ranking (the caller must care for the pet)."""
+    if not pet_id:
+        return None
+    check(pet_id, user)
+    pet = q("SELECT species, conditions FROM pets WHERE pet_id=%s", (pet_id,), one=True) or {}
+    codes = conditions.codes_of(pet.get("conditions"))
+    names = {c: (conditions.packs().get(c) or {}).get("condition") for c in codes}
+    return newsfeed.pet_profile(pet.get("species"), codes, {c: n for c, n in names.items() if n})
+
+
+def _cached_feed(zip_code: str, radius: int) -> tuple[dict | None, datetime | None]:
+    """The cached feed when it was built by this version of the pipeline. Older rows (plain lists of unfiltered
+    headlines) are ignored, so they can never reach the page."""
     c = q("SELECT * FROM newsletter_cache WHERE zip_code=%s AND radius_mi=%s", (zip_code, radius), one=True)
-    if c and c["fetched_at"] > datetime.now(timezone.utc) - timedelta(hours=6):
-        return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": True, "items": c["items"]}
-    try:
-        items = _fetch_news(zip_code, radius)
-    except Exception as e:  # offline / API down -> fallback file
-        import json
-        import os
-        fp = os.path.join(config.DATA_DIR, "newsletter_fallback.json")
-        items = json.load(open(fp)) if os.path.exists(fp) else []
-        return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "fallback": True,
-                "error": str(e), "items": items}
-    obs.event("newsletter", zip=zip_code, radius=radius, items=len(items))
-    if items:   # never cache an empty result for 6 hours: it is usually a failed fetch, not a quiet news month
+    if c and isinstance(c["items"], dict) and c["items"].get("v") == newsfeed.CACHE_VERSION:
+        return c["items"], c["fetched_at"]
+    return None, None
+
+
+def _fresh(feed: dict | None, at: datetime | None) -> bool:
+    return bool(feed) and at > datetime.now(timezone.utc) - timedelta(hours=NEWS_TTL_H.get(feed.get("classified_by"), 1))
+
+
+def _usable_stale(feed: dict | None, at: datetime | None) -> bool:
+    return bool(feed) and at > datetime.now(timezone.utc) - timedelta(hours=NEWS_STALE_MAX_H)
+
+
+@contextmanager
+def _refresh_lock(zip_code: str, radius: int):
+    """Single flight across requests and API replicas: a Postgres advisory lock per ZIP and area, so concurrent
+    cold requests classify once. Yields True for the request that holds it."""
+    key = zlib.crc32(f"newsletter:{zip_code}:{radius}".encode())
+    with db.pool().connection() as conn:
+        got = conn.execute("SELECT pg_try_advisory_lock(%s) AS ok", (key,)).fetchone()["ok"]
+        try:
+            yield got
+        finally:
+            if got:
+                conn.execute("SELECT pg_advisory_unlock(%s)", (key,))
+
+
+def _unavailable(scope: str, area: str | None = None) -> dict:
+    return {"v": newsfeed.CACHE_VERSION, "status": "unavailable", "area": area, "scope": scope, "articles": [],
+            "counts": {}, "classified_by": None}
+
+
+def news_feed(zip_code: str, scope: str) -> tuple[dict, datetime | None, bool, bool]:
+    """(feed, updated_at, cached, stale). Prefers, in order: a fresh cached feed; a new feed; an expired cached
+    feed (at most NEWS_STALE_MAX_H old) when the sources or the classifier are unavailable; an "unavailable"
+    feed. Never a list of unscreened headlines. Only one request at a time builds a given feed."""
+    radius = newsfeed.SCOPES[scope]
+    cached, at = _cached_feed(zip_code, radius)
+    if _fresh(cached, at):
+        return cached, at, True, False
+    with _refresh_lock(zip_code, radius) as mine:
+        if not mine:                       # another request is building this feed: wait for its result
+            deadline = time.time() + NEWS_WAIT_S
+            while time.time() < deadline:
+                time.sleep(0.5)
+                newer, newer_at = _cached_feed(zip_code, radius)
+                if newer and (at is None or newer_at > at):
+                    return newer, newer_at, True, False
+            return (cached, at, True, True) if _usable_stale(cached, at) else (_unavailable(scope), None, False, False)
+        cached, at = _cached_feed(zip_code, radius)      # it may have been built while this one waited
+        if _fresh(cached, at):
+            return cached, at, True, False
+        try:
+            place, raw = _fetch_news(zip_code, scope)
+        except ZipNotFound:
+            raise HTTPException(404, "We could not find that ZIP code.")
+        except Exception as e:             # the ZIP service is down: nothing can be searched
+            obs.event("newsletter_failed", logging.WARNING, zip=zip_code, error=f"{type(e).__name__}: {str(e)[:150]}")
+            raw, place = [], None
+        if not raw:                        # every feed failed: a recent older feed, or say so
+            if _usable_stale(cached, at):
+                return cached, at, True, True
+            return _unavailable(scope, f"{place['city']}, {place['state']}" if place else None), None, False, False
+        feed = newsfeed.run(raw, place, scope)
+        obs.event("newsletter", zip=zip_code, scope=scope, by=feed["classified_by"],
+                  **{k: v for k, v in feed["counts"].items() if isinstance(v, int)}, **feed.get("usage", {}))
+        if feed["classified_by"] == "rules" and llm.available() and _usable_stale(cached, at) \
+                and cached.get("classified_by") != "rules":
+            return cached, at, True, True  # the classifier failed: its earlier answer beats the keyword fallback
         q("""INSERT INTO newsletter_cache(zip_code, radius_mi, items) VALUES (%s,%s,%s)
              ON CONFLICT (zip_code, radius_mi) DO UPDATE SET items=EXCLUDED.items, fetched_at=now()""",
-          (zip_code, radius, J(items)))
-    return {"zip": zip_code, "radius": radius, "scope": news_scope(radius), "cached": False, "items": items}
+          (zip_code, radius, J(feed)))
+        return feed, datetime.now(timezone.utc), False, False
+
+
+PUBLIC_FIELDS = ("title", "link", "source", "published", "snippet", "logo", "category", "category_label", "section",
+                 "geography", "geo_label", "species", "conditions", "important", "important_reason",
+                 "relevance_label", "classified_by")
+
+
+@router.get("/newsletter", tags=["newsletter"])
+def newsletter(zip: str | None = None, radius: int = 10, scope: str | None = None, pet_id: str | None = None,
+               user: dict = Me):
+    """Pet Care News for a ZIP code: important updates, health & policy updates, local news and events.
+    `scope` is near / city / state (older clients send radius 5 / 10 / 25). `pet_id`, when given, ranks the
+    feed for that pet (species, conditions); it is applied after the shared cache and never stored."""
+    zip_code = zip or user.get("zip_code") or "02115"
+    if not re.fullmatch(r"\d{5}", zip_code):
+        raise HTTPException(422, "Enter a 5-digit ZIP code.")
+    sc = newsfeed.scope_of(radius, scope)
+    profile = _news_profile(pet_id, user)
+    feed, updated_at, cached, stale = news_feed(zip_code, sc)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=newsfeed.MAX_AGE_DAYS)     # a stale feed ages too
+    current = [a for a in feed["articles"] if (d := newsfeed.parse_date(a.get("published"))) is None or d >= cutoff]
+    parts = newsfeed.sections(newsfeed.personalize(current, profile), profile)
+    parts = {k: [{f: a.get(f) for f in PUBLIC_FIELDS} for a in v] for k, v in parts.items()}
+    counts = feed.get("counts") or {}
+    return {"zip": zip_code, "scope": sc, "scope_label": newsfeed.SCOPE_LABELS[sc], "radius": newsfeed.SCOPES[sc],
+            "area": feed.get("area"), "status": feed.get("status", "ok"), "cached": cached, "stale": stale,
+            "updated_at": updated_at.isoformat() if updated_at else None, "classified_by": feed.get("classified_by"),
+            "counts": {k: counts[k] for k in ("candidates", "accepted", "rejected") if k in counts},
+            **parts, "items": parts["important"] + parts["updates"] + parts["local"]}

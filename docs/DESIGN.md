@@ -118,6 +118,16 @@ flowchart LR
 
 The RAG data evaluation workflow does not directly publish to production. The production vector index is packaged in the ChromaDB image. The classifier release workflow is separate from the optional Vertex AI training pipeline; CI approves and publishes versioned artifacts before the GKE rollout. See [PIPELINE.md](../PIPELINE.md).
 
+### Pet Care News (Newsletter)
+
+1. **Retrieve.** For a ZIP code and search area (Near me, City & nearby, Statewide), the API runs eight bounded searches in parallel on Google News RSS, falling back to Bing News RSS when Google refuses. Four searches name the area (shelters and adoption, pet events, veterinary services, local pet rules); four do not (food and medication recalls, veterinary research, disease outbreaks). Only feed metadata is used: article pages are never fetched.
+2. **Prefilter.** Items older than 45 days, near-duplicate stories and unmistakable false positives (obituaries, "dead cat bounce") are dropped; at most 60 candidates continue.
+3. **Classify.** Gemini screens the candidates in at most three parallel batches of 20 (25 s each, minimal reasoning) and returns a structured verdict per article: pet relevance, species, conditions, category, geography, significance and whether the metadata is sufficient. Headlines are passed as untrusted data, verdicts are validated against a fixed schema, and anything malformed is rejected. No pet or user information is sent.
+4. **Accept and rank.** Deterministic rules keep pet-related, sufficiently supported stories from identifiable outlets in the right place: local categories must be local (or statewide for Statewide); national recalls, research and alerts are kept and labelled with their scope. Ranking combines category, geography, recency, source credibility and significance. At most three important updates are highlighted; they need high significance, a factual reason and an identifiable official or established source.
+5. **Cache.** The pet-independent result is cached in `newsletter_cache` per ZIP and area (6 h for a Gemini-classified feed, 1 h for the keyword fallback); the stored value is versioned so rows from older code are ignored. A Postgres advisory lock lets only one request build a given feed; concurrent requests wait for it.
+6. **Personalize per request.** The selected pet's species and conditions re-rank the cached feed and choose the important updates: urgent recalls and safety alerts that apply to the pet first, then updates about its conditions. Personal results are never cached.
+7. **Degrade.** If Gemini fails, an earlier classified feed (at most 48 h old) is preferred, otherwise a conservative keyword fallback shows at most eight clearly pet-related, located items. If every source fails, the page says the news is unavailable rather than showing unscreened headlines. The page always states when the feed was last updated.
+
 ## 5. Sequence diagrams
 
 ### 5.1 Record a voice note
@@ -337,7 +347,7 @@ with `reply_to` set to this `message_id`.
 | POST       | `/api/groups/{group_id}/join` and `/leave`                           | signed in                 |                                                                                   | membership                                                                                                        |
 | GET / POST | `/api/groups/{group_id}/messages`                                      | GET: none (known issue, see [BACKLOG](BACKLOG.md)); POST: member | `{"body": "..."}`                                                               | messages                                                                                                          |
 | POST       | `/api/groups/messages/{msg_id}/report`                                 | none (known issue)        |                                                                                   | flags a message                                                                                                   |
-| GET        | `/api/newsletter?zip=02115&radius=25`                                  | signed in                 |                                                                                   | local pet news from Google News RSS, or Bing News RSS when Google answers nothing (it rate-limits by IP); `logo` per item |
+| GET        | `/api/newsletter?zip=02115&scope=city&pet_id=<id>`                     | signed in (pet: viewer)   |                                                                                   | Pet Care News (see [data flow](#pet-care-news-newsletter)): `{"area", "status": "ok"/"unavailable", "updated_at", "stale", "important", "updates", "local", "items"}`; `scope` near / city / state (`radius` 5 / 10 / 25 still accepted); 404 for an unknown ZIP, 422 for a malformed one |
 | GET        | `/api/newsletter/logo?domain=cbsnews.com`                              | signed in                 |                                                                                   | the publisher's logo (>= 32 px), cached 7 days; 404 when none, 422 for anything that is not a domain name         |
 | GET        | `/api/geo/zip?lat=42.36&lon=-71.06`                                    | signed in                 |                                                                                   | `{"zip": "02108"}` (Census ZCTA; the point is rounded to ~1 km, not stored); 404 outside US ZIPs, 502 if down      |
 
@@ -370,6 +380,7 @@ The historical evaluation and model artifacts remain in [FINAL_EVALUATION.md](..
 | Separate RAG service | Isolate retrieval dependencies and model behavior from record processing. |
 | Rules plus approved classifier | Keep rule refusals as a safety floor while detecting additional restricted requests. |
 | Hybrid retrieval and sufficiency checks | Combine keyword and semantic matches and avoid unsupported answers where possible. |
+| Screened news, shared cache, per-request ranking | Gemini judges relevance and place from metadata once per ZIP and area; pet-specific ranking stays out of the shared cache. |
 | Offline fallbacks | Local development and testing without cloud credentials; degraded answer quality is a known limitation. |
 | GKE and managed database | Container orchestration and rolling releases while maintaining durable relational state outside pods. |
 | Deliberate schema migrations | Prevent incompatible rollouts and avoid unreviewed database changes. |
