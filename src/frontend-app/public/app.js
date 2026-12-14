@@ -6,7 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded } = BP;
+        eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -281,15 +281,20 @@ async function loadMe() {
   $("#whoami").textContent = ME.user.display_name;
   // wide screens: who is signed in, at the foot of the sidebar (above Settings, where it can be changed)
   $("#navwho").innerHTML = `${avatar(ME.user.display_name, "sm")}<span class="nw"><b>${esc(ME.user.display_name)}</b><span>Signed in</span></span>`;
+  const userSelect = $("#usersel");
   // the switcher: anyone in demo mode; under real sign-in only while signed in as a demo caregiver
-  if ((ME.auth_mode === "demo" || (ME.demo_login && ME.user.is_demo)) && !$("#usersel").options.length) {
+  if ((ME.auth_mode === "demo" || (ME.demo_login && ME.user.is_demo)) && !userSelect.options.length) {
     try {
-      const us = await api("/api/demo/users");
-      $("#usersel").innerHTML = us.map((u) => `<option value="${esc(u.user_id)}" ${u.user_id === ME.user.user_id ? "selected" : ""}>${esc(u.display_name)}</option>`).join("");
-      $("#usersel").classList.remove("hidden");
+      const choices = featuredDemo(await api("/api/demo/users"));
+      if (choices.length) {
+        const currentListed = choices.some((u) => u.user_id === ME.user.user_id);
+        const placeholder = currentListed ? "" : '<option value="" selected disabled hidden>Switch demo account</option>';
+        userSelect.innerHTML = placeholder + choices.map((u) => `<option value="${esc(u.user_id)}" ${u.user_id === ME.user.user_id ? "selected" : ""}>${esc(u.display_name)}</option>`).join("");
+        userSelect.classList.remove("hidden");
+      }
     } catch { /* no switcher, the default user stays */ }
   }
-  $("#whoami").classList.toggle("hidden", !!$("#usersel").options.length);
+  $("#whoami").classList.toggle("hidden", userSelect.value === ME.user.user_id);
   applyRole();
 }
 // Record's switcher shows the current pet the way Home does: avatar, name, chevron
@@ -364,11 +369,8 @@ async function showLogin() {
   }
   if (cfg.demo_login) {
     try {
-      const users = await api("/api/demo/users");
-      // Offer one owner, one editor and one viewer at sign-in. Settings lists all demo caregivers.
-      const featuredIds = ["u_rita", "u_dan", "u_mia"];
-      const featured = featuredIds.map((id) => users.find((user) => user.user_id === id)).filter(Boolean);
-      const choices = featured.length ? featured : users.slice(0, featuredIds.length);
+      // one owner, one editor and one viewer (lib.js featuredDemo), the same three as Settings' switcher
+      const choices = featuredDemo(await api("/api/demo/users"));
       if (!choices.length) return;
       $("#demousers").innerHTML = choices.map((u) => `<button class="ghost" data-demo="${esc(u.user_id)}">${esc(u.display_name)}
         <span class="small">(${u.pets} pet${u.pets === 1 ? "" : "s"})</span></button>`).join("");
@@ -932,8 +934,8 @@ async function loadPending() {
     if (!PET) { $("#pending").innerHTML = `<div class="card empty">Add a pet or join one on Home to start recording.</div>`; return; }
     if (!$("#pending").children.length) $("#pending").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
     const ps = await api(P("/pending"));
-    // mine first: what this caregiver can act on, then what is waiting for someone else
-    ps.sort((a, b) => b.can_resolve - a.can_resolve);
+    // Show photo evidence first, then put actionable items first within each group.
+    ps.sort((a, b) => Number(Boolean(b.photos?.length)) - Number(Boolean(a.photos?.length)) || b.can_resolve - a.can_resolve);
     const edit = can("editor");
     $("#pending").innerHTML = ps.map((p) => {
       const title = candTitle(p.candidate) || humanize(p.kind);

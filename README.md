@@ -32,7 +32,7 @@ The web app opens on a sign-in page with two ways in:
 * **Sign in with Google** creates your own account with no pets. Add a pet, or join one with a code from its
   owner.
 * **Try the demo** offers Rita (owner of Mimi and Pepper), Dan (editor for Pepper), and Mia (viewer for Bramble).
-  After signing in, open Settings to switch to any demo caregiver. Demo data is shared with every visitor.
+  After signing in, Settings offers the same three accounts. Demo data is shared with every visitor.
 
 See the [privacy policy](https://betterpaws.duckdns.org/privacy.html) and
 [terms of service](https://betterpaws.duckdns.org/terms.html).

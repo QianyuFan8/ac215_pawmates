@@ -17,7 +17,10 @@ test("home shows the pet and its care team; settings has the demo caregiver swit
   await expect(page.locator("#profile")).toContainText("Signed in as");
   await expect(page.locator("#carers .li").first()).toBeVisible();
   await settingsButton(page).click();
-  await expect(page.locator("#usersel")).toBeVisible();                   // demo caregiver switcher
+  const caregiver = page.locator("#usersel");
+  await expect(caregiver).toBeVisible();
+  await expect(caregiver.locator("option")).toHaveText(["Rita", "Dan", "Mia"]);
+  await expect(caregiver).toHaveValue("u_rita");
 });
 
 test("manage access sheet lists the caregivers and the role legend", async ({ page }) => {
@@ -61,6 +64,19 @@ test("attach a photo to a typed note: staged, sent with it, shown in the bubble 
   await expect(page.locator("#staged")).toBeHidden();                                  // cleared once sent
   await page.locator("#agentout .bubble.me .thumb").click();
   await expect(page.locator("#lightbox img")).toBeVisible();                           // full size
+});
+
+test("a pending note with a photo appears before older text-only notes", async ({ page }) => {
+  const note = { kind: "confirm", can_resolve: true, author: "Rita", options: ["confirm", "discard"] };
+  await page.route("**/api/pets/p_mimi/pending", (route) => route.fulfill({ json: [
+    { ...note, pending_id: 1, message_id: "m_text", transcript: "Text-only note", photos: [] },
+    { ...note, pending_id: 2, message_id: "m_photo", transcript: "Photo of dinner", photos: ["img_dinner"] },
+  ] }));
+
+  await openTab(page, "record");
+  const cards = page.locator("#pending .pend");
+  await expect(cards.locator(".quote")).toHaveText([/Photo of dinner/, /Text-only note/]);
+  await expect(cards.first().locator("[data-photo]")).toHaveAttribute("data-photo", "img_dinner");
 });
 
 test("a pet without a profile photo gets a generated avatar; editors see the camera badge", async ({ page }) => {

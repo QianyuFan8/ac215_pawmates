@@ -18,7 +18,7 @@ const PET_KEY = "betterpaws.pet";   // app.js remembers the open pet here
 let n = 0;
 const mark = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
 
-/** Demo caregivers by display name -> user_id (the same list the switcher offers). */
+/** Seeded demo caregivers by display name -> user_id. */
 async function demoUsers(page) {
   const us = await (await page.request.get("/api/demo/users")).json();
   return Object.fromEntries(us.map((u) => [u.display_name, u.user_id]));
@@ -32,7 +32,7 @@ async function apiAs(page, userId, method, path, data) {
 }
 
 /**
- * A fresh pet owned by Rita, shared with the given caregivers: { Dan: "editor", Sam: "viewer" }.
+ * A fresh pet owned by Rita, shared with the given caregivers: { Dan: "editor", Mia: "viewer" }.
  * Uses the real invite flow: Rita creates a code, the caregiver accepts it.
  */
 async function newPet(page, share = {}) {
@@ -283,13 +283,13 @@ test("a note with nothing to record says so instead of looking saved", async ({ 
 
 // ------------------------------------------------------------------ 8: permissions
 test("a viewer can read but not record, and the API refuses a direct write", async ({ page }) => {
-  const pet = await newPet(page, { Sam: "viewer" });
+  const pet = await newPet(page, { Mia: "viewer" });
   // one confirmed record for the viewer to read, written by the owner
   const r = await apiAs(page, pet.users.Rita, "POST", `/pets/${pet.pet_id}/observations/text`,
     { text: "She ate half of her dinner." });
   for (const it of r.items) await apiAs(page, pet.users.Rita, "POST", `/pets/${pet.pet_id}/pending/${it.pending_id}`, { choice: "confirm" });
 
-  await signInAs(page, "Sam");
+  await signInAs(page, "Mia");
   await openPet(page, pet);
 
   // can read
@@ -304,7 +304,7 @@ test("a viewer can read but not record, and the API refuses a direct write", asy
   await expect(page.locator("#readonly")).toContainText(/viewer|not add/i);
 
   // the backend refuses the same write the app would send, made with the viewer's own session (page.request
-  // shares the page's cookies, so this is Sam, not the default demo user)
+  // shares the page's cookies and sends the write as Mia)
   const text = `viewer should not be able to write ${mark()}`;
   const res = await page.request.post(`/api/pets/${pet.pet_id}/observations/text`, { data: { text } });
   expect(res.status()).toBe(403);

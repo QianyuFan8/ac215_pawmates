@@ -399,3 +399,22 @@ describe("nothingRecorded: a processed note with nothing to record is called out
     assert.equal(BP.nothingRecorded(null), false);
   });
 });
+
+describe("featuredDemo: the three demo caregivers offered at sign-in and in Settings", () => {
+  const users = ["u_ana", "u_bea", "u_dan", "u_kenji", "u_leo", "u_mia", "u_omar", "u_rita", "u_sam"]
+    .map((id) => ({ user_id: id, display_name: id.slice(2) }));
+  const ids = (list) => list.map((u) => u.user_id);
+  test("Rita (owner), Dan (editor), Mia (viewer), in that order", () => {
+    assert.deepEqual(ids(BP.featuredDemo(users)), ["u_rita", "u_dan", "u_mia"]);
+  });
+  test("a partial seed offers only the featured caregivers it has", () => {
+    const partial = users.filter((u) => u.user_id !== "u_mia");
+    assert.deepEqual(ids(BP.featuredDemo(partial)), ["u_rita", "u_dan"]);
+  });
+  test("a deployment without those three offers its first three; nothing for no users", () => {
+    const other = [{ user_id: "u_x" }, { user_id: "u_y" }, { user_id: "u_z" }, { user_id: "u_w" }];
+    assert.deepEqual(ids(BP.featuredDemo(other)), ["u_x", "u_y", "u_z"]);
+    assert.deepEqual(BP.featuredDemo([]), []);
+    assert.deepEqual(BP.featuredDemo(undefined), []);
+  });
+});

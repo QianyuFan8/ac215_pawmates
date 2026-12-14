@@ -104,6 +104,14 @@ const BP = (() => {
   // "sub_q_fluids" -> "Sub q fluids"
   const humanize = (s) => { const t = String(s ?? "").replace(/[_.]+/g, " ").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
 
+  // ---------- demo caregivers ----------
+  // Sign-in and Settings offer the same demo caregivers: one owner, one editor and one viewer.
+  const DEMO_FEATURED = ["u_rita", "u_dan", "u_mia"];
+  const featuredDemo = (users = []) => {
+    const picked = DEMO_FEATURED.map((id) => users.find((u) => u.user_id === id)).filter(Boolean);
+    return picked.length ? picked : users.slice(0, DEMO_FEATURED.length);
+  };
+
   // ---------- newsletter ----------
   // The icon a news card falls back to when its publisher has no logo: what the headline is about.
   // Checked in this order, so "Cat adoption event" is an event and "Dog up for adoption" a dog.
@@ -286,7 +294,8 @@ const BP = (() => {
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded };
+           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded,
+           featuredDemo };
 })();
 
 if (typeof module !== "undefined") module.exports = BP;
