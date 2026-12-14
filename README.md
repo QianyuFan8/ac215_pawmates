@@ -23,32 +23,41 @@ The public application is hosted on Google Kubernetes Engine (GKE Autopilot). Sc
 
 BetterPaws supports care coordination and general information. It is not a diagnostic tool or a replacement for a veterinarian.
 
+
 ## Application showcase
 
 ### Desktop
 
-![BetterPaws public landing page with demo and Google sign-in](docs/screenshots/final/desktop_landing.png)
+| Public landing page | Shared care dashboard |
+|:---:|:---:|
+| <img src="docs/screenshots/final/desktop_landing.png" width="100%" alt="Public landing page"> | <img src="docs/screenshots/final/desktop_home.png" width="100%" alt="Shared care dashboard"> |
+| **Record & Confirm** | **Visit report** |
+| <img src="docs/screenshots/final/desktop_record.png" width="100%" alt="Recording and saved records"> | <img src="docs/screenshots/final/desktop_report.png" width="100%" alt="Visit report"> |
+| **Ask BetterPaws** | **Support groups** |
+| <img src="docs/screenshots/final/desktop_ask.png" width="100%" alt="AI assistant"> | <img src="docs/screenshots/final/desktop_groups.png" width="100%" alt="Support groups"> |
 
-| Shared care dashboard | Record & Confirm |
-|---|---|
-| ![Pet profile and care team](docs/screenshots/final/desktop_home.png) | ![Recording, pending confirmations and saved health records](docs/screenshots/final/desktop_record.png) |
+### Mobile
 
-| Visit report | Ask BetterPaws |
-|---|---|
-| ![Generated visit report with numbered caregiver evidence](docs/screenshots/final/desktop_report.png) | ![Care question answered with sources](docs/screenshots/final/desktop_ask.png) |
-
-![Group discovery and joined group discussions](docs/screenshots/final/desktop_groups.png)
-
-### Mobile and tablet
-
-<p>
-<img src="docs/screenshots/final/mobile_home.png" width="23%" alt="Mobile Home dashboard">
-<img src="docs/screenshots/final/mobile_record.png" width="23%" alt="Mobile Record and Confirm">
-<img src="docs/screenshots/final/mobile_report.png" width="23%" alt="Mobile report with evidence citations">
-<img src="docs/screenshots/final/mobile_ask.png" width="23%" alt="Mobile Ask assistant">
+<p align="center">
+  <img src="docs/screenshots/final/mobile_home.png" width="23%" alt="Mobile Home">
+  <img src="docs/screenshots/final/mobile_record.png" width="23%" alt="Mobile Record">
+  <img src="docs/screenshots/final/mobile_report.png" width="23%" alt="Mobile Report">
+  <img src="docs/screenshots/final/mobile_ask.png" width="23%" alt="Mobile Ask">
 </p>
 
-![Tablet layout with compact navigation](docs/screenshots/final/tablet_record.png)
+<p align="center">
+  <em>Home · Record & Confirm · Visit Report · Ask BetterPaws</em>
+</p>
+
+### Tablet
+
+<p align="center">
+  <img src="docs/screenshots/final/tablet_record.png" width="40%" alt="Tablet recording workspace">
+</p>
+
+<p align="center">
+  <em>Adaptive tablet layout with compact navigation</em>
+</p>
 
 The frontend shares one set of components, handlers and application state across screen sizes. Phones use bottom navigation (under 768 px); tablets use a compact navigation rail (768–1023 px); desktops use a labelled sidebar (1024 px and above). Wider layouts expose related information side by side, and resizing or refreshing preserves the current page and session. Signing in, or switching to another demo caregiver, always opens Home with that caregiver's own first pet, so no screen, pet, conversation or typed text carries over between accounts. On desktop, Record shows saved records in a column to the right of the recorder and pending confirmations, and Groups places discovery (search, recommended and other groups) on the left with your groups and the open discussion on the right. Phones and tablets keep a single column: saved records open from **Saved records** as a panel, and on phones a discussion opens below the group list.
 
