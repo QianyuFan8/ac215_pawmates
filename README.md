@@ -31,9 +31,8 @@ printed small or partly covered.
 The web app opens on a sign-in page with two ways in:
 * **Sign in with Google** creates your own account with no pets. Add a pet, or join one with a code from its
   owner.
-* **Try the demo** signs you in as one of the seeded caregivers. Rita owns Mimi and Pepper; Dan edits Pepper;
-  Leo owns Bramble, which Ana edits and Mia views; Kenji owns Juniper, which Omar views. Demo data is shared
-  with every visitor.
+* **Try the demo** offers Rita (owner of Mimi and Pepper), Dan (editor for Pepper), and Mia (viewer for Bramble).
+  After signing in, open Settings to switch to any demo caregiver. Demo data is shared with every visitor.
 
 See the [privacy policy](https://betterpaws.duckdns.org/privacy.html) and
 [terms of service](https://betterpaws.duckdns.org/terms.html).

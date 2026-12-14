@@ -344,8 +344,13 @@ async function showLogin() {
   }
   if (cfg.demo_login) {
     try {
-      const us = await api("/api/demo/users");
-      $("#demousers").innerHTML = us.map((u) => `<button class="ghost" data-demo="${esc(u.user_id)}">${esc(u.display_name)}
+      const users = await api("/api/demo/users");
+      // Offer one owner, one editor and one viewer at sign-in. Settings lists all demo caregivers.
+      const featuredIds = ["u_rita", "u_dan", "u_mia"];
+      const featured = featuredIds.map((id) => users.find((user) => user.user_id === id)).filter(Boolean);
+      const choices = featured.length ? featured : users.slice(0, featuredIds.length);
+      if (!choices.length) return;
+      $("#demousers").innerHTML = choices.map((u) => `<button class="ghost" data-demo="${esc(u.user_id)}">${esc(u.display_name)}
         <span class="small">(${u.pets} pet${u.pets === 1 ? "" : "s"})</span></button>`).join("");
       $$("[data-demo]").forEach((b) => b.onclick = () => busy(b, "Signing in", async () => {
         try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: b.dataset.demo }) }); location.reload(); }
