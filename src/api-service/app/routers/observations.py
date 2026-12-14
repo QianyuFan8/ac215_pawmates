@@ -208,7 +208,9 @@ def list_pending(acc: PetAccess = viewer):
                         WHERE a.user_id = ANY(p.assignees)) AS assignee_names
                 FROM pending_actions p JOIN messages m USING (message_id) JOIN users u ON u.user_id = m.user_id
                 WHERE p.pet_id=%s AND p.state='open' ORDER BY p.pending_id""", (acc.pet_id,))
+    photos_by_message = photos.by_message([r["message_id"] for r in rows])
     for r in rows:
+        r["photos"] = [photo["image_id"] for photo in photos_by_message.get(r["message_id"], [])]
         r["can_resolve"] = can_resolve(acc, r, r["author_id"])
     return rows
 

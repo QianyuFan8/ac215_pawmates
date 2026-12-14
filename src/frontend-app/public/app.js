@@ -923,6 +923,7 @@ async function loadPending() {
         <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span class="title">${esc(title)}</span>
           <span class="pill warn">${p.kind === "clarify" ? "Needs an answer" : "Awaiting confirmation"}</span></div>
         <div class="quote"><b>${esc(p.author)}</b>: "${esc(p.transcript)}"</div>
+        ${thumbs(p.photos)}
         ${p.question ? `<div>${esc(p.question)}</div>` : p.candidate ? `<div>${attrs(p.candidate.attributes)}</div>` : ""}
         ${p.can_resolve || fix ? `<div class="actions">${actions}${fix}</div>` : ""}
         ${p.can_resolve ? "" : `<div class="small muted" style="margin-top:6px">Waiting for ${esc(p.assignee_names?.join(" or ") || (p.author_id === ME.user.user_id ? "the owner" : p.author))}.</div>`}

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app import config, images, photos, report
+from app.access import PetAccess
 from app.main import app
 from app.routers import observations, pets
 
@@ -194,6 +195,20 @@ def test_text_note_attaches_its_photos(client, db, monkeypatch):
     assert client.delete(f"/api/pets/p_mimi/photos/{ids[0]}").status_code == 409
     again = client.post("/api/pets/p_mimi/observations/text", json={"text": "again", "photo_ids": ids[:1]})
     assert again.status_code == 422
+
+
+def test_pending_returns_only_photos_attached_to_each_note(db, monkeypatch):
+    attached = photos.store("p_mimi", "u_rita", jpeg(800, 600))["image_id"]
+    photos.store("p_mimi", "u_rita", jpeg(800, 600))  # Remains staged.
+    photos.attach("m1", "p_mimi", "u_rita", [attached])
+    monkeypatch.setattr(observations, "q", lambda *args: [
+        {"message_id": "m1", "author_id": "u_rita"},
+        {"message_id": "m2", "author_id": "u_rita"},
+    ])
+
+    rows = observations.list_pending(PetAccess("p_mimi", {"user_id": "u_rita"}, "owner"))
+
+    assert [row["photos"] for row in rows] == [[attached], []]
 
 
 def test_someone_elses_staged_photo_cannot_be_attached(client, db, monkeypatch):
