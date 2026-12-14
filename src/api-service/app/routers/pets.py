@@ -140,12 +140,15 @@ def create_pet(body: PetIn, user: dict = Me):
 def pet(acc: PetAccess = viewer):
     p = q("SELECT * FROM pets WHERE pet_id=%s", (acc.pet_id,), one=True)
     b = q("SELECT * FROM baseline_measurements WHERE pet_id=%s ORDER BY measured_on", (acc.pet_id,))
-    return {"pet": p, "baselines": b, "role": acc.role, "relation": acc.relation, "caregivers": _caregivers(acc.pet_id)}
+    return {"pet": p, "baselines": b, "role": acc.role, "relation": acc.relation, "caregivers": _caregivers(acc.pet_id),
+            "protected": demo.protected_pet(acc.pet_id)}
 
 
 @router.patch("/pets/{pet_id}", tags=["pets"])
 def update_pet(body: PetPatch, acc: PetAccess = owner):
     """The owner edits the pet's details: name, breed, sex, birth date, conditions and the vet's care plan."""
+    if demo.protected_pet(acc.pet_id):
+        demo.refuse("the pet's details")
     sent = body.model_fields_set
     if "name" in sent and not (body.name or "").strip():
         raise HTTPException(422, "a pet needs a name")
@@ -177,6 +180,8 @@ def update_pet(body: PetPatch, acc: PetAccess = owner):
 @router.post("/pets/{pet_id}/photo", tags=["pets"])
 async def set_pet_photo(file: UploadFile = File(...), acc: PetAccess = editor):
     """The pet's profile photo (square-cropped). Uploading again replaces it; earlier ones stay stored."""
+    if demo.protected_pet(acc.pet_id):
+        demo.refuse("the pet's photo")
     row = photos.store(acc.pet_id, acc.user_id, await file.read(), kind="profile")
     q("UPDATE pets SET photo_id=%s WHERE pet_id=%s", (row["image_id"], acc.pet_id))
     obs.event("photo_upload", kind="profile", has_capture_time=bool(row["captured_at"]))
@@ -186,18 +191,22 @@ async def set_pet_photo(file: UploadFile = File(...), acc: PetAccess = editor):
 @router.delete("/pets/{pet_id}/photo", tags=["pets"], status_code=204)
 def clear_pet_photo(acc: PetAccess = editor):
     """Back to the generated avatar (the app draws it from the pet's name and species)."""
+    if demo.protected_pet(acc.pet_id):
+        demo.refuse("the pet's photo")
     q("UPDATE pets SET photo_id=NULL WHERE pet_id=%s", (acc.pet_id,))
     return Response(status_code=204)
 
 
 # ---------------- caregivers ----------------
 def _caregivers(pet_id: str) -> list[dict]:
+    """Active caregivers; `protected` marks the seeded members of a shared demo household (app/demo.py)."""
+    locked = set(demo.seeded().get(pet_id, {})) if demo.protected_pet(pet_id) else set()
     rows = q("""SELECT c.user_id, u.display_name, c.role, c.relation, c.valid_until, c.created_at,
                         (c.valid_until IS NOT NULL AND c.valid_until <= now()) AS expired
                  FROM pet_caregivers c JOIN users u USING (user_id)
                  WHERE c.pet_id=%s AND c.status='active'
                  ORDER BY (c.role='owner') DESC, (c.role='editor') DESC, u.display_name""", (pet_id,))
-    return [{**row, "shared_demo": row["user_id"] in demo.USER_IDS} for row in rows]
+    return [{**row, "shared_demo": row["user_id"] in demo.USER_IDS, "protected": row["user_id"] in locked} for row in rows]
 
 
 @router.get("/pets/{pet_id}/caregivers", tags=["caregivers"])
@@ -221,6 +230,8 @@ def update_caregiver(user_id: str, body: CaregiverPatch, acc: PetAccess = owner)
         raise HTTPException(404, "not a caregiver of this pet")
     if cur["role"] == "owner":
         raise HTTPException(400, "the owner's own access cannot be changed")
+    if demo.protected_member(acc.pet_id, user_id):
+        demo.refuse("this caregiver's access")
     sets, args = [], []
     if body.role is not None:
         if body.role not in ("editor", "viewer"):
@@ -249,6 +260,8 @@ def remove_caregiver(user_id: str, acc: PetAccess = viewer):
         raise HTTPException(404, "not a caregiver of this pet")
     if cur["role"] == "owner":
         raise HTTPException(400, "the owner cannot be removed")
+    if demo.protected_member(acc.pet_id, user_id):
+        demo.refuse("its care team")
     # revoked, not deleted: their notes stay in the record with their name on them
     q("UPDATE pet_caregivers SET status='revoked' WHERE pet_id=%s AND user_id=%s", (acc.pet_id, user_id))
     obs.event("caregiver_remove", pet_id=acc.pet_id, self_leave=user_id == acc.user_id)

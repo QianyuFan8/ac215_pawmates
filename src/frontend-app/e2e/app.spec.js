@@ -167,10 +167,20 @@ test("a pending note shows when the caregiver submitted it", async ({ page }) =>
   await expect(card).not.toContainText("this morning");
 });
 
-test("a pet without a profile photo gets a generated avatar; editors see the camera badge", async ({ page }) => {
-  const av = page.locator("#profile .av.pet").first();
-  await expect(av).toBeVisible();
-  await expect(page.locator("#petphotobtn .cam")).toBeVisible();                      // Rita owns Mimi
+test("a seeded demo pet keeps its profile; a visitor's own pet can be edited and gets the camera badge", async ({ page }) => {
+  await expect(page.locator("#profile .av.pet").first()).toBeVisible();               // Mimi: generated avatar
+  await expect(page.locator("#profile .demolock")).toContainText("Shared demo pet");  // shared with every visitor
+  await expect(page.locator("#petphotobtn")).toHaveCount(0);
+  await expect(page.locator("#editpet")).toHaveCount(0);
+  const res = await page.request.post("/api/pets", { data: { name: `Zz e2e own ${Date.now().toString(36)}`, species: "cat" },
+    headers: { "x-user-id": "u_rita" } });
+  const pet = await res.json();
+  await page.evaluate((id) => localStorage.setItem("betterpaws.pet", id), pet.pet_id);
+  await page.reload();
+  await expect(page.locator("#profile .pname").first()).toHaveText(pet.name);
+  await expect(page.locator("#petphotobtn .cam")).toBeVisible();                      // Rita owns this one
+  await expect(page.locator("#editpet")).toBeVisible();
+  await expect(page.locator("#profile .demolock")).toHaveCount(0);
 });
 
 test("ask a care question: cited answer with sources", async ({ page }) => {

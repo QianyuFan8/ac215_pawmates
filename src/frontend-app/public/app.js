@@ -584,7 +584,11 @@ async function loadHome(attempt = 0) {
     const name = ME.pets.length > 1
       ? `<label class="pnamesel" title="Switch pet"><b class="pname">${esc(p.name)}</b>${icon("chevD")}<select class="js-petsel" aria-label="Switch pet">${petOptions()}</select></label>`
       : `<b class="pname">${esc(p.name)}</b>`;
-    const editPhoto = can("editor");
+    // a shared demo household (d.protected): every visitor uses it, so its details, photo and care team stay as
+    // seeded; recording, reports, Ask and groups work as usual. The API enforces this; the app only stops offering it.
+    const locked = !!d.protected;
+    const editDetails = d.role === "owner" && !locked;
+    const editPhoto = can("editor") && !locked;
     const av = editPhoto
       ? `<button type="button" class="avbtn" id="petphotobtn" aria-label="${p.photo_id ? "Change or remove" : "Add"} ${esc(p.name)}'s photo">${petAvatar(p, "lg")}<span class="cam">${icon("camera")}</span></button>`
       : petAvatar(p, "lg");
@@ -594,12 +598,13 @@ async function loadHome(attempt = 0) {
         <div class="meta">Condition: <b>${p.conditions.map((c) => esc(c.name)).join(", ") || "none recorded"}</b></div>
         <div class="meta tiny">${esc(humanize(p.breed || p.species))}${p.sex ? " · " + esc(p.sex) : ""}</div>
         ${p.care_plan?.length ? `<div class="meta tiny">Care plan: ${p.care_plan.map(esc).join("; ")}</div>`
-          : d.role === "owner" ? `<div class="meta tiny"><a href="#" id="addplan">Add the vet's care plan</a></div>` : ""}
-      </div>${d.role === "owner" ? `<button type="button" class="iconbtn editpet" id="editpet" aria-label="Edit ${esc(p.name)}'s details" title="Edit details">${icon("pencil")}</button>` : ""}</div>
+          : editDetails ? `<div class="meta tiny"><a href="#" id="addplan">Add the vet's care plan</a></div>` : ""}
+        ${locked ? `<div class="meta tiny muted demolock">${icon("info")}Shared demo pet: its details, photo and care team stay as set up for every visitor.</div>` : ""}
+      </div>${editDetails ? `<button type="button" class="iconbtn editpet" id="editpet" aria-label="Edit ${esc(p.name)}'s details" title="Edit details">${icon("pencil")}</button>` : ""}</div>
       <hr class="divider">
       <div class="signed">${icon("user")}<span class="grow">Signed in as <b>${esc(ME.user.display_name)}</b>${d.relation && d.relation !== d.role ? ` <span class="muted small">(${esc(d.relation)})</span>` : ""}</span>${rolePill(d.role)}</div>`;
     if (editPhoto) $("#petphotobtn").onclick = () => petPhotoMenu(p);
-    if (d.role === "owner") {
+    if (editDetails) {
       $("#editpet").onclick = () => openPetForm(p);
       $("#addplan")?.addEventListener("click", (e) => { e.preventDefault(); openPetForm(p); setTimeout(() => $("#pf_plan").focus(), 50); });
     }
@@ -623,9 +628,11 @@ async function loadHome(attempt = 0) {
 // tap on the list (an inline select was easy to hit while scrolling): the owner taps a row, which opens
 // #carersheet with the role, how long the access lasts, the relation and Remove.
 const roleCtl = (c) => (c.expired ? `<span class="pill bad role-expired">Expired</span>` : rolePill(c.role));
-const canManage = (c) => PET?.role === "owner" && c.role !== "owner" && !(isSharedDemo() && c.shared_demo);
+const canManage = (c) => PET?.role === "owner" && c.role !== "owner" && !(isSharedDemo() && c.shared_demo)
+  && !c.protected;                                                              // c.protected: seeded demo member
 const isMe = (c) => c.user_id === ME.user.user_id;
-const canOpen = (c) => canManage(c) || (!isSharedDemo() && isMe(c) && c.role !== "owner");
+const canOpen = (c) => canManage(c) || (!isSharedDemo() && isMe(c) && c.role !== "owner")  // your own access: see it, leave
+  || (c.protected && PET?.role === "owner" && c.role !== "owner");               // a demo member: why it is fixed
 const carerName = (c) => {
   const rel = c.relation && c.relation !== c.role ? esc(c.relation) : "";
   const access = !c.valid_until ? "" : c.expired ? `${esc(humanize(c.role))} access ended ${day(c.valid_until)}` : `until ${day(c.valid_until)}`;
@@ -647,7 +654,7 @@ const inDays = (n) => localDate(new Date(Date.now() + n * 864e5));
 function openCarer(uid) {
   const c = CARERS.find((x) => x.user_id === uid);
   if (!c || !canOpen(c)) return;
-  if (!canManage(c)) { openMyAccess(c); return; }
+  if (!canManage(c)) { openMyAccess(c); return; }      // your own access, or a seeded demo member (read only)
   const dlg = $("#carersheet");
   const ends = c.valid_until && !c.expired ? localDate(new Date(c.valid_until)) : "";
   const until = c.expired ? inDays(30) : ends;                // renewing: a month from today to start from
@@ -704,16 +711,19 @@ const ownerName = () => CARERS.find((x) => x.role === "owner")?.display_name || 
 function openMyAccess(c) {
   const dlg = $("#carersheet");
   const access = c.expired ? `Ended ${day(c.valid_until)}` : c.valid_until ? `Until ${day(c.valid_until)}` : "No end date";
-  dlg.innerHTML = `<div class="shead"><h2 id="cs_title">Your access</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
-    <div class="cs_who">${avatar(c.display_name)}<div><div class="name">${esc(c.display_name)} <span class="muted">(you)</span></div>
+  const me = isMe(c);
+  dlg.innerHTML = `<div class="shead"><h2 id="cs_title">${me ? "Your access" : `${esc(c.display_name)}'s access`}</h2><button class="iconbtn" data-close aria-label="Close">${icon("x")}</button></div>
+    <div class="cs_who">${avatar(c.display_name)}<div><div class="name">${esc(c.display_name)}${me ? ' <span class="muted">(you)</span>' : ""}</div>
       <div class="tiny muted">${esc(c.relation && c.relation !== c.role ? c.relation : PET.name)}</div></div></div>
     <div class="facts">
       <div><span class="muted">Role</span><b>${esc(humanize(c.role))}</b><span class="small muted">${esc(ROLE_WHAT[c.role] || "")}</span></div>
       <div><span class="muted">Access</span><b ${c.expired ? 'style="color:var(--bad)"' : ""}>${esc(access)}</b></div>
     </div>
-    <p class="small muted">Only ${esc(ownerName())} (owner) can change your role or how long your access lasts.</p>
-    <button type="button" id="cs_leave" class="rowbtn white danger">${icon("trash")}<span class="grow">Leave ${esc(PET.name)}</span></button>`;
-  $("#cs_leave").onclick = () => {
+    ${c.protected
+      ? `<p class="small muted">${esc(PET.name)} is a shared demo pet that every visitor uses, so its care team stays as set up: this access cannot be changed or removed here.</p>`
+      : `<p class="small muted">Only ${esc(ownerName())} (owner) can change your role or how long your access lasts.</p>
+    <button type="button" id="cs_leave" class="rowbtn white danger">${icon("trash")}<span class="grow">Leave ${esc(PET.name)}</span></button>`}`;
+  if ($("#cs_leave")) $("#cs_leave").onclick = () => {
     const b = $("#cs_leave");
     if (!b.classList.contains("armed")) { b.classList.add("armed"); b.querySelector(".grow").textContent = `Tap again to stop caring for ${PET.name}`; return; }
     busy(b, "Leaving", async () => {

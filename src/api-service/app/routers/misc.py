@@ -166,8 +166,18 @@ def leave(group_id: str, user: dict = Me):
     return {"ok": True}
 
 
+def _group(group_id: str) -> None:
+    if not q("SELECT 1 FROM groups WHERE group_id=%s", (group_id,), one=True):
+        raise HTTPException(404, "no such group")
+
+
+# Groups are open communities: every signed-in caregiver can list them and preview a discussion before joining,
+# so reading needs a session (never anonymous), posting needs membership, and reporting needs a session and a
+# message the caller can read.
 @router.get("/groups/{group_id}/messages", tags=["groups"])
-def group_messages(group_id: str, limit: int = 50, before_id: int | None = None):
+def group_messages(group_id: str, limit: int = Query(50, ge=1, le=100), before_id: int | None = None,
+                   user: dict = Me):
+    _group(group_id)
     return q("""SELECT * FROM group_messages WHERE group_id=%s AND NOT reported AND (%s::bigint IS NULL OR id < %s)
                 ORDER BY id DESC LIMIT %s""", (group_id, before_id, before_id, limit))
 
@@ -185,8 +195,12 @@ def post_group(group_id: str, p: Post, user: dict = Me):
 
 
 @router.post("/groups/messages/{msg_id}/report", tags=["groups"])
-def report_msg(msg_id: int):
-    q("UPDATE group_messages SET reported=true WHERE id=%s", (msg_id,))
+def report_msg(msg_id: int, user: dict = Me):
+    """Hide a message for review. Any signed-in caregiver who can read the group may report; reporting a message
+    that does not exist (or is already hidden) is a 404, so ids cannot be probed silently."""
+    if not q("UPDATE group_messages SET reported=true WHERE id=%s AND NOT reported RETURNING id", (msg_id,), one=True):
+        raise HTTPException(404, "message not found")
+    obs.event("group_message_reported", group_message=msg_id, by=user["user_id"])
     return {"ok": True}
 
 
