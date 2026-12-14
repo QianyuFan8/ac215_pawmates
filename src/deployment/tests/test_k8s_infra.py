@@ -243,7 +243,7 @@ def test_rag_is_pinned_to_the_approved_scope_model():
 
 
 def test_a_domain_name_gets_its_own_certificate_next_to_sslip():
-    """The sslip.io certificate is left alone, so the old address keeps HTTPS while the new one is issued."""
+    """The sslip.io certificate is left alone, so older links keep HTTPS; the domain is the public address."""
     created = _deploy(infra.Settings(project="proj", region="us-central1", image_tag="t", auth_mode="demo",
                                      domain="betterpaws.duckdns.org"))
     ann = created[("Ingress", "ingress")]["metadata"]["annotations"]
@@ -261,3 +261,11 @@ def test_without_a_domain_there_is_only_the_sslip_certificate(created):
 def test_the_domain_must_be_a_plain_host_name(bad):
     with pytest.raises(ValueError, match="domain"):
         infra.Settings(project="p", region="r", image_tag="t", auth_mode="demo", domain=bad)
+
+
+def test_the_public_url_is_the_domain_when_there_is_one():
+    """k8s.sh smoke and the CD job test `pulumi stack output url`."""
+    with_domain = infra.Settings(project="p", region="r", image_tag="t", auth_mode="demo",
+                                 domain="betterpaws.duckdns.org")
+    assert infra.public_host(with_domain, "1.2.3.4.sslip.io") == "betterpaws.duckdns.org"
+    assert infra.public_host(S, "1.2.3.4.sslip.io") == "1.2.3.4.sslip.io"

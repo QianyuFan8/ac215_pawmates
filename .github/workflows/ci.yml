@@ -290,7 +290,7 @@ jobs:
     timeout-minutes: 75
     environment:
       name: production
-      url: https://34.110.197.213.sslip.io
+      url: https://betterpaws.duckdns.org
     concurrency: {group: deploy-production, cancel-in-progress: false}
     permissions:
       contents: read
@@ -353,5 +353,5 @@ jobs:
           {
             echo "### Deployment of \`$TAG\` to GKE: ${{ job.status }}"
             echo
-            echo "https://34.110.197.213.sslip.io  -  \`kubectl -n betterpaws get pods\` after \`k8s.sh credentials\`"
+            echo "https://betterpaws.duckdns.org  -  \`kubectl -n betterpaws get pods\` after \`k8s.sh credentials\`"
           } >> "$GITHUB_STEP_SUMMARY"

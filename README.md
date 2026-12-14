@@ -5,10 +5,10 @@ multiple caregivers per pet, on Google Cloud (`ac215-project-509923`). Caregiver
 roles. People sign in with Google, or try the app as a seeded demo caregiver. Modules: Record & Reconcile agent,
 evidence-linked visit report (PDF), RAG "Ask BetterPaws", support groups, local newsletter.
 
-**Live:** https://34.110.197.213.sslip.io (Kubernetes on GKE Autopilot), API documentation at
-https://34.110.197.213.sslip.io/docs. Every merge to `main` is tested, built
+**Live:** https://betterpaws.duckdns.org (Kubernetes on GKE Autopilot), API documentation at
+https://betterpaws.duckdns.org/docs. Every merge to `main` is tested, built
 and deployed there automatically (documentation-only merges skip the deploy), so the site runs the latest code
-on `main`.
+on `main`. The older address https://34.110.197.213.sslip.io still works and serves the same deployment.
 
 | Guide | What it covers |
 |---|---|
@@ -28,8 +28,8 @@ The web app opens on a sign-in page with two ways in:
   Leo owns Bramble, which Ana edits and Mia views; Kenji owns Juniper, which Omar views. Demo data is shared
   with every visitor.
 
-See the [privacy policy](https://34.110.197.213.sslip.io/privacy.html) and
-[terms of service](https://34.110.197.213.sslip.io/terms.html).
+See the [privacy policy](https://betterpaws.duckdns.org/privacy.html) and
+[terms of service](https://betterpaws.duckdns.org/terms.html).
 
 **The Milestone 4 deployment on Cloud Run is still running** as a fallback: web app
 https://bp-frontend-6yhcjibbna-uc.a.run.app, API https://bp-api-6yhcjibbna-uc.a.run.app
@@ -125,14 +125,14 @@ switcher to try their roles. Dataset details and how to select other cases are i
 
 ### The live app
 
-Open https://34.110.197.213.sslip.io and choose **Try the demo** (or sign in with Google). The tabs work as in
+Open https://betterpaws.duckdns.org and choose **Try the demo** (or sign in with Google). The tabs work as in
 the local walk-through below, with Gemini answers and speech-to-text turned on. Demo data is shared, so other
 visitors' notes may appear.
 
 The API is served under the same address at `/api/*`:
 
 ```bash
-B=https://34.110.197.213.sslip.io
+B=https://betterpaws.duckdns.org
 curl -s $B/api/auth/config                                              # public: which sign-in methods are on
 curl -s -c demo.jar -X POST $B/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id": "u_rita"}'
 curl -s -b demo.jar $B/api/me                                           # Rita and her pets
@@ -141,7 +141,7 @@ curl -s -b demo.jar -X POST $B/api/ask -H 'Content-Type: application/json' \
 ```
 
 More endpoints and examples are in [API](#api). Every endpoint can also be tried from the browser in the
-interactive documentation: https://34.110.197.213.sslip.io/docs.
+interactive documentation: https://betterpaws.duckdns.org/docs.
 
 ### The local app
 
@@ -412,7 +412,7 @@ Project setup (`bash src/workflow/run_pipeline.sh setup`) is shared with the tra
 ## API
 
 FastAPI service `api`. In production (GKE) every `/api/*` path, `/docs` and `/openapi.json` are served at
-**https://34.110.197.213.sslip.io**; `/health` and `/redoc` are not routed there. Locally the base URL is `http://localhost:8000`, and on the
+**https://betterpaws.duckdns.org**; `/health` and `/redoc` are not routed there. Locally the base URL is `http://localhost:8000`, and on the
 Cloud Run fallback **https://bp-api-6yhcjibbna-uc.a.run.app**. Interactive documentation, generated from the code,
 where every endpoint can be tried from the browser: **`/docs`** (Swagger UI) and **`/redoc`**; the schema is at
 `/openapi.json`. Requests and responses are JSON. The examples below were run against Cloud Run; on GKE the same
@@ -596,7 +596,7 @@ Pulumi program ([`src/deployment/k8s/infra.py`](src/deployment/k8s/infra.py)). T
 [DEPLOY_K8S.md](DEPLOY_K8S.md).
 
 ```
-Internet ─► Ingress (static IP, Google-managed HTTPS certificate for 34.110.197.213.sslip.io)
+Internet ─► Ingress (static IP, Google-managed HTTPS certificates for betterpaws.duckdns.org and <ip>.sslip.io)
               ├─ /api/*, /docs, /openapi.json ─► api   FastAPI + Cloud SQL Auth Proxy sidecar ─► Cloud SQL betterpaws-pg
               └─ /*     ─► frontend  nginx with the web app
              api ─► rag (scope classifier + retrieval + Gemini) ─► chromadb (knowledge base built into the image)
