@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 // pure helpers live in lib.js (loaded first) so the Node unit tests can run them
-const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
+const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
         evidenceLabel, newsTopic, newsTags, nothingRecorded, featuredDemo,
@@ -1123,7 +1123,8 @@ function showAgent(r) {
     body += `<div style="margin:4px 0">${decisionTag(it.decision)} `;
     if (it.decision === "clarify") { body += `<b>${esc(it.question)}</b><div class="small muted">Answer by recording or typing now.</div>`; clarify = it.question; }
     else if (it.question) body += esc(it.question);
-    else if (it.candidate) body += `${esc(candTitle(it.candidate))} ${attrs(it.candidate.attributes)}`;
+    // the category and date only: the extracted attributes stay in the record, not in this feedback
+    else if (it.candidate) body += esc(candTitle(it.candidate));
     else if (it.event_id) body += `<span class="small muted">saved to ${esc(it.event_id)}</span>`;
     body += "</div>";
   }
