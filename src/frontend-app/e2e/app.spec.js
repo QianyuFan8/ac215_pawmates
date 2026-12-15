@@ -259,6 +259,111 @@ test("visit report for the seeded period, with PDF export", async ({ page }) => 
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
 });
 
+test("visit report: saved reports by period with aligned downloads; a bad range is explained and not sent", async ({ page }) => {
+  let saved = [
+    { report_id: "rp_b", period_start: "2026-09-21", period_end: "2026-10-01", created_at: "2026-10-02T15:30:00Z" },
+    { report_id: "rp_a", period_start: "2025-12-20", period_end: "2026-01-05", created_at: null },
+  ];
+  await page.route("**/api/pets/*/reports", (r) => (r.request().method() === "GET" ? r.fulfill({ json: saved }) : r.fallback()));
+  let posts = 0;
+  page.on("request", (req) => { if (req.method() === "POST" && /\/reports$/.test(req.url())) posts += 1; });
+  await openTab(page, "report");
+  await expect(page.locator("#savedreports_h")).toHaveText("Saved reports");
+  const rows = page.locator("#reportlist .reportrow");
+  await expect(rows.locator(".name")).toHaveText(["Sep 21 – Oct 1, 2026", "Dec 20, 2025 – Jan 5, 2026"]);
+  await expect(rows.first()).toContainText("Generated");
+  await expect(rows.nth(1)).not.toContainText("Generated");                          // no date stored: none shown
+  await expect(rows.first().locator("a.dl")).toHaveText("Download PDF");
+  expect(await rows.first().locator("a.dl").getAttribute("href")).toMatch(/\/reports\/rp_b\.pdf$/);
+  const right = async (i) => { const b = await rows.nth(i).locator("a.dl").boundingBox(); return b.x + b.width; };
+  expect(Math.abs((await right(0)) - (await right(1)))).toBeLessThan(1);             // the downloads line up
+
+  // a backwards range and a missing date: explained, not sent
+  await page.evaluate(() => { document.querySelector("#rfrom").value = "2026-10-02"; document.querySelector("#rto").value = "2026-10-01"; });
+  await page.click("#mkreport");
+  await expect(page.locator("#rerror")).toHaveText("The start date must be on or before the end date.");
+  await page.evaluate(() => { document.querySelector("#rto").value = ""; });
+  await page.click("#mkreport");
+  await expect(page.locator("#rerror")).toHaveText("Pick both a start and an end date.");
+  await page.fill("#rto", "2026-10-05");
+  await expect(page.locator("#rerror")).toBeHidden();                                // changing a date clears it
+  expect(posts).toBe(0);
+
+  // no saved reports yet
+  saved = [];
+  await openTab(page, "home");
+  await openTab(page, "report");
+  await expect(page.locator("#reportlist")).toContainText("No saved reports for Mimi yet.");
+});
+
+test("no pet yet: Report and Record explain it and offer Add a pet; no report can be requested", async ({ page }) => {
+  await page.route("**/api/me", async (r) => {
+    const res = await r.fetch();
+    r.fulfill({ response: res, json: { ...(await res.json()), pets: [] } });
+  });
+  await page.reload();
+  await expect(page.locator("#profile")).toContainText("No pets yet");
+  await openTab(page, "report");
+  await expect(page.locator("#reportout .nopet")).toContainText("before generating a report");
+  await expect(page.locator("#report .daterow")).toBeHidden();
+  await expect(page.locator("#savedreports")).toBeHidden();
+  await expect(page.locator("#reportout [data-joinpet]")).toBeVisible();
+  await openTab(page, "record");
+  await expect(page.locator("#readonly")).toContainText("to start recording");
+  await page.locator("#readonly [data-addpet]").click();
+  await expect(page.locator("#pf_title")).toHaveText("Add a pet");
+});
+
+test("records calendar: jump to a year and month, arrows across a year, Today; picking fetches once", async ({ page }) => {
+  const hits = [];
+  await page.route("**/api/pets/*/timeline?*", (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    hits.push(q.get("start") || "latest");
+    return route.fulfill({ json: q.get("start") ? [] : [{ event_type: "weight", occurred_start: "2026-01-31T15:00:00",
+      evidence: [{ author: "Rita", message_id: "m1", relation: "original" }] }] });
+  });
+  await openTab(page, "record");
+  await expect(page.locator("#calmonth")).toHaveText("January");
+  await expect(page.locator("#calyear")).toHaveText("2026");
+  await expect(page.locator('#caldays [data-date="2026-01-31"]')).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => hits.length).toBe(2);                                      // the latest record, then the month
+  // year picker: pages of twelve years, then a month
+  await page.locator("#calyear").click();
+  await expect(page.locator("#calyear")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#caldays")).toBeHidden();
+  await expect(page.locator("#calpicker .calpick-title")).toHaveText("2016 – 2027");
+  await page.locator('#calpicker [data-pickpage="-12"]').click();
+  await expect(page.locator("#calpicker .calpick-title")).toHaveText("2004 – 2015");
+  await page.locator('#calpicker [data-pickpage="12"]').click();
+  await page.locator('#calpicker [data-pickyear="2024"]').click();
+  await expect(page.locator("#calpicker .calpick-title")).toHaveText("2024");
+  expect(hits.length).toBe(2);                                                       // browsing the picker fetches nothing
+  await page.locator('#calpicker [data-pickmonth="1"]').click();
+  await expect(page.locator("#calmonth")).toHaveText("February");
+  await expect(page.locator("#calyear")).toHaveText("2024");
+  await expect(page.locator('#caldays [data-date="2024-02-29"]')).toHaveAttribute("aria-pressed", "true");   // Jan 31 -> Feb 29
+  await expect.poll(() => hits.length).toBe(3);
+  // month picker: Escape closes it; December 2025, then the arrow goes on to January 2026
+  await page.locator("#calmonth").click();
+  await expect(page.locator("#calpicker")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#calpicker")).toBeHidden();
+  await page.locator("#calmonth").click();
+  await page.locator('#calpicker [data-pickstep="1"]').click();
+  await expect(page.locator("#calpicker .calpick-title")).toHaveText("2025");
+  await page.locator('#calpicker [data-pickmonth="11"]').click();
+  await expect(page.locator("#calmonth")).toHaveText("December");
+  await page.locator("#calnext").click();
+  await expect(page.locator("#calmonth")).toHaveText("January");
+  await expect(page.locator("#calyear")).toHaveText("2026");
+  await expect(page.locator('#caldays [data-date="2026-01-31"] .calendar-dots > span')).toHaveCount(0);   // the stub has no month data
+  // Today
+  await page.locator("#caltoday").click();
+  const now = new Date();
+  await expect(page.locator("#calmonth")).toHaveText(now.toLocaleDateString("en-US", { month: "long" }));
+  await expect(page.locator('#caldays [aria-current="date"]')).toHaveAttribute("aria-pressed", "true");
+});
+
 test("groups: recommended groups load; the newsletter segment is in the URL", async ({ page }) => {
   await openTab(page, "groups");
   await expect(page.locator("#grec .li").first()).toBeVisible();
