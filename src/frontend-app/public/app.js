@@ -6,8 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        evidenceLabel, newsTopic, nothingRecorded, featuredDemo, formatSex, parseSex, fixedLabel, sexLabel,
-        CONDITION_CATALOG, BREED_CATALOG, matchOption, searchOptions, conditionChoices, addChoice, conditionPayload } = BP;
+        evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -597,7 +596,7 @@ async function loadHome(attempt = 0) {
         ${name}
         ${age ? `<div class="meta">Age: <b>${esc(age)}</b></div>` : ""}
         <div class="meta">Condition: <b>${p.conditions.map((c) => esc(c.name)).join(", ") || "none recorded"}</b></div>
-        <div class="meta tiny">${esc(humanize(p.breed || p.species))}${p.sex ? " · " + esc(sexLabel(p.sex)) : ""}</div>
+        <div class="meta tiny">${esc(humanize(p.breed || p.species))}${p.sex ? " · " + esc(p.sex) : ""}</div>
         ${p.care_plan?.length ? `<div class="meta tiny">Care plan: ${p.care_plan.map(esc).join("; ")}</div>`
           : editDetails ? `<div class="meta tiny"><a href="#" id="addplan">Add the vet's care plan</a></div>` : ""}
         ${locked ? `<div class="meta tiny muted demolock">${icon("info")}Shared demo pet: its details, photo and care team stay as set up for every visitor.</div>` : ""}
@@ -803,80 +802,13 @@ $("#joinbtn").onclick = () => busy($("#joinbtn"), "Joining", async () => {
 });
 onEnter($("#joincode"), "#joinbtn");
 // ---------- add a pet / edit its details (one form, #petformsheet) ----------
-// A searchable list for a text input (lib.js searchOptions): type to filter, arrows and Enter or a tap to choose.
-// `custom` offers what was typed when nothing in the list matches it.
-function comboBox(input, list, { options, chosen = () => [], onPick, custom = true }) {
-  let items = [], active = -1;
-  const close = () => { list.classList.add("hidden"); input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
-  const paint = () => {
-    list.innerHTML = items.map((it, i) => `<li role="option" id="${list.id}_${i}" data-i="${i}" aria-selected="${i === active}"
-        class="${i === active ? "on" : ""}${it.custom ? " custom" : ""}">${it.custom ? `Add “${esc(it.custom)}”`
-        : `${esc(it.o.name)}${it.aka ? ` <span class="aka">${esc(it.aka)}</span>` : ""}`}</li>`).join("");
-    if (active >= 0) { input.setAttribute("aria-activedescendant", `${list.id}_${active}`); list.children[active]?.scrollIntoView({ block: "nearest" }); }
-    else input.removeAttribute("aria-activedescendant");
-  };
-  const open = () => {
-    const q = input.value.trim(), fq = q.toLowerCase();
-    items = searchOptions(options, q, chosen()).map((o) => ({ o, aka: fq && !o.name.toLowerCase().includes(fq) ? o.aka.find((a) => a.toLowerCase().includes(fq)) : "" }));
-    if (custom && q && !matchOption(options, q) && !chosen().some((c) => c.toLowerCase() === fq)) items.push({ custom: q });
-    active = q && items.length ? 0 : -1;
-    paint();
-    list.classList.toggle("hidden", !items.length);
-    input.setAttribute("aria-expanded", String(!!items.length));
-  };
-  const pick = (it) => { onPick(it.custom ? { name: it.custom } : it.o); close(); };
-  input.addEventListener("input", open);
-  input.addEventListener("focus", open);
-  input.addEventListener("blur", () => setTimeout(close, 120));
-  input.addEventListener("keydown", (e) => {
-    const shown = !list.classList.contains("hidden");
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      if (!shown) { open(); return; }
-      active = (active + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; paint();
-    } else if (e.key === "Enter") {
-      // Enter chooses, never submits the form
-      e.preventDefault();
-      if (shown && items[active]) pick(items[active]);
-      else if (custom && input.value.trim()) onPick({ name: input.value.trim() });
-    } else if (e.key === "Escape" && shown) { e.preventDefault(); e.stopPropagation(); close(); }
-  });
-  list.addEventListener("mousedown", (e) => e.preventDefault());           // keep the focus in the input
-  list.addEventListener("click", (e) => { const li = e.target.closest("li[data-i]"); if (li) { pick(items[+li.dataset.i]); input.focus(); } });
-  return { open, close };
+let CONDITIONS = null;
+async function renderConditionChoices() {
+  try {
+    CONDITIONS = CONDITIONS || await api("/api/conditions");
+    $("#pf_conds").innerHTML = CONDITIONS.map((c) => `<label><input type="checkbox" value="${esc(c.code)}">${esc(c.name)}</label>`).join("");
+  } catch (e) { $("#pf_conds").innerHTML = errBox(e); }
 }
-
-// Diagnosed conditions: chips for the chosen ones (pack conditions by code, the rest by name)
-let PF_CONDS = [], PF_CONDS_AT_OPEN = "";
-function paintConditions() {
-  $("#pf_condchips").innerHTML = PF_CONDS.map((c, i) => `<li class="chipx"><span>${esc(c.name)}</span><button type="button"
-      data-rmcond="${i}" aria-label="Remove ${esc(c.name)}">${icon("x")}</button></li>`).join("");
-  $("#pf_condq").placeholder = PF_CONDS.length ? "Add another condition" : "Search, for example CKD";
-}
-function addCondition(item) {
-  if (!addChoice(PF_CONDS, item)) toast(`${item.name} is already listed.`);
-  $("#pf_condq").value = "";
-  paintConditions();
-}
-const condCombo = comboBox($("#pf_condq"), $("#pf_condlist"), { options: CONDITION_CATALOG, chosen: () => PF_CONDS.map((c) => c.name), onPick: addCondition });
-$("#pf_condchips").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-rmcond]"); if (!b) return;
-  PF_CONDS.splice(+b.dataset.rmcond, 1); paintConditions(); $("#pf_condq").focus();
-});
-$("#pf_condq").addEventListener("keydown", (e) => {
-  // Backspace in the empty search removes the last chip, as in other chip inputs
-  if (e.key === "Backspace" && !e.target.value && PF_CONDS.length) { PF_CONDS.pop(); paintConditions(); condCombo.close(); }
-});
-$("#pf_condbox").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target.id === "pf_condchips") $("#pf_condq").focus(); });
-
-// breed: one value, suggestions while typing; a breed the list does not have is kept as typed
-comboBox($("#pf_breed"), $("#pf_breedlist"), { options: BREED_CATALOG, custom: false, onPick: (o) => { $("#pf_breed").value = o.name; } });
-
-// sex and reproductive status: two controls, one stored text (lib.js formatSex); the second's label follows the first
-let PF_SEX_TOUCHED = false;
-const paintFixedLabel = () => { $("#pf_fixedlabel").textContent = fixedLabel($("#pf_sex").value); };
-for (const id of ["#pf_sex", "#pf_fixed"]) $(id).addEventListener("change", () => { PF_SEX_TOUCHED = true; paintFixedLabel(); });
-
 let editing = null;            // the pet being edited, or null when adding
 function openPetForm(pet = null, back = "") {
   editing = pet;
@@ -889,38 +821,37 @@ function openPetForm(pet = null, back = "") {
   $("#pf_born").value = pet?.birth_date || "";
   $("#pf_plan").value = (pet?.care_plan || []).join("\n");
   $("#pf_photo").value = "";
-  const sx = parseSex(pet?.sex);
-  $("#pf_sex").value = sx.sex; $("#pf_fixed").value = sx.fixed;
-  PF_SEX_TOUCHED = false; paintFixedLabel();
-  PF_CONDS = conditionChoices(pet?.conditions);
-  PF_CONDS_AT_OPEN = JSON.stringify(conditionPayload(PF_CONDS));
-  $("#pf_condq").value = "";
-  paintConditions();
+  // a sex the list does not offer (older data) is shown as its own option rather than lost on save
+  const sex = $("#pf_sex");
+  for (const o of [...sex.querySelectorAll("option.extra")]) sex.removeChild(o);
+  if (pet?.sex && ![...sex.options].some((o) => o.value === pet.sex)) sex.insertAdjacentHTML("beforeend", `<option class="extra">${esc(pet.sex)}</option>`);
+  sex.value = pet?.sex || "";
+  $("#pf_condchoices").classList.toggle("hidden", !!pet);
+  $("#pf_condedit").classList.toggle("hidden", !pet);
+  const conditionNames = $("#pf_condition_names");
+  conditionNames.defaultValue = (pet?.conditions || []).map((c) => c.name || c.code || c).join("\n");
+  conditionNames.value = conditionNames.defaultValue;
+  if (!pet) renderConditionChoices();
   $("#petformsheet").showModal();
   if (pet) $("#petformsheet").focus(); else $("#pf_name").focus();
 }
 $("#petform").onsubmit = (e) => { e.preventDefault(); $("#pf_save").click(); };
 $("#pf_save").onclick = (e) => { e.preventDefault(); busy($("#pf_save"), editing ? "Saving" : "Adding", async () => {
   const name = $("#pf_name").value.trim(); if (!name) { toast("Give the pet a name."); $("#pf_name").focus(); return; }
-  // a condition typed but not yet added is added, not dropped
-  if ($("#pf_condq").value.trim()) addCondition({ name: $("#pf_condq").value.trim() });
-  const typedBreed = $("#pf_breed").value.trim();
-  const breed = typedBreed === (editing?.breed || "") ? typedBreed : matchOption(BREED_CATALOG, typedBreed)?.name || typedBreed;
-  // an untouched sex is saved exactly as it was, so a value the two controls cannot show is never rewritten
-  const sex = editing && !PF_SEX_TOUCHED ? editing.sex || null : formatSex($("#pf_sex").value, $("#pf_fixed").value);
-  const body = { name, breed: breed || null, sex, birth_date: $("#pf_born").value || null,
+  const body = { name, breed: $("#pf_breed").value.trim() || null, sex: $("#pf_sex").value || null,
+    birth_date: $("#pf_born").value || null,
     care_plan: $("#pf_plan").value.split("\n").map((x) => x.trim()).filter(Boolean) };
-  const conds = conditionPayload(PF_CONDS);
   try {
     if (editing) {
-      if (JSON.stringify(conds) !== PF_CONDS_AT_OPEN) body.condition_names = conds;
+      const conditionNames = $("#pf_condition_names");
+      if (conditionNames.value !== conditionNames.defaultValue) body.condition_names = conditionNames.value.split("\n");
       await api(`/api/pets/${encodeURIComponent(editing.pet_id)}`, { method: "PATCH", body: JSON.stringify(body) });
       $("#petformsheet").close();
       toast("Details saved.", "ok");
       loadHome();
       return;
     }
-    body.condition_names = conds;
+    body.condition_codes = [...$$("#pf_conds input:checked")].map((x) => x.value);
     const r = await api("/api/pets", { method: "POST", body: JSON.stringify(body) });
     const photo = $("#pf_photo").files[0];
     if (photo) { try { await uploadPetPhoto(photo, r.pet_id); } catch (err) { toast(`${r.name} was added, but the photo was not: ${err.message}`); } }

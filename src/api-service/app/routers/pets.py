@@ -80,12 +80,6 @@ def _condition_list(codes: list[str]) -> list[dict]:
 
 
 def _conditions_from_names(names: list[str], existing: list[dict]) -> list[dict]:
-    """A known condition (its pack name or code, any case) becomes the pack entry, or the pet's existing entry for it,
-    so the vet's notes on it are kept; anything else is kept by name. Duplicates (same pack or name) count once."""
-    if len(names) > 30:
-        raise HTTPException(422, "a pet has at most 30 conditions")
-    if any(len(n.strip()) > 80 for n in names):
-        raise HTTPException(422, "a condition name has at most 80 characters")
     known = condition_list()
     by_code = {c["code"]: c for c in known}
     by_code.update({c["code"]: c for c in existing if c.get("code")})
@@ -107,11 +101,9 @@ class PetIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     species: str = "cat"
     breed: str | None = Field(None, max_length=80)
-    # as the app writes it: "female (spayed)", "male (intact)", "female" (status unknown), "spayed or neutered" ...
-    sex: str | None = Field(None, max_length=40)
+    sex: str | None = Field(None, max_length=40)      # as the app offers it: "female (spayed)", "male (intact)", ...
     birth_date: date | None = None
     condition_codes: list[str] = []          # condition pack codes, e.g. ["FCKD", "FHTN"]
-    condition_names: list[str] | None = None  # or names and codes, custom ones included (as PATCH takes them)
     care_plan: CarePlan = []                 # the vet's instructions, one per line
 
 
@@ -131,8 +123,7 @@ def create_pet(body: PetIn, user: dict = Me):
     """Any user can add a pet; they become its owner."""
     if demo.is_shared(user):
         raise HTTPException(403, "Shared demo accounts can only use seeded cases.")
-    conds = (_conditions_from_names(body.condition_names, []) if body.condition_names is not None
-             else _condition_list(body.condition_codes))
+    conds = _condition_list(body.condition_codes)
     plan = _care_plan(body.care_plan)
     pid = "p_" + uuid.uuid4().hex[:10]
     with tx() as c:

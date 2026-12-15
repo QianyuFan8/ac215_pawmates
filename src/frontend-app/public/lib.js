@@ -296,121 +296,12 @@ const BP = (() => {
       ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
   };
 
-  // ---------- pet profile form ----------
-  // Sex and reproductive status are two controls but one stored text (pets.sex), in the words the app has always
-  // used: "female (spayed)", "male (intact)" ... A status that is not known is left out rather than written as intact.
-  const SEX_STORED = {
-    "female|yes": "female (spayed)", "female|no": "female (intact)", "female|unknown": "female",
-    "male|yes": "male (neutered)", "male|no": "male (intact)", "male|unknown": "male",
-    "unknown|yes": "spayed or neutered", "unknown|no": "intact", "unknown|unknown": null,
-  };
-  const formatSex = (sex, fixed) => SEX_STORED[`${sex || "unknown"}|${fixed || "unknown"}`] ?? null;
-  // What a stored value means for the two controls. Older or hand-entered values ("FS", "Male, neutered",
-  // "not spayed") are read as well as they can be; the form saves them unchanged unless the controls are changed.
-  const parseSex = (value) => {
-    const v = String(value || "").trim().toLowerCase();
-    const sex = /^f[sic]?$|\b(female|queen)\b/.test(v) ? "female" : /^m[nci]?$|\b(male|tom)\b/.test(v) ? "male" : "unknown";
-    const fixed = /\b(not|un)[ -]?(spayed|neutered|fixed|altered)|\b(intact|entire)\b|^[fm]i$/.test(v) ? "no"
-      : /spay|neuter|castrat|\b(fixed|altered|desexed|sterili[sz]ed)\b|^(fs|mn|mc)$/.test(v) ? "yes" : "unknown";
-    return { sex, fixed };
-  };
-  // the second control's label follows the first
-  const fixedLabel = (sex) => (sex === "female" ? "Spayed" : sex === "male" ? "Neutered" : "Spayed or neutered");
-  // "female (spayed)" -> "Female (spayed)": how Home shows it
-  const sexLabel = (value) => { const t = String(value || "").trim(); return t ? t[0].toUpperCase() + t.slice(1) : ""; };
-
-  // Common feline conditions for the Diagnosed conditions picker. `code` links an entry to a condition pack
-  // (app/conditions/*.json): those drive the note types the agent extracts, group recommendations and newsletter
-  // ranking, and are saved by code. The others, and anything typed, are saved by name, as before.
-  const CONDITION_CATALOG = [
-    { name: "Chronic kidney disease", code: "FCKD", aka: ["CKD", "kidney disease", "renal disease", "kidney failure", "CRF"] },
-    { name: "Polycystic kidney disease", code: "FPKD", aka: ["PKD"] },
-    { name: "Hyperthyroidism", code: "FHT", aka: ["thyroid", "overactive thyroid", "HT"] },
-    { name: "Hypertension", code: "FHTN", aka: ["high blood pressure", "systemic hypertension", "HTN"] },
-    { name: "Arthritis", code: "FOA", aka: ["osteoarthritis", "OA", "DJD", "joint disease"] },
-    { name: "Dental disease", code: "FDEN", aka: ["periodontitis", "periodontal disease", "tooth resorption", "FORL", "gingivitis"] },
-    { name: "Inflammatory bowel disease", code: "FIBD", aka: ["IBD", "chronic vomiting", "chronic enteropathy"] },
-    { name: "Chronic constipation", code: "FCON", aka: ["constipation", "megacolon"] },
-    { name: "Bladder stones", code: "FURO", aka: ["urolithiasis", "uroliths", "urinary stones", "bladder crystals"] },
-    { name: "Anemia", code: "FANE", aka: ["anaemia"] },
-    { name: "Diabetes mellitus", aka: ["diabetes", "DM", "sugar diabetes"] },
-    { name: "Asthma", aka: ["feline asthma", "chronic bronchitis"] },
-    { name: "Heart disease", aka: ["HCM", "cardiomyopathy", "hypertrophic cardiomyopathy", "heart murmur"] },
-    { name: "Obesity", aka: ["overweight"] },
-    { name: "Food allergies", aka: ["food allergy", "adverse food reaction", "food intolerance"] },
-    { name: "Urinary tract disease", aka: ["FLUTD", "FIC", "cystitis", "idiopathic cystitis", "UTI", "urinary tract infection"] },
-    { name: "Chronic pancreatitis", aka: ["pancreatitis"] },
-    { name: "Cancer", aka: ["lymphoma", "neoplasia", "tumor", "tumour"] },
-    { name: "Liver disease", aka: ["hepatic lipidosis", "fatty liver", "cholangitis"] },
-    { name: "Feline immunodeficiency virus", aka: ["FIV"] },
-    { name: "Feline leukemia virus", aka: ["FeLV"] },
-    { name: "Skin allergies", aka: ["atopic dermatitis", "atopy", "flea allergy"] },
-  ];
-  const BREED_CATALOG = [
-    { name: "Domestic shorthair", aka: ["DSH", "moggy", "moggie"] }, { name: "Domestic mediumhair", aka: ["DMH"] },
-    { name: "Domestic longhair", aka: ["DLH"] }, { name: "Mixed breed", aka: ["mix", "mixed"] }, { name: "Unknown breed", aka: ["unknown", "not sure"] },
-    ...["Abyssinian", "American Shorthair", "Bengal", "Birman", "Bombay", "British Shorthair", "Burmese", "Cornish Rex",
-      "Devon Rex", "Exotic Shorthair", "Himalayan", "Maine Coon", "Manx", "Norwegian Forest Cat", "Oriental Shorthair",
-      "Persian", "Ragdoll", "Russian Blue", "Savannah", "Scottish Fold", "Siamese", "Siberian", "Sphynx", "Tonkinese",
-      "Turkish Angora", "Turkish Van"].map((name) => ({ name, aka: [] })),
-  ];
-  const fold = (t) => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
-  // the catalog entry a typed text means: its name or one of its abbreviations, any case
-  const matchOption = (catalog, text) => {
-    const t = fold(text);
-    return t ? catalog.find((o) => fold(o.name) === t || o.aka.some((a) => fold(a) === t)) || null : null;
-  };
-  // Suggestions for a search: exact name or abbreviation first, then names and abbreviations that start with it,
-  // then words that start with it, then anything containing it. Entries already chosen are left out.
-  const searchOptions = (catalog, query, exclude = [], limit = 8) => {
-    const q = fold(query);
-    const skip = new Set(exclude.map(fold));
-    const score = (o) => {
-      if (!q) return 3;
-      const terms = [o.name, ...o.aka].map(fold);
-      if (terms.includes(q)) return 0;
-      if (terms.some((t) => t.startsWith(q))) return 1;
-      if (terms.some((t) => t.split(/[\s(-]+/).some((w) => w.startsWith(q)))) return 2;
-      if (terms.some((t) => t.includes(q))) return 3;
-      return 9;
-    };
-    return catalog.map((o, i) => ({ o, i, s: score(o) })).filter((x) => x.s < 9 && !skip.has(fold(x.o.name)))
-      .sort((a, b) => a.s - b.s || a.i - b.i).slice(0, limit).map((x) => x.o);
-  };
-  // A pet's stored conditions as the picker shows them: a pack condition under its catalog name (the stored
-  // name can be the pack's longer one), anything else exactly as it was saved
-  const conditionChoices = (stored) => {
-    const out = [];
-    for (const c of stored || []) {
-      const code = typeof c === "string" ? null : c?.code || null;
-      const name = typeof c === "string" ? c : c?.name || c?.code || "";
-      const hit = (code && CONDITION_CATALOG.find((o) => o.code === code)) || matchOption(CONDITION_CATALOG, name);
-      addChoice(out, hit ? { name: hit.name, code: hit.code || code } : { name, code });
-    }
-    return out;
-  };
-  // Adds a condition unless it is already there (same pack, or the same name in any case); true when added.
-  // A typed name that is a catalog name or abbreviation becomes that entry ("ckd" -> Chronic kidney disease).
-  const addChoice = (list, item) => {
-    const name = String(item?.name || "").trim().replace(/\s+/g, " ");
-    if (!name) return false;
-    const hit = item.code ? null : matchOption(CONDITION_CATALOG, name);
-    const entry = hit ? { name: hit.name, code: hit.code || null } : { name, code: item.code || null };
-    if (list.some((c) => (entry.code && c.code === entry.code) || fold(c.name) === fold(entry.name))) return false;
-    list.push(entry);
-    return true;
-  };
-  // what the API is sent: a pack condition by its code (the API keeps the vet's notes on it), the rest by name
-  const conditionPayload = (list) => list.map((c) => c.code || c.name);
-
   // ---------- record ----------
   // A note the agent processed without finding anything to record (no symptom, meal, medicine ...): no item,
   // no question, no answer. Without a word from the app it looks saved, so the caller says it is not.
   const nothingRecorded = (r) => !!r && r.status === "done" && !(r.items || []).length;
 
-  return { formatSex, parseSex, fixedLabel, sexLabel, CONDITION_CATALOG, BREED_CATALOG, matchOption, searchOptions,
-           conditionChoices, addChoice, conditionPayload,
-           esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
+  return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, citeOrder, numberCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
            factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded,

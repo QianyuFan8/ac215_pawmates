@@ -183,65 +183,6 @@ test("a seeded demo pet keeps its profile; a visitor's own pet can be edited and
   await expect(page.locator("#profile .demolock")).toHaveCount(0);
 });
 
-test("pet form: sex and status, searchable conditions and breed; editing keeps what was stored", async ({ page }) => {
-  const name = `Zz e2e form ${Date.now().toString(36)}`;
-  await settingsButton(page).click();
-  await page.locator("#openadd").click();
-  await expect(page.locator("#pf_title")).toHaveText("Add a pet");
-  await expect(page.locator(".fhead")).toHaveText(["Basic information", "Health & care"]);
-  await page.fill("#pf_name", name);
-  await page.selectOption("#pf_sex", "female");
-  await expect(page.locator("#pf_fixedlabel")).toHaveText("Spayed");
-  await page.selectOption("#pf_sex", "male");
-  await expect(page.locator("#pf_fixedlabel")).toHaveText("Neutered");
-  await page.selectOption("#pf_sex", "female");
-  await page.selectOption("#pf_fixed", "unknown");
-  // breed: an abbreviation finds the breed, a tap chooses it
-  await page.fill("#pf_breed", "dlh");
-  await page.locator("#pf_breedlist li", { hasText: "Domestic longhair" }).click();
-  await expect(page.locator("#pf_breed")).toHaveValue("Domestic longhair");
-  // conditions: abbreviation + Enter, a tap on a suggestion, a custom one, a duplicate refused, one removed
-  const q = page.locator("#pf_condq");
-  await q.fill("ckd");
-  await expect(page.locator("#pf_condlist li").first()).toContainText("Chronic kidney disease");
-  await q.press("Enter");
-  await q.fill("diab");
-  await page.locator("#pf_condlist li", { hasText: "Diabetes mellitus" }).click();
-  await q.fill("Seizures");
-  await expect(page.locator("#pf_condlist li.custom")).toHaveText("Add “Seizures”");
-  await q.press("Enter");
-  await q.fill("CHRONIC KIDNEY DISEASE");
-  await q.press("Enter");
-  await expect(page.locator("#toast")).toContainText("already listed");
-  await expect(page.locator("#pf_condchips .chipx span")).toHaveText(["Chronic kidney disease", "Diabetes mellitus", "Seizures"]);
-  await page.getByRole("button", { name: "Remove Diabetes mellitus" }).click();
-  await expect(page.locator("#pf_condchips .chipx span")).toHaveText(["Chronic kidney disease", "Seizures"]);
-  await page.locator("#pf_save").click();
-  await expect(page.locator("#profile .pname").first()).toHaveText(name);
-  await expect(page.locator("#profile")).toContainText("chronic kidney disease, Seizures");
-  await expect(page.locator("#profile")).toContainText("Domestic longhair · Female");
-
-  // editing: both controls and the chips come back; a stored value the controls cannot show is kept unless changed
-  const pid = await page.evaluate(() => localStorage.getItem("betterpaws.pet"));
-  const pet = (await (await page.request.get(`/api/pets/${pid}`)).json()).pet;
-  expect(pet.sex).toBe("female");                                                     // status unknown: not "intact"
-  expect(pet.conditions.map((c) => c.code || c.name)).toEqual(["FCKD", "Seizures"]);
-  await page.request.patch(`/api/pets/${pid}`, { data: { sex: "FS" } });
-  await page.reload();
-  await page.locator("#editpet").click();
-  await expect(page.locator("#pf_sex")).toHaveValue("female");
-  await expect(page.locator("#pf_fixed")).toHaveValue("yes");
-  await expect(page.locator("#pf_breed")).toHaveValue("Domestic longhair");
-  await expect(page.locator("#pf_condchips .chipx span")).toHaveText(["Chronic kidney disease", "Seizures"]);
-  await q.fill("hcm");
-  await q.press("Enter");
-  await page.locator("#pf_save").click();
-  await expect(page.locator("#profile")).toContainText("chronic kidney disease, Seizures, Heart disease");
-  const saved = (await (await page.request.get(`/api/pets/${pid}`)).json()).pet;
-  expect(saved.sex).toBe("FS");                                                       // untouched: saved as it was
-  expect(saved.conditions.map((c) => c.code || c.name)).toEqual(["FCKD", "Seizures", "Heart disease"]);
-});
-
 test("ask a care question: cited answer with sources", async ({ page }) => {
   await openTab(page, "ask");
   await page.fill("#question", "How can I get my cat with kidney disease to drink more water?");
