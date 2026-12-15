@@ -1,6 +1,10 @@
 """Static checks on the deployment scripts (no GCP calls):  cd src/deployment && uv run pytest"""
+import json
+import os
 import subprocess
 from pathlib import Path
+
+import pytest
 
 HERE = Path(__file__).resolve().parents[1]
 SCRIPTS = sorted(HERE.glob("*.sh"))
@@ -51,3 +55,43 @@ def test_deploy_rejects_unknown_step():
     r = subprocess.run(["bash", str(HERE / "deploy_cloudrun.sh"), "nope"], capture_output=True, text=True,
                        cwd=HERE.parents[1])
     assert r.returncode != 0 and "unknown step" in r.stderr
+
+
+@pytest.mark.parametrize(("step", "has_schema_job", "refresh_fails", "expected"), [
+    ("up", True, False, ["stack export", "refresh", "up"]),
+    ("up", False, False, ["stack export", "up"]),
+    ("up", True, True, ["stack export", "refresh"]),
+    ("preview", True, False, ["preview"]),
+])
+def test_gke_deploy_reconciles_only_the_recorded_schema_job(tmp_path, step, has_schema_job, refresh_fails, expected):
+    job_urn = "urn:pulumi:prod::betterpaws-k8s::kubernetes:batch/v1:Job::db-job"
+    other_urn = "urn:pulumi:prod::betterpaws-k8s::kubernetes:apps/v1:Deployment::api"
+    resources = [{"urn": other_urn}]
+    if has_schema_job:
+        resources.append({"urn": job_urn})
+    state = tmp_path / "state.json"
+    state.write_text(json.dumps({"deployment": {"resources": resources}}))
+    log = tmp_path / "commands.log"
+    commands = {
+        "gcloud": "#!/bin/bash\n[[ \"$*\" != *'storage cat'* ]]\n",
+        "pulumi": """#!/bin/bash
+case "$4 $5" in
+  "stack export") echo "stack export" >> "$CALLS"; cat "$STATE" ;;
+  "refresh --target")
+    echo "refresh $6 $7" >> "$CALLS"
+    if [[ "$REFRESH_FAILS" == 1 ]]; then exit 1; fi ;;
+  "up --yes") echo up >> "$CALLS" ;;
+  "preview --diff") echo preview >> "$CALLS" ;;
+esac
+""",
+    }
+    for name, source in commands.items():
+        executable = tmp_path / name
+        executable.write_text(source)
+        executable.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "TAG": "testtag",
+           "CALLS": str(log), "STATE": str(state), "REFRESH_FAILS": str(int(refresh_fails))}
+    result = subprocess.run(["bash", str(HERE / "k8s" / "k8s.sh"), step], env=env, capture_output=True, text=True)
+    assert (result.returncode != 0) == refresh_fails, result.stderr
+    calls = log.read_text().splitlines()
+    assert calls == [f"refresh {job_urn} --yes" if item == "refresh" else item for item in expected]

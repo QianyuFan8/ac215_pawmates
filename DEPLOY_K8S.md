@@ -155,6 +155,9 @@ bash src/deployment/k8s/k8s.sh migrate
 
 `migrate` runs `pulumi up` with `dbJob: migrate`. That Job applies the migrations, then the api rolls out.
 
+If a retry encounters an immutable Job template, remove the failed `db-check-<tag>` Job before retrying. The
+deployment script refreshes the schema Job's Pulumi state before applying the update, so it can recreate the Job.
+
 On a fresh database, `seed` creates the schema and the demo households.
 
 Cloud Run and the cluster share one database. Migrations must stay additive (new tables, new nullable columns),

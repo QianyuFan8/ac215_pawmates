@@ -75,6 +75,21 @@ check_images() {
   done
 }
 
+refresh_schema_job() {
+  # A failed schema Job can be removed outside Pulumi before a deployment retry.
+  # Reconcile that Job's state so the retry creates it instead of patching a stale object.
+  local urn
+  urn=$(pulumi_ stack export | python3 -c '
+import json, sys
+resources = json.load(sys.stdin)["deployment"].get("resources") or []
+print(next((r["urn"] for r in resources
+            if r["urn"].endswith("::kubernetes:batch/v1:Job::db-job")), ""))
+')
+  if [ -n "$urn" ]; then
+    pulumi_ refresh --target "$urn" --yes
+  fi
+}
+
 deploy() {   # $1 = check | migrate | seed, $2 = up | preview
   local tag; tag=$(image_tag)
   login
@@ -85,7 +100,12 @@ deploy() {   # $1 = check | migrate | seed, $2 = up | preview
   pulumi_ config set imageTag "$tag"
   pulumi_ config set dbJob "$1"
   approved_model
-  if [ "$2" = preview ]; then pulumi_ preview --diff; else pulumi_ up --yes; fi
+  if [ "$2" = preview ]; then
+    pulumi_ preview --diff
+  else
+    refresh_schema_job
+    pulumi_ up --yes
+  fi
 }
 
 approved_model() {
