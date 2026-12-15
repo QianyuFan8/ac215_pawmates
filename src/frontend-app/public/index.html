@@ -123,12 +123,18 @@
       <button id="savedbtn" class="rowbtn white" type="button"><span data-icon="doc"></span><span class="grow">Saved records</span><span data-icon="chevR"></span></button>
       <section class="card record-calendar" aria-label="Records calendar">
         <header class="calendar-head">
-          <div><div id="calyear" class="small muted"></div><h2 id="calmonth"></h2></div>
-          <div class="row">
+          <!-- the year and the month open a picker, to jump straight to another month -->
+          <div class="calendar-title">
+            <button id="calyear" class="calpick small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="calpicker" disabled></button>
+            <h2><button id="calmonth" class="calpick" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="calpicker" disabled></button></h2>
+          </div>
+          <div class="row calendar-nav">
+            <button id="caltoday" class="ghost sm" type="button" disabled>Today</button>
             <button id="calprev" class="iconbtn" type="button" aria-label="Previous month" data-icon="chevL" disabled></button>
             <button id="calnext" class="iconbtn" type="button" aria-label="Next month" data-icon="chevR" disabled></button>
           </div>
         </header>
+        <div id="calpicker" class="calpicker hidden" role="group"></div>
         <div id="caldays" class="calendar-grid" role="group" aria-label="Calendar dates"></div>
         <div id="calrecords" class="calendar-records" aria-live="polite"></div>
       </section>
@@ -147,7 +153,12 @@
       <label>To <input type="date" id="rto"></label>
       <button id="mkreport">Generate report</button>
     </div>
+    <div id="rerror" class="formerr hidden" role="alert"></div>
     <div id="reportout"><div class="card empty"><div class="rempty wide-only"><span class="rei" data-icon="doc"></span><h2>Prepare a report for the vet</h2></div>Pick the dates of the visit period and generate the report. It lists the confirmed observations, with the caregiver notes behind each one, and what is still uncertain.</div></div>
+    <section id="savedreports" class="savedreports hidden" aria-labelledby="savedreports_h">
+      <h3 class="sect" id="savedreports_h">Saved reports</h3>
+      <div id="reportlist"></div>
+    </section>
   </section>
 
   <!-- 04 Ask BetterPaws -->

@@ -137,6 +137,9 @@ at desktop size and on a Pixel 7 viewport.
 | ask | a care question returns an answer with `[1]` citations and source links |
 | ask, emergency | a seizure question gets the emergency referral, not an answer |
 | report | the visit report renders with citations to notes; the PDF downloads |
+| saved reports and range | saved reports are listed under "Saved reports" with the period as the title, the generation date and a right-aligned Download PDF at both sizes; a backwards or incomplete range shows an error and sends no request; an empty list explains itself |
+| no pet yet | Report and Record explain that a pet must be added or joined, offer Add a pet, and request nothing |
+| records calendar | the year and month pickers jump to any month (Feb 29 kept in a leap year), the arrows cross a year boundary, Today returns, and a jump fetches the timeline once |
 | groups | recommended groups load |
 | error states | a 503 from Ask shows a readable error and re-enables the button; an API failure on load shows "Try again", which recovers |
 | layout | no horizontal scrolling and the bottom navigation is visible |

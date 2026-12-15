@@ -479,3 +479,40 @@ describe("report citations: numbered once per report, from the server's order", 
     assert.deepEqual(BP.citeOrder(md), order);
   });
 });
+
+describe("records calendar: jumping to another month", () => {
+  test("month lengths and leap years: the same day, or the month's last day", () => {
+    assert.equal(BP.monthJump("2026-01-31", 2024, 1), "2024-02-29");                  // leap year
+    assert.equal(BP.monthJump("2026-01-31", 2023, 1), "2023-02-28");
+    assert.equal(BP.monthJump("2026-01-31", 2026, 3), "2026-04-30");
+    assert.equal(BP.monthJump("2026-03-15", 2025, 11), "2025-12-15");                  // across a year
+    assert.equal(BP.monthJump(null, 2026, 0), "2026-01-01");
+    assert.equal(BP.daysInMonth(2000, 1), 29);                                           // divisible by 400
+    assert.equal(BP.daysInMonth(1900, 1), 28);                                           // divisible by 100
+  });
+  test("the year picker pages through twelve years at a time", () => {
+    assert.equal(BP.yearPageStart(2026), 2016);
+    assert.equal(BP.yearPageStart(2028), 2028);
+    assert.equal(BP.yearPageStart(2027), 2016);
+  });
+});
+
+describe("visit report: the date range and saved report titles", () => {
+  const max = "2026-12-15";
+  test("a range is refused when a date is missing, it runs backwards or ends in the future", () => {
+    assert.equal(BP.reportRangeError({ from: "", to: "2026-10-01", max }), "Pick both a start and an end date.");
+    assert.equal(BP.reportRangeError({ from: "2026-10-02", to: "2026-10-01", max }), "The start date must be on or before the end date.");
+    assert.equal(BP.reportRangeError({ from: "2026-12-01", to: "2026-12-16", max }), "The end date cannot be in the future.");
+  });
+  test("a single day and an ordinary range are fine", () => {
+    assert.equal(BP.reportRangeError({ from: "2026-10-01", to: "2026-10-01", max }), "");
+    assert.equal(BP.reportRangeError({ from: "2025-12-20", to: "2026-01-05", max }), "");
+  });
+  test("a saved report is titled by its period", () => {
+    assert.equal(BP.reportPeriodLabel("2026-09-21", "2026-10-01"), "Sep 21 – Oct 1, 2026");
+    assert.equal(BP.reportPeriodLabel("2025-12-20", "2026-01-05"), "Dec 20, 2025 – Jan 5, 2026");
+    assert.equal(BP.reportPeriodLabel("2026-10-01", "2026-10-01"), "Oct 1, 2026");
+    assert.equal(BP.reportPeriodLabel("2026-09-21T00:00:00", "2026-10-01"), "Sep 21 – Oct 1, 2026");
+    assert.equal(BP.reportPeriodLabel("nope", "2026-10-01"), "");
+  });
+});

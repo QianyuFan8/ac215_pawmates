@@ -6,7 +6,8 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        evidenceLabel, newsTopic, newsTags, nothingRecorded, featuredDemo } = BP;
+        evidenceLabel, newsTopic, newsTags, nothingRecorded, featuredDemo,
+        reportRangeError, reportPeriodLabel, monthJump, yearPageStart } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -41,6 +42,7 @@ const ICON_PATHS = {
   cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
   dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
   external: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+  download: '<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   // the logo's mark: sage toe beans and a coral heart for the pad (filled, not stroked)
   pawheart: '<g stroke="none"><circle cx="5.6" cy="9.4" r="2.2" style="fill:var(--primary)"/><circle cx="9.6" cy="5.6" r="2.3" style="fill:var(--primary)"/>'
@@ -246,7 +248,7 @@ function openTab(name, { load = true } = {}) {
   remember(TAB_KEY, name);
   if (name !== "groups") setUrlTab(null);
   else if (!$("#news").classList.contains("hidden")) setUrlTab("newsletter");
-  if (load) ({ home: loadHome, record: loadPending, report: loadDemoReports, ask: loadAsk, groups: loadGroupsTab })[name]?.();
+  if (load) ({ home: loadHome, record: loadPending, report: loadReportTab, ask: loadAsk, groups: loadGroupsTab })[name]?.();
   applyRole();
   window.scrollTo(0, 0);
 }
@@ -497,17 +499,25 @@ async function signedInWithGoogle(resp) {
   } catch (e) { setPasswordError("#loginerr", e.message); }
 }
 
+// No pet yet: say why the screen is empty and offer the two ways to get one (the same as Home's)
+const noPetHtml = (msg) => `<div>${esc(msg)}</div><div class="row nopet-actions"><button type="button" data-addpet>Add a pet</button>
+  <button type="button" class="ghost" data-joinpet>Join with a code</button></div>`;
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-addpet]")) openPetForm();
+  else if (e.target.closest("[data-joinpet]")) openJoin();
+});
 // what this caregiver may do with this pet (Owner: everything; Editor: record, confirm, correct; Viewer: read only)
 function applyRole() {
   const edit = can("editor");
-  $("#report .daterow").classList.toggle("hidden", isSharedDemo() && !edit);
-  $("#rpreview").classList.toggle("hidden", isSharedDemo() && !edit);
+  $("#report .daterow").classList.toggle("hidden", !PET || (isSharedDemo() && !edit));
+  $("#rpreview").classList.toggle("hidden", !PET || (isSharedDemo() && !edit));
   $("#recorder").classList.toggle("off", !edit);
   $("#mic").disabled = !edit || !voiceOn;
   $("#typed").disabled = $("#sendtext").disabled = $("#addphoto").disabled = !edit;
   $("#readonly").classList.toggle("hidden", edit);
-  $("#readonly").textContent = !PET ? "Add a pet or join one on Home first."
-    : `You can see ${PET.name}'s record but not add to it (${PET.role}). Ask the owner for editor access.`;
+  if (PET) $("#readonly").textContent = `You can see ${PET.name}'s record but not add to it (${PET.role}). Ask the owner for editor access.`;
+  else $("#readonly").innerHTML = isSharedDemo() ? "No demo cases are available."
+    : noPetHtml("Add a pet, or join one with the code its owner gave you, to start recording.");
   $("#mkreport").disabled = !edit;
   $("#mkreport").title = edit ? "" : "Viewers can open reports but not build them";
   $("#accessbtn").classList.toggle("hidden", !PET);
@@ -1068,7 +1078,7 @@ async function loadPending() {
     if ($("#savedsheet").open) refreshTimeline();
   }
   try {
-    if (!PET) { $("#pending").innerHTML = `<div class="card empty">Add a pet or join one on Home to start recording.</div>`; return; }
+    if (!PET) { $("#pending").innerHTML = `<div class="card empty">Nothing is waiting for confirmation.</div>`; return; }
     if (!$("#pending").children.length) $("#pending").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
     const ps = await api(P("/pending"));
     // Show photo evidence first, then put actionable items first within each group.
@@ -1241,9 +1251,12 @@ function calendarDates() {
 function renderCalendar() {
   const days = calendarDates();
   const focusedDay = $("#caldays").contains(document.activeElement) ? document.activeElement.dataset.date : null;
+  const monthName = calendarMonth.toLocaleDateString([], { month: "long" });
   $("#calyear").textContent = calendarMonth.getFullYear();
-  $("#calmonth").textContent = calendarMonth.toLocaleDateString([], { month: "long" });
-  $("#calprev").disabled = $("#calnext").disabled = false;
+  $("#calmonth").textContent = monthName;
+  $("#calyear").setAttribute("aria-label", `${calendarMonth.getFullYear()}, choose a year`);
+  $("#calmonth").setAttribute("aria-label", `${monthName}, choose a month`);
+  for (const b of ["#calprev", "#calnext", "#caltoday", "#calyear", "#calmonth"]) $(b).disabled = false;
   const now = calendarDayKey(new Date());
   $("#caldays").innerHTML = calendarWeekdays + days.map((date) => {
     const key = calendarDayKey(date), count = calendarEvents.get(key)?.length || 0;
@@ -1268,7 +1281,8 @@ async function loadCalendar() {
     calendarMonth = calendarDay = null;
     calendarEvents = new Map();
     $("#calyear").textContent = $("#calmonth").textContent = $("#caldays").innerHTML = "";
-    $("#calprev").disabled = $("#calnext").disabled = true;
+    closeCalPicker();
+    for (const b of ["#calprev", "#calnext", "#caltoday", "#calyear", "#calmonth"]) $(b).disabled = true;
   }
   if (!petId) { $("#calrecords").innerHTML = '<div class="empty">No pet yet.</div>'; return; }
   const timelinePath = P("/timeline");
@@ -1307,6 +1321,7 @@ async function loadCalendar() {
   }
 }
 function selectCalendarDate(date) {
+  if (calPick) closeCalPicker();
   const month = calendarMonthOf(date);
   calendarDay = calendarDayKey(date);
   if (month.getTime() !== calendarMonth.getTime()) {
@@ -1317,6 +1332,65 @@ function selectCalendarDate(date) {
     renderCalendar();
   }
 }
+// The year and the month open a picker in place of the dates: a year, then a month, goes straight there. Picking
+// only redraws the picker; the month's records are fetched once, when a month is chosen.
+let calPick = null, calPickYear = 0;
+function closeCalPicker() {
+  calPick = null;
+  $("#calpicker").classList.add("hidden");
+  $("#caldays").classList.remove("hidden");
+  $("#calyear").setAttribute("aria-expanded", "false");
+  $("#calmonth").setAttribute("aria-expanded", "false");
+}
+function openCalPicker(mode, year = calendarMonth.getFullYear()) {
+  calPick = mode; calPickYear = year;
+  const now = new Date(), shownY = calendarMonth.getFullYear(), shownM = calendarMonth.getMonth();
+  const step = (attr, by, label) => `<button type="button" class="iconbtn" ${attr}="${by}" aria-label="${label}">${icon(by < 0 ? "chevL" : "chevR")}</button>`;
+  let head, cells;
+  if (mode === "year") {
+    const first = yearPageStart(year);
+    head = `${step("data-pickpage", -12, "Earlier years")}<span class="calpick-title">${first} – ${first + 11}</span>${step("data-pickpage", 12, "Later years")}`;
+    cells = Array.from({ length: 12 }, (_, i) => first + i).map((y) => `<button type="button" data-pickyear="${y}"
+      aria-pressed="${y === shownY}"${y === now.getFullYear() ? ' aria-current="date"' : ""}>${y}</button>`).join("");
+  } else {
+    head = `${step("data-pickstep", -1, "Previous year")}<button type="button" class="calpick-title" data-pickmode="year"
+      aria-label="${year}, choose a year">${year}</button>${step("data-pickstep", 1, "Next year")}`;
+    cells = Array.from({ length: 12 }, (_, m) => `<button type="button" data-pickmonth="${m}"
+      aria-label="${esc(new Date(year, m, 1).toLocaleDateString([], { month: "long", year: "numeric" }))}"
+      aria-pressed="${year === shownY && m === shownM}"${year === now.getFullYear() && m === now.getMonth() ? ' aria-current="date"' : ""}>
+      ${esc(new Date(2024, m, 1).toLocaleDateString([], { month: "short" }))}</button>`).join("");
+  }
+  const picker = $("#calpicker");
+  picker.innerHTML = `<div class="calpick-head">${head}</div><div class="calpick-grid">${cells}</div>`;
+  picker.setAttribute("aria-label", mode === "year" ? "Choose a year" : `Choose a month in ${year}`);
+  picker.classList.remove("hidden");
+  $("#caldays").classList.add("hidden");
+  $("#calyear").setAttribute("aria-expanded", String(mode === "year"));
+  $("#calmonth").setAttribute("aria-expanded", String(mode === "month"));
+}
+$("#calyear").onclick = () => (calPick === "year" ? closeCalPicker() : openCalPicker("year"));
+$("#calmonth").onclick = () => (calPick === "month" ? closeCalPicker() : openCalPicker("month"));
+$("#calpicker").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  // the picker is redrawn, so the focus goes back to the matching button in the new one
+  const refocus = (sel) => $(`#calpicker ${sel}`)?.focus();
+  if (d.pickpage) { openCalPicker("year", calPickYear + Number(d.pickpage)); refocus(`[data-pickpage="${d.pickpage}"]`); }
+  else if (d.pickstep) { openCalPicker("month", calPickYear + Number(d.pickstep)); refocus(`[data-pickstep="${d.pickstep}"]`); }
+  else if (d.pickmode) { openCalPicker("year", calPickYear); refocus('[aria-pressed="true"], [data-pickyear]'); }
+  else if (d.pickyear) { openCalPicker("month", Number(d.pickyear)); refocus('[aria-pressed="true"], [data-pickmonth]'); }
+  else if (d.pickmonth) {
+    const key = monthJump(calendarDay, calPickYear, Number(d.pickmonth));
+    closeCalPicker();
+    selectCalendarDate(new Date(`${key}T00:00:00`));
+    $("#calmonth").focus();
+  }
+};
+// Escape closes the picker, wherever the focus is in the calendar (the year or month button, or the picker)
+$(".record-calendar").addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && calPick) { e.preventDefault(); e.stopPropagation(); const back = calPick === "year" ? "#calyear" : "#calmonth"; closeCalPicker(); $(back).focus(); }
+});
+$("#caltoday").onclick = () => { closeCalPicker(); selectCalendarDate(new Date()); };
 $("#calprev").onclick = () => selectCalendarDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
 $("#calnext").onclick = () => selectCalendarDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
 $("#caldays").onclick = (e) => {
@@ -1330,7 +1404,12 @@ $("#caldays").onclick = (e) => {
 // A report can only cover days that have happened, and the range has to run forwards.
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const shortYmd = (s) => s ? new Date(s + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+function showRangeError(msg) {
+  $("#rerror").textContent = msg;
+  $("#rerror").classList.toggle("hidden", !msg);
+}
 function clampDates(changed) {
+  showRangeError("");
   const from = $("#rfrom"), to = $("#rto"), max = today();
   from.max = to.max = max;
   // whichever field the user just touched is the one they meant; move the other one
@@ -1363,31 +1442,53 @@ const reportOrder = (r) => r.citations || citeOrder(r.markdown);
 
 let REPORT = null;
 const REPORT_HINT = $("#reportout").innerHTML;   // the "pick dates and generate" empty state from index.html
-async function loadDemoReports() {
-  if (!isSharedDemo() || REPORT) return;
-  const out = $("#reportout");
-  const pet = PET;
-  if (!pet) {
-    out.innerHTML = '<div class="card empty">No demo cases are available.</div>';
+// The report tab: without a pet there is nothing to report on, so it says so and offers Add a pet / Join; with one,
+// the saved reports are listed under the form (every caregiver can download them; owners and editors generate them)
+async function loadReportTab() {
+  if (!PET) {
+    REPORT = null;
+    $("#savedreports").classList.add("hidden");
+    $("#reportout").innerHTML = isSharedDemo() ? '<div class="card empty">No demo cases are available.</div>'
+      : `<div class="card empty nopet">${noPetHtml("Reports are built from a pet's saved records. Add a pet, or join one with the code its owner gave you, before generating a report.")}</div>`;
     return;
   }
-  out.innerHTML = '<div class="card empty">Loading saved reports…</div>';
+  if ($("#reportout .nopet")) $("#reportout").innerHTML = REPORT_HINT;          // a pet was added since
+  await loadSavedReports();
+}
+let reportsSeq = 0;
+const generatedAt = new Intl.DateTimeFormat([], { dateStyle: "medium", timeStyle: "short" });
+function reportRow(r) {
+  const period = reportPeriodLabel(r.period_start, r.period_end) || `${r.period_start} – ${r.period_end}`;
+  const made = r.created_at ? new Date(r.created_at) : null;
+  return `<div class="li reportrow"><span class="gicon">${icon("doc")}</span>
+    <div class="grow"><div class="name">${esc(period)}</div>
+      ${made && !isNaN(made) ? `<div class="small muted">Generated ${esc(generatedAt.format(made))}</div>` : ""}</div>
+    <a class="btn ghost sm dl" href="${P(`/reports/${encodeURIComponent(r.report_id)}.pdf`)}" download
+      aria-label="Download PDF, ${esc(period)}">${icon("download")}<span>Download PDF</span></a></div>`;
+}
+async function loadSavedReports() {
+  const pet = PET, seq = ++reportsSeq, list = $("#reportlist");
+  $("#savedreports").classList.remove("hidden");
+  if (list.dataset.pet !== pet.pet_id) list.innerHTML = '<div class="card empty"><span class="spin"></span>Loading saved reports...</div>';
+  list.dataset.pet = pet.pet_id;
   try {
     const reports = await api(P("/reports"));
-    if (PET !== pet || REPORT) return;
-    out.innerHTML = reports.length ? reports.map((r) => `<div class="card row">
-      <div class="grow"><b>Visit report</b><div class="small muted">${esc(r.period_start)} to ${esc(r.period_end)}</div></div>
-      <a class="btn ghost" href="${P(`/reports/${encodeURIComponent(r.report_id)}.pdf`)}" download>Download PDF</a>
-    </div>`).join("") : '<div class="card empty">No saved reports for this demo case.</div>';
+    if (seq !== reportsSeq || PET !== pet) return;
+    list.innerHTML = reports.length ? `<div class="card list">${reports.map(reportRow).join("")}</div>`
+      : `<div class="card empty">No saved reports for ${esc(pet.name)} yet. ${can("editor")
+        ? "Generate one above and it will be listed here." : "Reports that an owner or editor generates will be listed here."}</div>`;
   } catch (e) {
-    if (PET === pet && !REPORT) out.innerHTML = errBox(e);
+    if (seq === reportsSeq && PET === pet) list.innerHTML = errBox(e);
   }
 }
 
 $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
-  clampDates();
+  if (!PET) { loadReportTab(); return; }
   if (!can("editor")) return;
-  if (!$("#rfrom").value || !$("#rto").value) { toast("Pick both a start and an end date."); return; }
+  // checked here as well as by the API: a range that cannot be built is never sent
+  const problem = reportRangeError({ from: $("#rfrom").value, to: $("#rto").value, max: today() });
+  showRangeError(problem);
+  if (problem) { $(problem.startsWith("The end") ? "#rto" : "#rfrom").focus(); return; }
   $("#reportout").innerHTML = `<div class="card empty"><span class="spin"></span>Building the report...</div>`;
   try {
     const r = await api(P("/reports"), { method: "POST", body: JSON.stringify({ start: $("#rfrom").value, end: $("#rto").value }), timeout: 60000 });
@@ -1414,6 +1515,7 @@ $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
       : `<div class="card md">${mdHtml(r.markdown, order)}</div>`;
     $("#reportout").insertAdjacentHTML("beforeend", `<a class="btn big block" href="${pdf}" download>${icon("doc")}Export PDF</a>`);
     $("#rpreview").disabled = false; $("#rpreview").title = "";
+    loadSavedReports();
   } catch (e) {
     $("#reportout").innerHTML = errBox(e, "retryrep");
     $("#retryrep").onclick = () => $("#mkreport").click();

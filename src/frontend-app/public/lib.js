@@ -61,6 +61,37 @@ const BP = (() => {
     return { from, to };
   };
 
+  // A report's dates, checked before anything is sent: both set, in order (one day is fine), none in the future.
+  // "" when the range is fine, else the message to show. Dates are YYYY-MM-DD, which sort as text.
+  const reportRangeError = ({ from, to, max }) => {
+    if (!from || !to) return "Pick both a start and an end date.";
+    if (from > to) return "The start date must be on or before the end date.";
+    if (max && to > max) return "The end date cannot be in the future.";
+    return "";
+  };
+  // A saved report's period as a card title: "Sep 21 – Oct 1, 2026", "Dec 20, 2025 – Jan 5, 2026", "Oct 1, 2026"
+  const reportPeriodLabel = (start, end) => {
+    const d = (s) => new Date(`${String(s).slice(0, 10)}T12:00:00`);
+    const a = d(start), b = d(end);
+    if (isNaN(a) || isNaN(b)) return "";
+    const md = { month: "short", day: "numeric" }, mdy = { ...md, year: "numeric" };
+    if (String(start).slice(0, 10) === String(end).slice(0, 10)) return b.toLocaleDateString("en-US", mdy);
+    const sameYear = a.getFullYear() === b.getFullYear();
+    return `${a.toLocaleDateString("en-US", sameYear ? md : mdy)} – ${b.toLocaleDateString("en-US", mdy)}`;
+  };
+
+  // ---------- records calendar ----------
+  // Months are 0-based as in Date. new Date(y, m + 1, 0) is the last day of month m, so leap years come for free.
+  const daysInMonth = (year, month) => new Date(year, month + 1, 0).getDate();
+  // The day to select after jumping to another month: the same day of the month, or the month's last day when it is
+  // shorter (Jan 31 -> Feb 28, or Feb 29 in a leap year). Returns a local YYYY-MM-DD key.
+  const monthJump = (dayKey, year, month) => {
+    const day = Math.min(Number(String(dayKey || "").slice(8, 10)) || 1, daysInMonth(year, month));
+    return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  };
+  // The year picker shows twelve years at a time, on fixed pages (2016-2027, 2028-2039 ...)
+  const yearPageStart = (year) => Math.floor(year / 12) * 12;
+
   // ---------- people and pets ----------
   // "Rita Gomez" -> "RG", "alex" -> "A": a caregiver's avatar (caregivers have no photos)
   const initials = (name) => String(name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2)
@@ -330,7 +361,8 @@ const BP = (() => {
   // no question, no answer. Without a word from the app it looks saved, so the caller says it is not.
   const nothingRecorded = (r) => !!r && r.status === "done" && !(r.items || []).length;
 
-  return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
+  return { reportRangeError, reportPeriodLabel, daysInMonth, monthJump, yearPageStart,
+           esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, citeOrder, numberCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
            factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, newsTags, conditionTag, nothingRecorded,

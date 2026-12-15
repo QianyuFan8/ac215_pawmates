@@ -360,6 +360,10 @@ class ReportIn(BaseModel):
 
 @router.post("/pets/{pet_id}/reports", tags=["report"])
 def make_report(body: ReportIn, acc: PetAccess = editor):
+    """A report for the days from `start` to `end`, both included (one day when they are equal). A range that runs
+    backwards is refused before anything is built or stored."""
+    if body.start > body.end:
+        raise HTTPException(422, "The start date must be on or before the end date.")
     t0 = time.time()
     r = report.build(acc.pet_id, body.start, body.end)
     obs.event("report", latency_ms=int((time.time() - t0) * 1000), days=(body.end - body.start).days + 1)
@@ -368,7 +372,8 @@ def make_report(body: ReportIn, acc: PetAccess = editor):
 
 @router.get("/pets/{pet_id}/reports", tags=["report"])
 def saved_reports(acc: PetAccess = viewer):
-    return q("""SELECT report_id, period_start, period_end FROM reports
+    """The saved reports, newest period first; `created_at` is when each one was generated."""
+    return q("""SELECT report_id, period_start, period_end, created_at FROM reports
                 WHERE pet_id=%s AND pdf_key IS NOT NULL ORDER BY period_end DESC, created_at DESC LIMIT 20""",
              (acc.pet_id,))
 

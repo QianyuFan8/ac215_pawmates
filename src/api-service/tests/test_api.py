@@ -192,6 +192,16 @@ def test_report_with_a_bad_date_is_422(client):
     assert client.post("/api/pets/p_mimi/reports", json={"start": "last week", "end": "2026-10-01"}).status_code == 422
 
 
+def test_a_report_range_that_runs_backwards_is_refused_and_nothing_is_built(client, monkeypatch):
+    built = []
+    monkeypatch.setattr(pets.report, "build", lambda pet, start, end: built.append((start, end)) or {"report_id": "rp_1"})
+    r = client.post("/api/pets/p_mimi/reports", json={"start": "2026-10-02", "end": "2026-10-01"})
+    assert r.status_code == 422 and r.json()["detail"] == "The start date must be on or before the end date."
+    assert built == []
+    assert client.post("/api/pets/p_mimi/reports", json={"start": "2026-10-01", "end": "2026-10-01"}).status_code == 200
+    assert built == [(date(2026, 10, 1), date(2026, 10, 1))]                          # a single day is a valid range
+
+
 def test_unknown_report_pdf_is_404(client):
     assert client.get("/api/pets/p_mimi/reports/rp_nope.pdf").status_code == 404
 
