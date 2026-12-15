@@ -13,9 +13,10 @@
 
 <!-- sign in (AUTH_MODE=google): shown instead of the app when there is no session -->
 <section id="login" class="hidden">
-  <!-- The order here is the phone order: what BetterPaws is, sign-in, then the artwork and features.
-       From 1024 px .lcol (headline, introduction, sign-in) and .rcol (artwork, features in 2 x 2) are two columns;
-       below that both wrappers are display:contents, so phones and tablets stack the same elements in this order. -->
+  <!-- The order here is the phone order: what BetterPaws is, sign-in, the artwork, then the features.
+       From 1024 px .lcol (headline, introduction, sign-in) and .rcol (the artwork, centred beside it) are the hero's
+       two columns and the four features are a row of their own below; under 1024 px both wrappers are
+       display:contents, so phones and tablets stack the same elements in this order. -->
   <div class="lcol">
   <header class="lhead">
     <div class="lbrand logo" data-icon="pawheart" data-label="BetterPaws"></div>
@@ -51,7 +52,8 @@
   </div>
   <div class="rcol">
   <img class="hero" src="brand/hero.webp" width="800" height="450" alt="BetterPaws: caregivers sharing one cat's care record">
-  <ul class="lfeatures">
+  </div>
+  <ul class="lfeatures" aria-label="What BetterPaws does">
     <li><span class="lfi" data-icon="people"></span><div><b>Shared care records</b>
       <span>One shared health record for every caregiver.</span></div></li>
     <li><span class="lfi" data-icon="mic"></span><div><b>Record and reconcile</b>
@@ -61,7 +63,6 @@
     <li><span class="lfi" data-icon="chat"></span><div><b>Care questions, with sources</b>
       <span>Get answers grounded in trusted pet care resources. Not a diagnosis.</span></div></li>
   </ul>
-  </div>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
 </section>
 

@@ -228,11 +228,11 @@ checks:
 * the sign-in controls form one column, with "or" between them;
 * Google's button is 40 px high, as wide as the email field up to Google's 400 px limit, and centred under it;
 * the form's fields are on the first screen, and nothing scrolls sideways;
-* from 1024 px, the headline and introduction sit above the card and no wider than it, the artwork starts level
-  with the headline in the right column, and the features form a 2 x 2 grid below it;
-* at the desktop sizes, the headline, card and all four features fit the viewport, and the two columns end within
-  40 px of each other;
-* below 1024 px, the form comes before the artwork;
+* from 1024 px, the headline and introduction sit above the card and no wider than it, the artwork is in the
+  right column, centred against the headline-to-card stack, and the four features are a separate section below,
+  spanning a centred container of at most 1160 px (four in a row from 1200 px, 2 x 2 below that);
+* the desktop layout does not change with the window height, so shorter windows scroll to the features;
+* below 1024 px, the form comes before the artwork, and the features follow it;
 * Create an account still switches the form.
 
 Real Google sign-in is checked by hand in production.
