@@ -710,22 +710,28 @@ test.describe("group discussion", () => {
     };
     await inside(target.locator(".pop"));
     await page.keyboard.press("Escape");
-    // the same message scrolled to the bottom of the visible list (on phones the list continues below the window and
-    // under the tab bar): the menu opens upwards instead, still whole
-    await list.evaluate((el) => {
+    // a received message scrolled to the bottom of the visible list (on phones the list continues below the window and
+    // under the tab bar): its menu opens upwards instead, still whole. The page picks a message that can be scrolled
+    // there and opens the menu with a DOM click, so Playwright does not scroll it back into the middle first.
+    const lowId = await list.evaluate((el) => {
       const nav = document.querySelector("nav.tabbar")?.getBoundingClientRect();
       const end = Math.min(el.getBoundingClientRect().bottom, innerHeight,
-        nav && nav.height && nav.top > innerHeight / 2 ? nav.top : Infinity);
-      const btn = el.querySelector('.gm[data-gmid="104"] [data-menu]').getBoundingClientRect();
-      el.scrollTop += btn.bottom - (end - 8);
+        nav && nav.height && nav.top > innerHeight / 2 ? nav.top : Infinity) - 8;
+      for (const btn of [...el.querySelectorAll(".gm.other [data-menu]")].reverse()) {
+        el.scrollTop += btn.getBoundingClientRect().bottom - end;
+        if (Math.abs(btn.getBoundingClientRect().bottom - end) < 2) return btn.closest(".gm").dataset.gmid;
+      }
+      return null;
     });
-    await more.click();
-    await expect(target.locator(".pop")).toBeVisible();
-    await inside(target.locator(".pop"));
-    expect((await target.locator(".pop").boundingBox()).y).toBeLessThan((await more.boundingBox()).y);
+    expect(lowId).not.toBeNull();
+    const low = list.locator(`.gm[data-gmid="${lowId}"]`), lowMore = low.locator("[data-menu]");
+    await lowMore.evaluate((b) => b.click());
+    await expect(low.locator(".pop")).toBeVisible();
+    await inside(low.locator(".pop"));
+    expect((await low.locator(".pop").boundingBox()).y).toBeLessThan((await lowMore.boundingBox()).y);
     await list.evaluate((el) => { el.scrollTop -= 40; });                    // scrolling the list closes it
-    await expect(target.locator("[data-rep]")).toBeHidden();
-    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await expect(low.locator("[data-rep]")).toBeHidden();
+    await expect(lowMore).toHaveAttribute("aria-expanded", "false");
     await target.scrollIntoViewIfNeeded();
     await more.focus();
     await page.keyboard.press("Enter");
