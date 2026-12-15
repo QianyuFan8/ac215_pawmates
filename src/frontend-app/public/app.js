@@ -495,7 +495,7 @@ async function showLogin() {
       const button = $("#gbtn");
       google.accounts.id.renderButton(button, {
         theme: "outline", size: "large", text: "continue_with", shape: "pill",
-        width: String(Math.min(240, button.clientWidth)),
+        width: String(Math.min(400, button.clientWidth)),   // as wide as the fields above it (Google allows 400 px at most)
       });
     };
     s.onerror = () => setPasswordError("#loginerr", "Google sign-in could not load.");

@@ -601,29 +601,42 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 body.signedout .app { display:flex; flex-direction:column; min-height:100dvh;
   padding-bottom:calc(24px + env(safe-area-inset-bottom, 0px)); }
 body.signedout .app::after { position:absolute; bottom:0; }
+/* Phones read top to bottom: logo, headline, sign-in, then the artwork and the features (index.html order). */
 #login { display:flex; flex:1; flex-direction:column; padding-top:16px; }
-#login .hero { display:block; width:100%; height:auto; aspect-ratio:16 / 9; border-radius:var(--r-card); margin:0 0 14px;
+.lhead { text-align:center; margin:0 0 14px; }
+.lbrand { margin:0 0 8px; }
+.lhead h1 { font-size:22px; line-height:1.25; letter-spacing:-.015em; margin:0 0 6px; color:var(--ink); }
+.lsub { font-size:15px; color:var(--muted); margin:0; }
+#login .hero { display:block; width:100%; height:auto; aspect-ratio:16 / 9; border-radius:var(--r-card); margin:16px 0 0;
                box-shadow:var(--shadow); background:#FCF4EC; }
 #login h2 { margin:4px 0 6px; font-size:20px; }
-#login .legal { margin:auto 0 0; padding-top:4px; }
+.lfeatures { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:10px; }
+.lfeatures li { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; background:var(--card); border:1px solid var(--line);
+  border-radius:18px; box-shadow:var(--shadow); }
+.lfeatures b { display:block; margin-bottom:2px; }
+.lfeatures li > div > span { font-size:14px; line-height:1.4; color:var(--muted); }
+.lfi svg { width:34px; height:34px; padding:8px; border-radius:50%; background:var(--primary); color:var(--on-primary); flex:none; }
+#login .legal { margin:auto 0 0; padding-top:16px; }
 a.logo { text-decoration:none; }
 .doc h1 { font-size:22px; } .doc h2 { font-size:16px; margin-top:22px; } .doc li { margin:4px 0; }
 .legal { text-align:center; margin-top:14px; }
 .login-card { padding:20px; }
-.login-methods { display:grid; gap:20px; margin-top:16px; }
-.google-login { display:flex; flex-direction:column; justify-content:center; padding-top:18px; border-top:1px solid var(--line); }
+/* one column at every width: email and password, the two actions, "or", then Google */
+.login-methods { display:grid; gap:14px; margin-top:12px; }
+.google-login { display:flex; flex-direction:column; justify-content:center; }
 .gbtn { display:flex; justify-content:center; min-height:40px; }
+.ordiv { display:flex; align-items:center; gap:12px; font-size:13px; color:var(--muted); }
+.ordiv::before, .ordiv::after { content:""; flex:1; border-top:1px solid var(--line); }
+/* "or" only between two methods that are both offered */
+#passwordlogin.hidden + .ordiv, .ordiv:has(+ .google-login.hidden) { display:none; }
 .passwordform { text-align:left; }
 .login-methods > * { min-width:0; }
 .passwordform .row { margin-top:12px; flex-wrap:wrap; }
+#passwordlogin .row > button { flex:1 1 140px; }
 .passwordsettings { margin-top:12px; }
 .passwordsettings summary { cursor:pointer; color:var(--primary); }
 .password-error { color:var(--bad); margin:5px 0 0; }
 .passwordform [aria-invalid="true"] { border-color:var(--bad); }
-@media (min-width:640px) {
-  .login-methods { grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); }
-  .google-login { padding:0 0 0 18px; border-top:0; border-left:1px solid var(--line); }
-}
 body.signedout main, body.signedout nav.tabbar { display:none; }
 button.pill:hover { background:var(--primary-soft); }
 /* privacy.html / terms.html: plain pages without the app shell */
@@ -663,8 +676,7 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
    column. Desktops (1024px and up) get a labelled sidebar and multi-column screens. The tab bar's height token
    drops to 0 here, which by itself releases every rule that left room for it (app padding, sheet insets, the Ask
    screen's height, the composer's dock). Elements that only make sense on wide screens are hidden on phones. */
-.lintro, .navbrand, .navsettings, .wide-only { display:none; }
-.lauth { display:flex; flex-direction:column; flex:1; }          /* on phones: the sign-in stack exactly as before */
+.navbrand, .navsettings, .wide-only { display:none; }
 
 @media (min-width:768px) {
   /* no tab bar along the bottom: the discussion takes the screen's height, less a margin */
@@ -740,19 +752,15 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .newssect.imp.n1 .news .ttl { font-size:18px; }
   .newssect.imp.n3 .newsgrid > :first-child { grid-column:1 / -1; }
 
-  /* sign in: what BetterPaws is, above the sign-in stack */
-  body.signedout .app { margin-left:0; padding:40px var(--gutter); }
+  /* sign in on tablets: the same order as phones, in a wider column */
+  body.signedout .app { margin-left:0; padding:32px var(--gutter); }
   body.signedout .app::after { left:0; width:100%; }
   #login { max-width:640px; width:100%; margin:0 auto; padding-top:0; flex:none; }
-  .lintro { display:block; margin:0 0 24px; }
-  .lintro h1 { font-size:30px; line-height:1.2; letter-spacing:-.015em; margin:0 0 10px; color:var(--ink); }
-  .lsub { font-size:16px; color:var(--muted); margin:0 0 20px; max-width:56ch; }
-  .lfeatures { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
-  .lfeatures li { display:flex; gap:12px; align-items:flex-start; padding:14px; background:var(--card); border:1px solid var(--line);
-    border-radius:18px; box-shadow:var(--shadow); }
-  .lfeatures b { display:block; margin-bottom:2px; }
-  .lfeatures li > div > span { font-size:14px; color:var(--muted); }
-  .lfi svg { width:36px; height:36px; padding:8px; border-radius:50%; background:var(--primary); color:var(--on-primary); flex:none; }
+  .lhead { text-align:left; margin:0 0 20px; }
+  .lbrand { justify-content:flex-start; }
+  .lhead h1 { font-size:30px; line-height:1.2; margin:0 0 8px; }
+  .lsub { font-size:16px; max-width:60ch; }
+  .lfeatures { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; margin-top:20px; }
 }
 
 @media (min-width:1024px) {
@@ -802,27 +810,29 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   #gchat.hidden + .gchat-empty.wide-only { display:flex; flex-direction:column; align-items:center; gap:8px; padding:24px 20px; }
   .gchat-empty svg { width:30px; height:30px; color:var(--primary); }
 
-  /* The desktop introduction and sign-in card sit to the left of the artwork. */
-  body.signedout .app { padding-top:0; }
-  body.signedout .app::before { content:""; position:absolute; left:0; right:0; top:0; height:72px; z-index:-1;
+  /* Desktop sign-in: the headline across the full width, then the sign-in card beside the artwork, then the
+     four features in one row - all on the first screen at 1366 x 768 and up. */
+  body.signedout .app { padding-top:0; padding-bottom:16px; }
+  body.signedout .app::before { content:""; position:absolute; left:0; right:0; top:0; height:56px; z-index:-1;
     background:var(--card); border-bottom:1px solid var(--line); }
-  #login { max-width:1180px; display:grid; grid-template-columns:minmax(0, 1.08fr) minmax(0, .92fr); column-gap:40px;
-    grid-template-areas:"brand brand" "title hero" "sub hero" "signin hero" "feat feat" "legal legal";
-    grid-template-rows:auto auto auto auto auto auto; align-items:start; }
-  .lintro, .lauth { display:contents; }
-  .lbrand { grid-area:brand; display:flex; justify-content:flex-start; align-items:center; min-height:72px; margin:0 0 52px; font-size:22px; }
-  .lintro h1 { grid-area:title; font-size:44px; margin:0 0 14px; }
-  .lsub { grid-area:sub; font-size:17px; margin:0 0 24px; }
-  #login .login-card { grid-area:signin; margin:0; padding:26px; }
-  #login .login-card h2 { font-size:24px; }
-  #login .hero { grid-area:hero; align-self:center; margin:0; }
-  .lfeatures { grid-area:feat; grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:56px; }
-  .lfeatures li { flex-direction:column; gap:10px; }
-  #login .legal { grid-area:legal; margin:28px 0 8px; }
+  #login { max-width:1180px; display:grid; grid-template-columns:minmax(340px, 400px) minmax(0, 1fr); column-gap:48px;
+    grid-template-areas:"head head" "signin hero" "feat feat" "legal legal"; align-items:start; }
+  .lhead { grid-area:head; margin:0 0 20px; }
+  .lbrand { display:flex; align-items:center; min-height:56px; margin:0 0 18px; font-size:22px; }
+  .lhead h1 { font-size:clamp(34px, 3vw, 42px); line-height:1.15; margin:0 0 8px; }
+  .lsub { font-size:17px; max-width:none; }
+  #login .login-card { grid-area:signin; margin:0; padding:22px 24px; }
+  #login .login-card h2 { font-size:22px; }
+  #login .hero { grid-area:hero; align-self:center; justify-self:center; max-width:620px; margin:0; }
+  .lfeatures { grid-area:feat; grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:24px; }
+  /* icon and title on one line, the sentence under both: two short lines instead of four narrow ones */
+  .lfeatures li { display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:10px; row-gap:6px; align-items:center; align-content:start; }
+  .lfeatures li > div { display:contents; }
+  .lfeatures b { margin:0; }
+  .lfeatures li > div > span { grid-column:1 / -1; }
+  #login .legal { grid-area:legal; margin:14px 0 0; padding-top:0; }
 }
-/* the sign-in page's small logo is for desktops only (on tablets the artwork below carries the wordmark) */
-@media (max-width:1023.98px) { .lbrand { display:none !important; } }
-/* tablets: the artwork at a size that keeps Google's sign-in on the first screen */
+/* tablets: the artwork below the sign-in card, at a moderate size */
 @media (min-width:768px) and (max-width:1023.98px) { #login .hero { max-width:440px; margin-left:auto; margin-right:auto; } }
 
 /* --- wide screens: second round (identity in the nav, empty states, the sticky recorder, Home's order) --- */
