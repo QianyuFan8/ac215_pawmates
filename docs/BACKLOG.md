@@ -4,8 +4,8 @@ This page tracks unresolved improvements to BetterPaws. Production runs on GKE A
 
 ## Application and data integrity
 
-- Require a signed-in session for `GET /api/groups/{group_id}/messages` and `POST /api/groups/messages/{msg_id}/report`. Both currently respond without authentication (posting already requires membership), so group discussions are readable, and messages can be hidden by flagging, by anyone who knows a group id or message id.
-- Protect seeded demo households from destructive membership changes or provide isolated per-visitor demo sessions and a controlled recovery mechanism. Shared demo data is currently mutable.
+- Seeded demo households are protected from care-team, profile and photo changes (`app/demo.py`), but notes, confirmations, reports, Ask conversations and group posts made by demo visitors still accumulate in shared data. Consider isolated per-visitor demo sessions or a controlled recovery mechanism.
+- Reported group messages are hidden immediately with no moderation review or record of who reported them; a moderation queue would need a schema change.
 - Add API-side validation for inverted report date ranges and a clear empty-state action for users without a pet.
 - Improve report and Ask evidence grounding and expand knowledge coverage for owner-language questions, including appetite tracking and caregiver coordination.
 - Extend the agent evaluation to assess clarification wording, conflicting observations, attribute values, date resolution and actual speech transcripts. Clarification triggering was not reproduced in the final exploratory test; the correction path worked.

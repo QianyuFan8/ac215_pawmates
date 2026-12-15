@@ -431,6 +431,8 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 .ziprow { display:flex; gap:8px; align-items:center; }
 .within { display:flex; gap:10px; align-items:center; margin:10px 0 0; font-weight:700; }
 .newssect { margin-top:14px; }
+.demolock { display:flex; align-items:center; gap:4px; margin-top:4px; }
+.demolock svg { width:14px; height:14px; flex:none; }
 .newsupdated { margin:8px 2px 0; }
 .newssect > .sect { display:flex; align-items:center; gap:6px; }
 .newssect.imp > .sect svg { width:18px; height:18px; color:var(--accent); }

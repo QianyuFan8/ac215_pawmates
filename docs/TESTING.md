@@ -213,6 +213,17 @@ discovery and participation side by side, that Record updates the calendar after
 date filters records while the Saved records panel shows the full history at any width. The phone layout itself is also exercised by every other spec in the
 Pixel 7 project.
 
+### Group access and demo protection tests
+
+`src/api-service/tests/test_groups_demo.py` checks that anonymous requests to the group endpoints are refused
+(401 under Google sign-in), that a signed-in caregiver can preview a group before joining but must join to post,
+that reporting hides a message once and returns 404 for unknown ids, and which households count as seeded demo
+households (case profiles, demo-owned pets only, switchable off). `tests/integration/test_demo_protection_db.py`
+runs against a real Postgres: seeded caregivers cannot be removed, changed or leave, the seeded profile and photo
+cannot be changed, recording and invitations still work, invited visitors stay manageable, and a real account's pet
+is unaffected. The browser test on Home checks that a seeded demo pet hides its edit and photo actions while a
+visitor's own pet keeps them.
+
 ### Pet Care News tests
 
 `src/api-service/tests/test_newsfeed.py` runs the newsletter pipeline on a labelled fixture
