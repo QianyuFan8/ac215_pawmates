@@ -89,7 +89,7 @@ database password is not reset. Check in the console: **SQL** shows `betterpaws-
 The web app has two identity modes (`AUTH_MODE`, see `src/api-service/app/signin.py`):
 
 * `demo`: local development uses the caregiver switcher.
-* `google`: visitors use Google or the username and password form. The [three shared demo accounts](README.md#sign-in-and-choose-a-pet) use the same form and are enabled by `DEMO_LOGIN=1`.
+* `google`: visitors use Google or the email and password form. The [three shared demo accounts](README.md#sign-in-and-choose-a-pet) use the same form and are enabled by `DEMO_LOGIN=1`.
 
 `deploy_cloudrun.sh` uses `google` as soon as it knows the OAuth client id. Creating one needs a project
 owner or editor, in the console under **Google Auth Platform** (APIs & Services → OAuth consent screen):
@@ -150,7 +150,7 @@ pending questions and reports and replays the case (the user, groups and Ask his
 bash src/deployment/deploy_cloudrun.sh urls
 API=$(gcloud run services describe bp-api --region us-central1 --format='value(status.url)')
 curl -fsS "$API/health"
-# With AUTH_MODE=google, supply BETTERPAWS_DEMO_PASSWORD to include username/password and authenticated checks.
+# With AUTH_MODE=google, supply BETTERPAWS_DEMO_PASSWORD to include email/password and authenticated checks.
 bash src/deployment/deploy_cloudrun.sh smoke
 ```
 

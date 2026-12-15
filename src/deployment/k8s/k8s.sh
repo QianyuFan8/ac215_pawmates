@@ -171,7 +171,7 @@ smoke() {
   check "POST /api/auth/demo     " 404 --max-time 60 -X POST "$A/api/auth/demo" \
         -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'           || fails=$((fails+1))
   if [ -n "${BETTERPAWS_DEMO_PASSWORD:-}" ]; then
-    python3 -c 'import json, os; print(json.dumps({"username": "demo_rita", "password": os.environ["BETTERPAWS_DEMO_PASSWORD"]}))' >"$body"
+    python3 -c 'import json, os; print(json.dumps({"email": "demo_rita@betterpaws.com", "password": os.environ["BETTERPAWS_DEMO_PASSWORD"]}))' >"$body"
     check "POST /api/auth/password" 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/password" \
           -H 'Content-Type: application/json' --data-binary "@$body"           || fails=$((fails+1))
     check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"     || fails=$((fails+1))

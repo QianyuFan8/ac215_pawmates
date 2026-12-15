@@ -143,18 +143,19 @@ def test_sign_in_routes_are_off_in_demo_mode(monkeypatch):
     c = TestClient(app)
     assert c.post("/api/auth/google", json={"credential": "x" * 40}).status_code == 404
     assert c.post("/api/auth/demo", json={"user_id": "u_rita"}).status_code == 404
-    assert c.post("/api/auth/password", json={"username": "alex", "password": "password"}).status_code == 404
+    assert c.post("/api/auth/password", json={"email": "alex@example.test", "password": "password"}).status_code == 404
 
 
 def test_password_errors_do_not_echo_credentials(google):
-    r = google.post("/api/auth/register", json={"username": "alex", "password": "secret"})
+    r = google.post("/api/auth/register", json={"email": "alex@example.test", "password": "secret"})
     assert r.status_code == 422
     assert "secret" not in r.text
     assert google.post("/api/auth/register", json=["a secret password"]).status_code == 422
+    assert google.post("/api/auth/password", json={"email": "alex", "password": "some password"}).status_code == 422
 
 
 def test_password_changes_require_same_origin_and_an_authenticated_user(google):
-    body = {"username": "alex", "password": "correct horse battery staple"}
+    body = {"email": "alex@example.test", "password": "correct horse battery staple"}
     assert google.post("/api/auth/register", json=body, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert google.put("/api/auth/password", json=body, headers={"Sec-Fetch-Site": "same-site"}).status_code == 403
     assert google.put("/api/auth/password", json=body).status_code == 401

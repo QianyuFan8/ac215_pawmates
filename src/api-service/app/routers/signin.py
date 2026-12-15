@@ -61,7 +61,7 @@ class PasswordRoute(APIRoute):
                 response = await handler(request)
             except RequestValidationError:
                 # Validation errors can include the original input, including passwords.
-                raise HTTPException(422, "Check the username and password fields.") from None
+                raise HTTPException(422, "Check the email and password fields.") from None
             response.headers["Cache-Control"] = "no-store"
             return response
 
@@ -72,7 +72,11 @@ password_router = APIRouter(route_class=PasswordRoute)
 
 
 class PasswordIn(BaseModel):
-    username: str = Field(pattern=r"^[A-Za-z0-9_]{3,32}$")
+    email: str = Field(
+        max_length=254,
+        pattern=r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+    )
     password: str = Field(min_length=1, max_length=128)
 
 
@@ -82,7 +86,7 @@ class NewPassword(PasswordIn):
 
 @password_router.post("/password")
 def sign_in_with_password(body: PasswordIn, response: Response):
-    uid = passwords.authenticate(body.username.lower(), body.password)
+    uid = passwords.authenticate(body.email.lower(), body.password)
     signin.start_session(response, uid, password=True)
     obs.event("sign_in", method="password", user_id=uid)
     return {"user_id": uid}
@@ -90,7 +94,7 @@ def sign_in_with_password(body: PasswordIn, response: Response):
 
 @password_router.post("/register", status_code=201)
 def register_with_password(body: NewPassword, response: Response):
-    uid = passwords.add(body.username.lower(), body.password)
+    uid = passwords.add(body.email.lower(), body.password)
     signin.start_session(response, uid)
     obs.event("sign_in", method="password_registration", user_id=uid)
     return {"user_id": uid}
@@ -99,16 +103,16 @@ def register_with_password(body: NewPassword, response: Response):
 @password_router.get("/password")
 def password_status(user: dict = Depends(current_user)):
     can_add = not user["is_demo"]
-    return {"username": passwords.username_for(user["user_id"]) if can_add else None, "can_add": can_add}
+    return {"email": passwords.email_for(user["user_id"]) if can_add else None, "can_add": can_add}
 
 
 @password_router.put("/password", status_code=201)
 def add_password(body: NewPassword, user: dict = Depends(current_user)):
     if user["is_demo"]:
         raise HTTPException(403, "Demo accounts cannot add a password.")
-    username = body.username.lower()
-    passwords.add(username, body.password, user["user_id"])
-    return {"username": username}
+    email = body.email.lower()
+    passwords.add(email, body.password, user["user_id"])
+    return {"email": email}
 
 
 router.include_router(password_router)

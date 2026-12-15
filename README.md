@@ -95,17 +95,19 @@ For optional Google authentication, Gemini, speech transcription and Cloud Stora
 
 ### Sign in and choose a pet
 
-Sign in with Google or create an account with a BetterPaws username and password. If you already use Google, you can keep using it or add a username and password to the same account under **Settings → Username and password**. Both methods open the same pets and care records.
+Sign in with Google or create an account with an email address and password. If you already use Google, you can keep using it or add email and password sign-in to the same account under **Settings → Email and password**. Both methods open the same pets and care records.
 
-To browse the seeded cases, enter these shared credentials in the regular username and password form and select **Sign in**.
+To browse the seeded cases, enter these shared credentials in the regular email and password form and select **Sign in**.
 
-| Demo caregiver | Username | Password | Seeded access |
+| Demo caregiver | Email | Password | Seeded access |
 | --- | --- | --- | --- |
-| Rita | `demo_rita` | `BetterPaws-Shared-Rita-2026` | Owner of Mimi and Pepper |
-| Dan | `demo_dan` | `BetterPaws-Shared-Dan-2026` | Editor for Pepper |
-| Mia | `demo_mia` | `BetterPaws-Shared-Mia-2026` | Viewer for Bramble |
+| Rita | `demo_rita@betterpaws.com` | `BetterPaws-Shared-Rita-2026` | Owner of Mimi and Pepper |
+| Dan | `demo_dan@betterpaws.com` | `BetterPaws-Shared-Dan-2026` | Editor for Pepper |
+| Mia | `demo_mia@betterpaws.com` | `BetterPaws-Shared-Mia-2026` | Viewer for Bramble |
 
 These accounts and their activity are shared. Keep personal information in your own account. The shared accounts are limited to their seeded cases, and their assigned caregiver access is protected from changes by other demo visitors.
+
+If you previously set up a password with a username, sign in as `your_username@legacy.betterpaws.example` with your existing password. These addresses and the demo addresses are sign-in aliases.
 
 New users can add their own pet or redeem an invitation code. A caregiver's role is assigned per pet, so the same account can be an owner for one pet and a viewer for another.
 
