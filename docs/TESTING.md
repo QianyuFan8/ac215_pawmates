@@ -203,8 +203,8 @@ Reference results from the verified December 13 release `156c3f5` ([CI run 49214
 | Live API against the compose stack | 16 | 1 | |
 | Playwright browser tests (desktop + Pixel 7) | 73 | 15 | |
 
-The 15 skipped browser tests are the responsive tests in the Pixel 7 project: they set their own viewport sizes,
-so they run in the desktop project only.
+The skipped browser tests are the responsive and sign-in page tests in the Pixel 7 project: they set their own
+viewport sizes, so they run in the desktop project only.
 
 ### Responsive layout tests
 
@@ -217,6 +217,15 @@ the new caregiver's pet and clears the previous screen and typed text, that refr
 discovery and participation side by side, that Record updates the calendar after confirmation, and that selecting a
 date filters records while the Saved records panel shows the full history at any width. The phone layout itself is also exercised by every other spec in the
 Pixel 7 project.
+
+[`src/frontend-app/e2e/landing.spec.js`](../src/frontend-app/e2e/landing.spec.js) measures the public sign-in page at
+1440x900, 1366x768, 1024x768, 768x1024 and 390x844, with the API and Google's script stubbed (a stand-in draws a
+button of the requested width). It checks that the sign-in methods form one aligned column with "or" between them,
+that the form comes before the artwork and its fields are on the first screen, and that nothing scrolls sideways.
+From 1024 px it also checks that the headline spans both columns in at most two lines and that the four features
+share one row at one height. At 1440x900 and 1366x768 it checks that the artwork and all four features fit the
+first screen. It also checks that Create an account still switches the form. Real Google sign-in is checked by hand
+in production.
 
 ### Group access and demo protection tests
 

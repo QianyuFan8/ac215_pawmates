@@ -13,26 +13,13 @@
 
 <!-- sign in (AUTH_MODE=google): shown instead of the app when there is no session -->
 <section id="login" class="hidden">
-  <!-- tablet and desktop only: what BetterPaws is, beside the sign-in stack (style.css hides it on phones) -->
-  <div class="lintro">
+  <!-- The order here is the phone order: what BetterPaws is, sign-in, then the artwork and features.
+       From 1024 px the sign-in card and the artwork share a row under the full-width headline. -->
+  <header class="lhead">
     <div class="lbrand logo" data-icon="pawheart" data-label="BetterPaws"></div>
     <h1>One health record for your cat, shared with everyone who cares for them.</h1>
-    <p class="lsub">Owners, family and pet sitters keep one shared record of how your cat is doing, so everyone knows what
-      happened and the vet gets the full picture.</p>
-    <ul class="lfeatures">
-      <li><span class="lfi" data-icon="people"></span><div><b>Shared care records</b>
-        <span>Every caregiver works from the same record, as an owner, editor or viewer.</span></div></li>
-      <li><span class="lfi" data-icon="mic"></span><div><b>Record and reconcile</b>
-        <span>Speak or type what you noticed. BetterPaws structures it and asks you to confirm before it is saved.</span></div></li>
-      <li><span class="lfi" data-icon="doc"></span><div><b>Reports for vet visits</b>
-        <span>Pick the visit dates for a report of confirmed observations, each linked to the notes behind it.</span></div></li>
-      <li><span class="lfi" data-icon="chat"></span><div><b>Care questions, with sources</b>
-        <span>Ask general care questions and get answers that cite trusted pet-care resources. Not a diagnosis.</span></div></li>
-    </ul>
-  </div>
-  <div class="lauth">
-  <!-- the logo artwork carries the wordmark, so no separate .logo here -->
-  <img class="hero" src="brand/hero.webp" width="800" height="450" alt="BetterPaws: caregivers sharing one cat's care record">
+    <p class="lsub">Owners, family and pet sitters share one care record, so everyone stays informed and the vet gets the full picture.</p>
+  </header>
   <div class="card login-card">
     <h2 id="logintitle">Sign in to BetterPaws</h2>
     <div class="login-methods">
@@ -51,6 +38,7 @@
         <button id="registertoggle" class="ghost" type="button">Create an account</button>
       </div>
     </form>
+    <div class="ordiv" aria-hidden="true"><span>or</span></div>
     <div id="googlelogin" class="google-login hidden">
       <div id="gbtn" class="gbtn"></div>
       <p id="loginerr" class="password-error small hidden" role="alert"></p>
@@ -58,8 +46,18 @@
     </div>
     <p id="loginloaderr" class="password-error small hidden" role="alert"></p>
   </div>
+  <img class="hero" src="brand/hero.webp" width="800" height="450" alt="BetterPaws: caregivers sharing one cat's care record">
+  <ul class="lfeatures">
+    <li><span class="lfi" data-icon="people"></span><div><b>Shared care records</b>
+      <span>One shared health record for every caregiver.</span></div></li>
+    <li><span class="lfi" data-icon="mic"></span><div><b>Record and reconcile</b>
+      <span>Turn voice, text and photos into confirmed care records.</span></div></li>
+    <li><span class="lfi" data-icon="doc"></span><div><b>Reports for vet visits</b>
+      <span>Create visit summaries backed by recorded observations.</span></div></li>
+    <li><span class="lfi" data-icon="chat"></span><div><b>Care questions, with sources</b>
+      <span>Get answers grounded in trusted pet care resources. Not a diagnosis.</span></div></li>
+  </ul>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
-  </div>
 </section>
 
 <main>
