@@ -128,8 +128,8 @@ The example outputs and experimental tables below are retained as historical rep
 
 | Stage | Where | Details |
 |---|---|---|
-| Collection | `data-collector`: `knowledge_base/sources.csv` + `docs/*.md` → validated `artifacts/raw/kb` | 23 owner-facing pages (Cornell FHC ×17, iCatCare ×3, VCA ×2, IRIS), YAML front matter: doc_id, title, publisher, source_url, topic, species, updated, content_type |
-| Chunking | `src/data-processor/kb.py`, step `kb-preprocess` | structure-aware: split on `##`/`###` headings, then pack whole sentences up to 900 chars; overlap = trailing whole sentences (≤150 chars, never cuts a word); "title - section" prefix; drop exact duplicate passages (sha1). Result: 157 chunks, median 363 chars |
+| Collection | `data-collector`: `knowledge_base/sources.csv` + `docs/*.md` → validated `artifacts/raw/kb` | 37 owner-facing pages (Cornell FHC ×21, iCatCare ×10, Merck Veterinary Manual ×3, VCA, CatWatch/Cornell, IRIS; 23 at the time of the evaluation below), YAML front matter: doc_id, title, publisher, source_url, topic, species, updated, content_type |
+| Chunking | `src/data-processor/kb.py`, step `kb-preprocess` | structure-aware: split on `##`/`###` headings, then pack whole sentences up to 900 chars; overlap = trailing whole sentences (≤150 chars, never cuts a word); "title - section" prefix; drop exact duplicate passages (sha1). Result on the current 37 documents: 243 chunks, median 424 chars (the evaluation below used the original 23 documents and 157 chunks) |
 | Vectorization | `src/data-processor`, step `kb-embed-load` | all-MiniLM-L6-v2 (384-d, ONNX) via chromadb `DefaultEmbeddingFunction`; cosine HNSW |
 | Vector DB | `chromadb` container | collection `care_kb`; metadata filter on `species` / `topic` |
 | Keyword search | `src/rag-service/retrieval.py` | BM25 (Okapi, `rank-bm25`) over the same chunks, index built from ChromaDB so both retrievers see one KB snapshot |

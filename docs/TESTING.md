@@ -74,20 +74,20 @@ uvx ruff@0.8.6 check .
 
 # 2. unit tests (one environment per container; uv creates it on first run)
 for S in data-collector data-processor deployment model-training workflow; do (cd src/$S && uv run pytest -q); done
-(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 235 passed, 48 skipped, ~76%
+(cd src/api-service && uv run pytest -q --cov=app --cov-report=term-missing)    # 292 passed, 66 skipped, ~74%
 (cd src/rag-service && uv run pytest -q --cov=. --cov-report=term-missing)      # 175 passed, 18 skipped
-(cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q)                     # 193 passed, real MiniLM
+(cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q)                     # 203 passed, real MiniLM
 python tools/build_mixed_scope.py --check                                       # mixed-intent sets rebuild
 (cd src/rag-service && uv run python ../../tools/eval_scope_strategies.py \
     ../../data/scope/mixed/eval.jsonl)                                          # four guards compared
 (cd src/rag-service && SCOPE_REAL_MODEL=1 uv run pytest -q tests/test_scope_hybrid_real.py)  # real MiniLM only
-(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 68 passed
+(cd src/frontend-app && npm run test:unit && bash tests/check_static.sh)        # 89 passed
 
 # 3. integration tests against a scratch Postgres (the database name must end in _test: the tests drop the schema)
 docker run -d --name bp-test-db -p 5433:5432 -e POSTGRES_USER=betterpaws -e POSTGRES_PASSWORD=betterpaws \
   -e POSTGRES_DB=betterpaws_test postgres:16-alpine
 (cd src/api-service && TEST_DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5433/betterpaws_test \
-  uv run pytest tests/integration -q)                 # 31 passed; the live API tests skip without a running stack
+  uv run pytest tests/integration -q)                 # 49 passed; the live API tests skip without a running stack
 docker rm -f bp-test-db
 
 # 4. system tests: the whole stack + live API tests + Playwright (see "System (end-to-end) tests" below)
@@ -188,21 +188,21 @@ cd src/frontend-app && npm ci && npx playwright install chromium && npm run test
 
 ## Validated test counts
 
-Reference results from the verified December 13 release `156c3f5` ([CI run 49214604078](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/49214604078)), with detailed counts from the preceding green PR #64. The final UI branch changed only the frontend and documentation; its Playwright row (73 passed, 15 skipped) and frontend unit count (68) were re-measured on that branch, and the Python rows are unchanged from the release. CI re-measures every number on each run and fails below 70% coverage in any Python container.
+Results from the final release `fc3a814` on `main` ([CI run 49641616715](https://github.com/QianyuFan8/ac215_pawmates/actions/runs/49641616715)), which passed every job and deployed to GKE. CI re-measures every number on each run and fails below 70% coverage in any Python container.
 
 | Suite | Passed | Skipped | Coverage |
 |---|---|---|---:|
 | data-collector | 11 | — | 98.21% |
 | data-processor | 14 | — | 94.57% |
-| deployment | 56 | — | 90.45% |
+| deployment | 60 | — | 90.45% |
 | model-training | 50 | — | 84.39% |
 | workflow | 46 | — | 76.74% |
-| api-service unit | 235 | 48 | 76.41% |
-| rag-service unit (`SCOPE_REAL_MODEL=1`) | 193 | — | 79.10% |
-| frontend unit (`node --test`) | 68 | — | |
-| Postgres integration (`db-tests`) | 31 | 17 | |
+| api-service unit | 292 | 66 | 74.07% |
+| rag-service unit (`SCOPE_REAL_MODEL=1`) | 203 | — | 74.85% |
+| frontend unit (`node --test`) | 89 | — | |
+| Postgres integration (`db-tests`) | 49 | 17 | |
 | Live API against the compose stack | 16 | 1 | |
-| Playwright browser tests (desktop + Pixel 7) | 73 | 15 | |
+| Playwright browser tests (desktop + Pixel 7) | 103 | 21 | |
 
 The skipped browser tests are the responsive and sign-in page tests in the Pixel 7 project: they set their own
 viewport sizes, so they run in the desktop project only.
@@ -295,8 +295,8 @@ cd src/<container> && uv run pytest --cov=. --cov-report=term-missing    # data-
 
 | Container | Lines covered |
 |---|---:|
-| api-service | 76.41% |
-| rag-service | 79.10% |
+| api-service | 74.07% |
+| rag-service | 74.85% |
 | data-collector | 98.21% |
 | data-processor | 94.57% |
 | deployment | 90.45% |
