@@ -395,3 +395,39 @@ test.describe("Ask: the frozen scope classifier as a caregiver sees it", () => {
     await expect(a).not.toContainText("[1]");
   });
 });
+
+// ------------------------------------------------------------------ group discussion: who wrote what
+test("group discussion: a message is mine on the right for its author and theirs on the left for another caregiver", async ({ page }, info) => {
+  // each browser project uses its own group, which neither caregiver's recommendations include, so the runs never meet
+  const [gid, name] = info.project.name === "mobile" ? ["g_picky", "Picky Eaters"] : ["g_diabetic", "Diabetic Cats"];
+  const users = await demoUsers(page);
+  await apiAs(page, users.Dan, "POST", `/groups/${gid}/join`);
+  const text = `Fluids tip ${mark()}`;
+  const openGroup = async (button) => {
+    await openTab(page, "groups");
+    await page.fill("#gsearch", name);
+    await page.locator(`#gmine [data-open="${gid}"], #glist [data-view="${gid}"]`).filter({ visible: true }).first().click();
+    await expect(page.locator("#gchat_title")).toContainText(name);
+    if (button) await expect(page.locator(button)).toBeVisible();
+  };
+  try {
+    await signInAs(page, "Dan");
+    await openGroup("#gmsg");
+    await page.fill("#gmsg", text);
+    await page.click("#gsend");
+    const own = page.locator("#gmsgs .gm", { hasText: text });
+    await expect(own).toHaveClass(/\bmine\b/);
+    await expect(own.locator(".who")).toHaveCount(0);
+    await expect(page.locator("#gmsg")).toHaveValue("");
+
+    await signInAs(page, "Rita");                                     // previews the group without joining
+    await openGroup("#gjoin");
+    const theirs = page.locator("#gmsgs .gm", { hasText: text });
+    await expect(theirs).toHaveClass(/\bother\b/);
+    await expect(theirs.locator(".who")).toHaveText("Dan");
+    await expect(theirs.locator("[data-menu]")).toHaveCount(1);       // another caregiver's message can be reported
+    await expect(page.locator("#gmsg")).toHaveCount(0);               // posting still needs membership
+  } finally {
+    await apiAs(page, users.Dan, "POST", `/groups/${gid}/leave`);
+  }
+});

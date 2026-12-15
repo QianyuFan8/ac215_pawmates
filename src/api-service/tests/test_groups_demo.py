@@ -77,6 +77,26 @@ def test_posting_still_needs_membership(signed_in):
     assert signed_in.post("/api/groups/g_ckd/messages", json={"body": "hello"}).status_code == 403
 
 
+def test_a_member_cannot_post_an_empty_message(signed_in, groups_db, monkeypatch):
+    posted = []
+
+    def member_db(sql, params=(), one=False):
+        s = " ".join(sql.split())
+        if s.startswith("SELECT 1 FROM group_members"):
+            return {"x": 1}
+        if s.startswith("INSERT INTO group_messages"):
+            posted.append(params[3])
+            return {"id": 8, "author_id": params[2], "body": params[3]}
+        return groups_db(sql, params, one)
+    monkeypatch.setattr(misc, "q", member_db)
+    for blank in ["", "   ", "\n\t "]:
+        r = signed_in.post("/api/groups/g_ckd/messages", json={"body": blank})
+        assert r.status_code == 422 and r.json()["detail"] == "Write a message before sending."
+    assert posted == []                                   # nothing was stored
+    r = signed_in.post("/api/groups/g_ckd/messages", json={"body": "  Warm the fluids first  "})
+    assert r.status_code == 200 and r.json()["author_id"] == "u_rita"
+
+
 def test_reporting_hides_a_message_once_and_unknown_ids_are_404(signed_in, groups_db):
     assert signed_in.post("/api/groups/messages/7/report").status_code == 200
     assert groups_db.reported == [7]

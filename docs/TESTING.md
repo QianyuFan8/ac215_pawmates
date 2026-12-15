@@ -141,6 +141,7 @@ at desktop size and on a Pixel 7 viewport.
 | no pet yet | Report and Record explain that a pet must be added or joined, offer Add a pet, and request nothing |
 | records calendar | the year and month pickers jump to any month (Feb 29 kept in a leap year), the arrows cross a year boundary, Today returns, and a jump fetches the timeline once |
 | groups | recommended groups load |
+| group discussion | on a fixed clock and time zone: own messages on the right by user id (another member with the same name stays on the left); time separators for the first message, a new day and a gap over five minutes; one name and avatar per group; opens at the latest message; a refresh keeps an older reading position and offers the latest; blank text cannot be sent; a failed send keeps the text; Enter sends on desktop and Shift+Enter or a phone keyboard adds a line; one message per click; reporting from the menu asks first, Cancel sends nothing and Escape closes it |
 | error states | a 503 from Ask shows a readable error and re-enables the button; an API failure on load shows "Try again", which recovers |
 | layout | no horizontal scrolling and the bottom navigation is visible |
 
@@ -164,6 +165,7 @@ the two screen sizes.
 | permissions, viewer | read-only controls and notice; a direct `POST /api/pets/{id}/observations/text` with the viewer's own session gets 403 and nothing is stored |
 | permissions, editor | the same note from an editor goes through |
 | multi-pet isolation | a record for one pet never appears under another, nor in its report; switching back restores it |
+| group discussion, two caregivers | Dan posts in a group: his message is his own (right, no name); after switching to Rita, who previews without joining, it is Dan's (left, named, reportable) and she has no composer |
 | Ask, permitted / dose / classifier-only refusal / emergency | a care question is answered with `[1]` citations; a dose question and *"Is it okay to skip her pain medication today..."* (no regex matches it, `SCOPE_MODE=hybrid` refuses it) get the referral; an emergency is referred |
 
 Why the first version of these tests failed (PR #36), all in the tests, not the app: the timeline shows facts,

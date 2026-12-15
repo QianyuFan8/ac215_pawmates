@@ -190,6 +190,8 @@ class Post(BaseModel):
 def post_group(group_id: str, p: Post, user: dict = Me):
     if not q("SELECT 1 FROM group_members WHERE group_id=%s AND user_id=%s", (group_id, user["user_id"]), one=True):
         raise HTTPException(403, "join the group to post")
+    if not p.body.strip():
+        raise HTTPException(422, "Write a message before sending.")
     return q("INSERT INTO group_messages(group_id, author, author_id, body) VALUES (%s,%s,%s,%s) RETURNING *",
              (group_id, user["display_name"], user["user_id"], p.body[:2000]), one=True)
 
