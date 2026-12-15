@@ -142,6 +142,60 @@ def test_turns_come_back_oldest_first(client, monkeypatch):
     assert [t["turn_id"] for t in client.get("/api/conversations/c_mine/turns").json()] == [8, 9]
 
 
+def _pet_db(monkeypatch, client):
+    """misc.q answering the pet and events reads of pet_context; everything else goes to the fixture's fake."""
+    from datetime import datetime, timezone
+    real = misc.q
+    pet = {"name": "Mimi", "species": "cat", "breed": "DSH", "sex": "female spayed", "birth_date": date(2013, 3, 1),
+           "conditions": [{"name": "Chronic kidney disease", "code": "CKD", "stage_note": "IRIS stage 2"}],
+           "care_plan": ["Renal diet", "Subcutaneous fluids 100 mL every other evening"]}
+    ev = [{"event_type": "appetite", "occurred_start": datetime(2026, 9, 30, 12, tzinfo=timezone.utc),
+           "attributes": {"fraction_eaten": 0.9, "meal": "breakfast", "trend": "improved"}}]
+
+    def fake(sql, params=(), one=False):
+        if "FROM pets WHERE pet_id" in sql:
+            return pet
+        if "count(*)" in sql:
+            return {"n": 7}
+        if "FROM events" in sql:
+            assert "status='confirmed'" in sql                     # retracted events never reach the prompt
+            return ev
+        return real(sql, params, one)
+    monkeypatch.setattr(misc, "q", fake)
+
+
+def test_ask_with_a_pet_sends_only_that_pets_record(client, monkeypatch):
+    _pet_db(monkeypatch, client)
+    seen = {}
+    monkeypatch.setattr(misc.httpx, "post", lambda url, json=None, headers=None, timeout=None: seen.update(j=json)
+                        or httpx.Response(200, json={**RAG_ANSWER, "personalized": True}, request=httpx.Request("POST", url)))
+    r = client.post("/api/ask", json={"question": "How is her appetite?", "pet_id": "p_mimi"})
+    assert r.status_code == 200 and r.json()["personalized"] is True
+    pet = seen["j"]["pet"]
+    assert pet["name"] == "Mimi" and pet["conditions"] == ["Chronic kidney disease (IRIS stage 2)"]
+    assert pet["care_plan"][1].startswith("Subcutaneous fluids") and pet["observations_total"] == 7
+    assert pet["observations"] == [{"date": "2026-09-30", "type": "appetite",
+                                    "detail": "ate ~90% (breakfast); trend improved"}]
+    assert isinstance(pet["age_years"], int) and pet["age_years"] >= 13
+    assert "Rita" not in str(seen["j"]) and "u_rita" not in str(seen["j"])   # no caregiver identities
+
+
+def test_ask_about_a_pet_the_user_cannot_see_is_404_and_skips_rag(client, monkeypatch):
+    called = []
+    monkeypatch.setattr(misc.httpx, "post", lambda *a, **k: called.append(1))
+    r = client.post("/api/ask", json={"question": "How is he?", "pet_id": "p_someone_else"})
+    assert r.status_code == 404 and not called
+    assert not any("FROM events" in sql for sql, _ in client.writes)
+
+
+def test_ask_without_a_pet_sends_no_record(client, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(misc.httpx, "post", lambda url, json=None, headers=None, timeout=None: seen.update(j=json)
+                        or httpx.Response(200, json=RAG_ANSWER, request=httpx.Request("POST", url)))
+    client.post("/api/ask", json={"question": "water?"})
+    assert "pet" not in seen["j"]
+
+
 def test_ask_without_question_is_422(client):
     r = client.post("/api/ask", json={})
     assert r.status_code == 422 and r.json()["detail"][0]["loc"] == ["body", "question"]

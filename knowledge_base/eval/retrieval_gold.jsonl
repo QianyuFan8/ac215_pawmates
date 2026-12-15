@@ -40,3 +40,8 @@
 {"qid": "q41", "question": "Can old cats get dementia?", "relevant_docs": ["icatcare_cognitive_dysfunction", "cornell_senior_cat"], "type": "keyword"}
 {"qid": "q42", "question": "Will it hurt my cat when the vet puts her to sleep, and can I stay with her?", "relevant_docs": ["cornell_euthanasia"], "type": "paraphrase"}
 {"qid": "q43", "question": "There is a squishy bump on my cat's back after I gave her fluids at home. Is that normal?", "relevant_docs": ["icatcare_subq_fluids"], "type": "paraphrase"}
+{"qid": "q44", "question": "How do I measure how much water my cat drinks in a day?", "relevant_docs": ["icatcare_thirst"], "type": "paraphrase"}
+{"qid": "q45", "question": "My cat has been eating less for three days. Is that urgent?", "relevant_docs": ["icatcare_inappetence", "icatcare_encourage_eating"], "type": "paraphrase"}
+{"qid": "q46", "question": "What can I do to get a fussy sick cat to eat?", "relevant_docs": ["icatcare_encourage_eating", "icatcare_inappetence", "vca_sick_cat"], "type": "paraphrase"}
+{"qid": "q47", "question": "How should we keep a health diary for our cat to show the vet?", "relevant_docs": ["catwatch_health_diary"], "type": "paraphrase"}
+{"qid": "q48", "question": "How do I look after a sick cat at home and keep track of whether she is eating?", "relevant_docs": ["vca_sick_cat", "catwatch_health_diary"], "type": "paraphrase"}

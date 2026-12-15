@@ -1,18 +1,23 @@
 {
-  "generated": "2026-12-11",
+  "generated": "2026-12-15",
   "algorithm": "sha256(relpath + sha256(file)), 12 hex",
   "datasets": {
     "care_kb": {
       "path": "knowledge_base/docs",
-      "snapshot_id": "kb-3f6ea74b4d7f",
-      "files": 32,
-      "bytes": 112172,
+      "snapshot_id": "kb-9a447349fe7e",
+      "files": 37,
+      "bytes": 123489,
       "consumed_by": [
         "data-collector (validates, uploads to gs://.../snapshots/<id>/)",
         "data-processor: kb-preprocess -> kb-embed-load (stamps kb_snapshot into ChromaDB)",
         "rag-service: rag, retrieval-demo, retrieval-eval (read the collection)"
       ],
       "files_detail": [
+        {
+          "path": "catwatch_health_diary.md",
+          "sha256": "f87e86321b85e898",
+          "bytes": 2252
+        },
         {
           "path": "cornell_anemia.md",
           "sha256": "a60b177600ca35f7",
@@ -134,9 +139,19 @@
           "bytes": 3643
         },
         {
+          "path": "icatcare_encourage_eating.md",
+          "sha256": "8cdc7534f11cf4ec",
+          "bytes": 2283
+        },
+        {
           "path": "icatcare_hydration.md",
           "sha256": "2107947084c70087",
           "bytes": 2018
+        },
+        {
+          "path": "icatcare_inappetence.md",
+          "sha256": "67892d929e95a43e",
+          "bytes": 2124
         },
         {
           "path": "icatcare_medication.md",
@@ -152,6 +167,11 @@
           "path": "icatcare_subq_fluids.md",
           "sha256": "52cd3915f8aefff5",
           "bytes": 3980
+        },
+        {
+          "path": "icatcare_thirst.md",
+          "sha256": "80b452e71b599717",
+          "bytes": 2169
         },
         {
           "path": "iris_staging.md",
@@ -172,23 +192,33 @@
           "path": "merck_urinalysis.md",
           "sha256": "ef69ab3ecb88a4c3",
           "bytes": 3086
+        },
+        {
+          "path": "vca_sick_cat.md",
+          "sha256": "8593d2d41cfc7023",
+          "bytes": 2489
         }
       ]
     },
     "rag_eval": {
       "path": "knowledge_base/eval",
-      "snapshot_id": "eval-fd06c3e807a5",
-      "files": 2,
-      "bytes": 9523,
+      "snapshot_id": "eval-8f53d65370eb",
+      "files": 3,
+      "bytes": 17479,
       "consumed_by": [
         "rag-service: retrieval-eval (retrieval_gold.jsonl)",
         "rag-service: scope-eval (scope_gold.jsonl)"
       ],
       "files_detail": [
         {
+          "path": "ask_eval.jsonl",
+          "sha256": "8c932f895ab73852",
+          "bytes": 7089
+        },
+        {
           "path": "retrieval_gold.jsonl",
-          "sha256": "53f61c20027e62a1",
-          "bytes": 6293
+          "sha256": "9a22a379e3ba1c66",
+          "bytes": 7160
         },
         {
           "path": "scope_gold.jsonl",

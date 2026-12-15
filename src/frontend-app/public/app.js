@@ -1780,11 +1780,15 @@ $("#askbtn").onclick = () => busy($("#askbtn"), "", async () => {
   const myView = view;
   asking = true;
   try {
-    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q, conversation_id: CONV || null }), timeout: 45000 });
+    // the pet on screen when the question was sent: the answer may draw on its record (profile, care plan, notes)
+    const pet = PET ? { id: PET.pet_id, name: PET.name } : null;
+    const a = await api("/api/ask", { method: "POST", body: JSON.stringify({ question: q, conversation_id: CONV || null, pet_id: pet?.id || null }), timeout: 45000 });
     if (view !== myView) return;
     setConv(a.conversation_id);
     shownConv = CONV;
     await typeOut(bubble, answerHtml(a.answer));
+    // says when the answer drew on the pet's record, so it is not read as general advice (or vice versa)
+    if (a.personalized && pet) bubble.insertAdjacentHTML("beforeend", `<div class="recnote">${icon("doc")}Uses ${esc(pet.name)}'s record</div>`);
     bubble.insertAdjacentHTML("beforeend", sourcesChip(a.citations));   // the sources appear once the answer is complete
   } catch (e) {
     if (view !== myView) return;

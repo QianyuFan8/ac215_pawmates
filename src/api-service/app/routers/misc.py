@@ -32,6 +32,42 @@ Me = Depends(current_user)
 class AskIn(BaseModel):
     question: str
     conversation_id: str | None = None      # None starts a new conversation with this question
+    pet_id: str | None = None               # the pet selected in the app: its record personalises the answer
+
+
+ASK_OBSERVATIONS = 15    # the latest confirmed events sent with a question (bp-rag accepts at most 20)
+
+
+def _age_years(birth: date | None, today: date) -> int | None:
+    if not birth:
+        return None
+    return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
+
+
+def pet_context(pet_id: str) -> dict | None:
+    """What bp-rag may know about the pet: its profile, the vet's care plan and the latest confirmed events.
+    Only the pet's own record - no caregiver names, messages or other pets. The caller has checked access."""
+    from ..report import _fmt_attrs
+    pet = q("SELECT name, species, breed, sex, birth_date, conditions, care_plan FROM pets WHERE pet_id=%s",
+            (pet_id,), one=True)
+    if not pet:
+        return None
+    today = datetime.now(config.TZ).date()
+    rows = q("""SELECT event_type, occurred_start, attributes FROM events
+                WHERE pet_id=%s AND status='confirmed' ORDER BY occurred_start DESC NULLS LAST LIMIT %s""",
+             (pet_id, ASK_OBSERVATIONS))
+    total = q("SELECT count(*) AS n FROM events WHERE pet_id=%s AND status='confirmed'", (pet_id,), one=True)["n"]
+    conds = [(c.get("name") or c.get("code") or "") + (f" ({c['stage_note']})" if c.get("stage_note") else "")
+             for c in (pet.get("conditions") or []) if isinstance(c, dict)]
+    return {"name": pet["name"][:60], "species": (pet.get("species") or "cat")[:20],
+            "breed": (pet.get("breed") or None) and pet["breed"][:80], "sex": (pet.get("sex") or None) and pet["sex"][:40],
+            "age_years": _age_years(pet.get("birth_date"), today),
+            "conditions": [c[:200] for c in conds if c][:12],
+            "care_plan": [str(x)[:200] for x in (pet.get("care_plan") or []) if x][:20],
+            "observations": [{"date": r["occurred_start"].astimezone(config.TZ).date().isoformat() if r["occurred_start"] else "",
+                              "type": r["event_type"][:40], "detail": _fmt_attrs(r["event_type"], r["attributes"] or {})[:300]}
+                             for r in rows],
+            "observations_total": total, "today": today.isoformat()}
 
 
 def _own_conversation(conversation_id: str, user: dict) -> None:
@@ -45,9 +81,15 @@ def _own_conversation(conversation_id: str, user: dict) -> None:
 def ask(body: AskIn, user: dict = Me):
     if body.conversation_id:
         _own_conversation(body.conversation_id, user)      # before bp-rag, so a bad id costs nothing
+    payload = {"question": body.question, "species": "cat"}
+    if body.pet_id:
+        check(body.pet_id, user, "viewer")                  # 404 for a pet this user cannot see, before bp-rag
+        pet = pet_context(body.pet_id)
+        if pet:
+            payload["pet"] = pet
     t0 = time.time()
     try:
-        r = httpx.post(f"{config.RAG_URL}/answer", json={"question": body.question, "species": "cat"},
+        r = httpx.post(f"{config.RAG_URL}/answer", json=payload,
                        headers=id_token_headers(config.RAG_URL), timeout=config.RAG_TIMEOUT_S)
         r.raise_for_status()
     except httpx.TimeoutException:
@@ -61,7 +103,7 @@ def ask(body: AskIn, user: dict = Me):
     # end-to-end Ask latency as the user sees it (bp-rag logs its own stage timings as event rag_answer)
     obs.event("ask", outcome="ok" if a.get("sufficient") else "not_found", latency_ms=int((time.time() - t0) * 1000),
               rag_ms=(a.get("timings") or {}).get("total_ms"), generator=a.get("generator"),
-              citations=len(a.get("citations", [])), scope=a.get("scope"))
+              citations=len(a.get("citations", [])), scope=a.get("scope"), personalized=bool(a.get("personalized")))
     # One statement, so it is atomic: create the conversation (or bump the existing one) and log the turn in it.
     # Written only after a successful answer, so a failed question never leaves an empty conversation behind.
     cid = body.conversation_id or "c_" + secrets.token_hex(8)

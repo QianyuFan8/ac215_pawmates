@@ -190,8 +190,11 @@ sequenceDiagram
     participant DB as Cloud SQL
 
     CG->>FE: "Can a CKD cat eat normal wet food?"
-    FE->>API: POST /api/ask {"question": ...}
-    API->>RAG: POST /answer (internal service)
+    FE->>API: POST /api/ask {"question": ..., "pet_id": selected pet}
+    opt pet_id given
+        API->>DB: access check (404 if not this user's pet), then profile, care plan, latest 15 confirmed events
+    end
+    API->>RAG: POST /answer {question, pet?} (internal service)
     RAG->>RAG: scope check: regex rules first (emergency, dosing, diagnosis, treatment change)
     alt rules say emergency
         RAG-->>API: "contact your vet now", no citations (nothing embedded, no retrieval)
@@ -203,11 +206,14 @@ sequenceDiagram
         Note over RAG: dosing / diagnosis / treatment_change still retrieve;<br/>their refusal is prepended to whichever answer follows
         RAG->>CH: vector search (top candidates)
         RAG->>RAG: BM25 search, RRF fusion, cross-encoder rerank
-        RAG->>RAG: keep passages with cosine >= threshold (max 4)
-        alt no passage good enough
+        RAG->>RAG: gate: one passage with cosine >= 0.35, then keep passages >= 0.25 (max 4)
+        alt no passage good enough, pet record has notes or a care plan (not a dose question)
+            RAG->>LLM: record-only prompt (no general advice, nothing cited)
+            RAG-->>API: [refusal +] what the record shows, personalized
+        else no passage good enough
             RAG-->>API: [refusal +] "not enough information, ask your vet", no citations
         else
-            RAG->>LLM: system prompt + numbered passages
+            RAG->>LLM: system prompt + PET RECORD (if any) + numbered passages
             LLM-->>RAG: answer citing [1] [2]
             RAG->>RAG: renumber citations, add dietary note if needed
             RAG-->>API: [refusal +] answer, citations, timings, scope
@@ -227,6 +233,18 @@ answer: the caregiver gets the refusal for the restricted part *and* the cited g
 why those responses carry citations. The refusal is prepended either way - also when no passage clears the
 sufficiency gate, in which case the answer is the refusal plus "not enough information". Only `emergency`
 skips retrieval.
+
+**Pet record in Ask.** When the app has a pet selected, bp-api checks the caller can view it (the same check as
+every pet route, so the shared demo stays scoped), then sends bp-rag only that pet's own record: name, species,
+breed, sex, age, recorded conditions with stage notes, the vet's care plan, and the latest 15 confirmed events as
+`{date, type, detail}` with the total count. Caregiver names, transcripts, retracted events and other pets are not
+sent, and nothing is stored with the turn. The prompt keeps the two sources apart: general care information comes
+only from the cited passages, record facts are attributed ("Mimi's record shows ...", with dates) and never cited,
+and the model may not link recorded signs to a disease. For a dose question the care plan and the medication and
+fluid notes are left out of the prompt. When no passage clears the gate but the record has notes or a care plan,
+the answer says only what the record shows (no general advice, no citations, `sufficient` false); the app marks an
+answer that used the record with "Uses Mimi's record". The rules, the classifier and the emergency short-circuit
+run before any of this and are unchanged.
 
 Fail-closed is deliberate. `bp-rag` runs with `SCOPE_REQUIRED=1` in production, so if the classifier artifact
 is missing or will not load, `/answer` returns 503 rather than screening with the rules alone and saying
@@ -345,7 +363,7 @@ with `reply_to` set to this `message_id`.
 | POST       | `/api/pets/{pet_id}/reports`                                           | editor                    | `{"start": "2026-11-01", "end": "2026-11-14"}`                                  | `{"report_id", "markdown", "evidence", "citations", "pdf_key"}`; 422 and nothing built or stored when `start` is after `end` (the same day is allowed) |
 | GET        | `/api/pets/{pet_id}/reports`                                           | viewer                    |                                                                                   | the latest 20 saved reports that have a PDF, newest period first: `{"report_id", "period_start", "period_end", "created_at"}` |
 | GET        | `/api/pets/{pet_id}/reports/{report_id}.pdf`                           | viewer                    |                                                                                   | PDF download                                                                                                      |
-| POST       | `/api/ask`                                                             | signed in                 | `{"question": "...", "conversation_id": null}` (null starts a new conversation) | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope", "conversation_id"}`       |
+| POST       | `/api/ask`                                                             | signed in; viewer of `pet_id` when given | `{"question": "...", "conversation_id": null, "pet_id": null}` (null starts a new conversation; `pet_id` personalises the answer, 404 if the caller cannot see the pet) | `{"answer", "citations": [{"n", "title", "publisher", "url"}], "sufficient", "scope", "personalized", "conversation_id"}`       |
 | GET        | `/api/conversations?limit=30&before=<updated_at>`                      | signed in                 |                                                                                   | the caller's Ask conversations, most recently used first: `{"conversation_id", "title", "updated_at", "turns"}` |
 | GET        | `/api/conversations/{conversation_id}/turns?limit=20&before=<turn_id>` | owner of the conversation |                                                                                   | the latest turns, oldest first: `{"turn_id", "question", "answer", "citations", "sufficient", "created_at"}`    |
 | DELETE     | `/api/conversations/{conversation_id}`                                 | owner of the conversation |                                                                                   | deletes it and its turns                                                                                          |
