@@ -18,7 +18,7 @@ The public application is hosted on Google Kubernetes Engine (GKE Autopilot). Sc
 | Record & Confirm | Voice or typed notes, photo attachments, structured event extraction, confirmation, correction, clarification and conflict resolution. |
 | Saved records | Date-grouped observations, version history, caregiver attribution, original evidence and uncertainty indicators. |
 | Visit reports | Date-range reports with counted observations, evidence-grounded summaries, unresolved items and downloadable PDFs. |
-| Ask BetterPaws | General cat-care questions, curated sources, numbered citations, saved conversations and safety screening. |
+| Ask BetterPaws | Cat-care questions answered from curated sources with numbered citations, personalized with the selected pet's record, saved conversations and safety screening. |
 | Groups & Newsletter | Condition-based support group recommendations, group discussions and local pet-related news. |
 
 BetterPaws supports care coordination and general information. It is not a diagnostic tool or a replacement for a veterinarian.
@@ -140,7 +140,9 @@ Open **Ask** and enter a general question, such as:
 * What are signs that my cat is in pain?
 * What changes should I watch for in a senior cat?
 
-The assistant retrieves relevant care passages, generates a cited response and saves conversations. It screens requests for diagnosis, medication dosing, treatment changes and emergencies, providing appropriate referrals rather than personalized medical instructions. Coverage and safety limitations are described below.
+The assistant retrieves relevant care passages, generates a cited response and saves conversations. When a pet is selected, the answer can also use that pet's record: its conditions, the vet's care plan and the latest confirmed observations. For example, "How has her appetite been lately?" is answered with dated entries such as "Mimi's record shows she ate about half her breakfast on September 22". Record facts are attributed and dated, never cited as library sources, and an answer that used the record is marked **Uses Mimi's record**. Only that pet's own record is sent, after the same access check as every other pet screen. It screens requests for diagnosis, medication dosing, treatment changes and emergencies, giving referrals rather than medical instructions; dose questions never see the dose-bearing parts of the record.
+
+On 27 team-written questions run once each with the production settings, answers citing a relevant source rose from 9/20 to 17/20. Pet questions answered with the pet's record rose from 0/13 to 13/13, "not enough information" replies fell from 6 to 0, and all 3 emergencies were still referred. This is a small check of specific failures, not an accuracy estimate; see [docs/ASK_EVALUATION.md](docs/ASK_EVALUATION.md).
 
 ### Support groups and newsletter
 
@@ -263,12 +265,12 @@ See [docs/TESTING.md](docs/TESTING.md) for current verified counts, coverage, te
 ## Known issues and limitations
 
 * **Shared demo state:** Activity saved under the public demo accounts may be visible to other visitors.
-* **Medical and answer quality:** The assistant is not a veterinarian. The curated library has gaps, and retrieval or generation can produce incomplete or insufficiently relevant responses. The scope guard is evaluated but is not a guarantee against every unsafe answer.
+* **Medical and answer quality:** The assistant is not a veterinarian. The curated library has gaps, and retrieval or generation can produce incomplete or insufficiently relevant responses. The scope guard is evaluated but is not a guarantee against every unsafe answer. It also over-refuses questions that name the pet, so a personalized answer is usually preceded by "I can't diagnose your pet". Fixing this needs reviewed training data and a gated retrain.
 * **Data and evaluation:** Scope labels are synthetic and provisional; the agent and retrieval evaluation datasets are limited. Independent clinical validation has not been established.
 * **Local fallback:** Voice transcription is disabled by default locally, and the offline RAG fallback extracts passages rather than generating a Gemini answer.
-* **Reports:** The API does not yet reject every inverted date range (the UI constrains dates); report generation requires a suitable pet and permission. Historical PDFs retain the citation format used when generated.
+* **Reports:** Report generation requires editor access to the pet. Historical PDFs retain the citation format used when generated.
 * **Infrastructure:** Production normally uses one replica per service, without application autoscaling. ChromaDB is image-backed rather than persistent across image replacements. Schema migrations require a deliberate operator action. The older Cloud Run fallback is not kept synchronized by CD.
-* **ML operations:** The new-data retraining trigger has not been exercised independently; the held-out evaluation is not part of the routine deployment gate.
+* **ML operations:** Automatic retraining has run end to end on `main` after a training-code change, but not yet after a dataset update. The held-out evaluation is not part of the routine deployment gate.
 
 See [docs/BACKLOG.md](docs/BACKLOG.md) for outstanding improvements.
 
@@ -301,8 +303,9 @@ docs/                       Design, testing, evidence and screenshots
 | [DEPLOY_K8S.md](DEPLOY_K8S.md) | Production deployment, scaling, migration and recovery |
 | [docs/DESIGN.md](docs/DESIGN.md) | Architecture, data flows and API contract |
 | [docs/TESTING.md](docs/TESTING.md) | Tests, coverage and documented gaps |
+| [docs/ASK_EVALUATION.md](docs/ASK_EVALUATION.md) | Ask quality evaluation and personalization |
 | [PIPELINE.md](PIPELINE.md) | Data pipeline and reproducibility |
 | [Model training](src/model-training/README.md) | Training, retraining and quality gates |
 | [Vertex AI workflows](src/workflow/README.md) | Reproducible ML and retrieval workflows |
-| [docs/BACKLOG.md](docs/BACKLOG.md) | Known outstanding improvements |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | Resolved items and remaining limitations |
 | [DEPLOY.md](DEPLOY.md) | Legacy Cloud Run deployment reference |

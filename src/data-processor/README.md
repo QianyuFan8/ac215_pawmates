@@ -9,7 +9,7 @@ Turns the collected care pages into searchable vectors. One image, two one-shot 
 
 * **Chunking** (`kb.py`): structure-aware. Split on `##`/`###` headings; pack whole sentences up to 900
   chars; overlap = trailing whole sentences (≤150 chars); prefix "title - section"; drop exact duplicate
-  passages. Result: 157 chunks, median 363 chars.
+  passages. Result: 243 chunks from 37 documents, median 424 chars (157 chunks from the original 23).
 * **Embedding** (`vectordb.py`): all-MiniLM-L6-v2 (384-d, ONNX) via chromadb `DefaultEmbeddingFunction`,
   baked into the image; cosine HNSW. The collection metadata records `kb_snapshot`, `embed_model`, `chunker`.
 * **Version check**: kb-preprocess recomputes the snapshot id of its input and stops if it differs from
