@@ -2018,12 +2018,17 @@ async function openChat(gid, { reveal = false } = {}) {
 // A message's menu is placed against the visible message list rather than its own bubble: it starts at the button
 // and opens rightwards, moves left if it would cross the list's right edge, and opens upwards when there is no room
 // below. It is position:fixed, so the scrolling list cannot clip it; scrolling the list closes it.
+// The visible part of the list ends at the window's bottom or, on phones, at the top of the bottom tab bar.
+const chatVisibleBottom = (list) => {
+  const nav = $("nav.tabbar")?.getBoundingClientRect();
+  return Math.min(list.bottom, innerHeight, nav && nav.height && nav.top > innerHeight / 2 ? nav.top : Infinity);
+};
 function placeChatMenu(btn, pop) {
   const list = $("#gmsgs").getBoundingClientRect(), b = btn.getBoundingClientRect(), m = 6;
   pop.classList.add("floating");
   const w = pop.offsetWidth, h = pop.offsetHeight;
   const left = Math.max(list.left, 0) + m, right = Math.min(list.right, innerWidth) - m;
-  const top = Math.max(list.top, 0) + m, bottom = Math.min(list.bottom, innerHeight) - m;
+  const top = Math.max(list.top, 0) + m, bottom = chatVisibleBottom(list) - m;
   const x = Math.max(left, Math.min(b.left, right - w));
   const below = b.bottom + 4, above = b.top - 4 - h;
   const y = below + h <= bottom ? below : above >= top ? above : Math.max(top, bottom - h);

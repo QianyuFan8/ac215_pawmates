@@ -698,10 +698,11 @@ test.describe("group discussion", () => {
     // a short message ("Morning all"): the whole menu is inside the message list, not clipped at its left edge
     const inside = async (pop) => {
       const [p, l] = [await pop.boundingBox(), await list.boundingBox()];
+      const end = await page.evaluate(() => innerHeight);
       expect(p.x).toBeGreaterThanOrEqual(l.x);
       expect(p.x + p.width).toBeLessThanOrEqual(l.x + l.width);
       expect(p.y).toBeGreaterThanOrEqual(l.y);
-      expect(p.y + p.height).toBeLessThanOrEqual(l.y + l.height);
+      expect(p.y + p.height).toBeLessThanOrEqual(Math.min(l.y + l.height, end));
       expect(await pop.evaluate((el) => {                     // nothing covers it: the topmost element is the menu itself
         const r = el.getBoundingClientRect();
         return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
@@ -709,10 +710,14 @@ test.describe("group discussion", () => {
     };
     await inside(target.locator(".pop"));
     await page.keyboard.press("Escape");
-    // the same message scrolled to the bottom edge of the list: the menu opens upwards instead, still whole
+    // the same message scrolled to the bottom of the visible list (on phones the list continues below the window and
+    // under the tab bar): the menu opens upwards instead, still whole
     await list.evaluate((el) => {
+      const nav = document.querySelector("nav.tabbar")?.getBoundingClientRect();
+      const end = Math.min(el.getBoundingClientRect().bottom, innerHeight,
+        nav && nav.height && nav.top > innerHeight / 2 ? nav.top : Infinity);
       const btn = el.querySelector('.gm[data-gmid="104"] [data-menu]').getBoundingClientRect();
-      el.scrollTop += btn.bottom - (el.getBoundingClientRect().bottom - 8);
+      el.scrollTop += btn.bottom - (end - 8);
     });
     await more.click();
     await expect(target.locator(".pop")).toBeVisible();
