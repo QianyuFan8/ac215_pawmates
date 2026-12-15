@@ -113,6 +113,10 @@ test("record a typed note: the agent answers and the note is listed as waiting",
   await expect(out).toContainText("You said");
   await expect(out).toContainText("e2e");
   await expect(out.locator(".tag").first()).toBeVisible();                // the agent's decision
+  // the confirmation card shows the decision, category and date, never raw attributes such as "fraction_eaten: 0.5"
+  await expect(out.locator(".card.agent")).toBeVisible();
+  await expect(out.locator(".tag", { hasText: ":" })).toHaveCount(0);
+  await expect(out.locator(".card.agent")).not.toContainText(/\b[a-z]+_[a-z_]+:/);
   await expect(out).not.toContainText("Something went wrong");
   await expect(page.locator("#pending")).not.toContainText("Something went wrong");
 });
