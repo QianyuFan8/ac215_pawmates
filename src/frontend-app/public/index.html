@@ -278,27 +278,43 @@
 <dialog id="petformsheet" class="sheet page" aria-labelledby="pf_title" tabindex="-1">
   <div class="shead"><button class="iconbtn" data-close aria-label="Back" data-icon="chevL"></button><h2 id="pf_title">Add a pet</h2></div>
   <form id="petform" class="petform" novalidate>
-    <label class="field" for="pf_name">Name</label><input id="pf_name" maxlength="60" autocomplete="off">
-    <div class="grid2">
-      <div><label class="field" for="pf_sex">Sex</label>
-        <select id="pf_sex"><option value="">Not set</option><option>female (spayed)</option><option>female (intact)</option>
-          <option>male (neutered)</option><option>male (intact)</option></select></div>
-      <div><label class="field" for="pf_born">Born</label><input type="date" id="pf_born"></div>
-    </div>
-    <label class="field" for="pf_breed">Breed (optional)</label><input id="pf_breed" maxlength="80">
-    <div id="pf_condchoices">
-      <div class="field">Conditions</div><div id="pf_conds" class="conds small"></div>
-    </div>
-    <div id="pf_condedit" class="hidden">
-      <label class="field" for="pf_condition_names">Conditions (one per line)</label>
-      <textarea id="pf_condition_names" rows="3"></textarea>
-    </div>
-    <label class="field" for="pf_plan">Care plan from the vet (optional)</label>
-    <textarea id="pf_plan" rows="4" placeholder="One instruction per line, for example:&#10;Renal diet, wet and dry&#10;Subcutaneous fluids 100 mL every other evening"></textarea>
-    <div class="small muted">One instruction per line. BetterPaws uses it to recognise this pet's medicines and routines in your notes.</div>
-    <div id="pf_photowrap"><label class="field" for="pf_photo">Photo (optional)</label>
-      <input type="file" id="pf_photo" accept="image/jpeg,image/png,image/webp"></div>
-    <button id="pf_save" type="submit" class="block" style="margin-top:16px">Add pet</button>
+    <section class="fsect" aria-labelledby="pf_h_basic">
+      <h3 class="fhead" id="pf_h_basic">Basic information</h3>
+      <label class="field" for="pf_name">Name</label><input id="pf_name" maxlength="60" autocomplete="off">
+      <div class="grid2">
+        <div><label class="field" for="pf_sex">Sex</label>
+          <select id="pf_sex"><option value="male">Male</option><option value="female">Female</option><option value="unknown">Unknown</option></select></div>
+        <div><label class="field" for="pf_fixed" id="pf_fixedlabel">Spayed or neutered</label>
+          <select id="pf_fixed"><option value="yes">Yes</option><option value="no">No</option><option value="unknown">Unknown</option></select></div>
+      </div>
+      <label class="field" for="pf_born">Date of birth (optional)</label><input type="date" id="pf_born" aria-describedby="pf_bornhint">
+      <div class="hint" id="pf_bornhint">Leave empty if you do not know the exact date.</div>
+      <label class="field" for="pf_breed">Breed (optional)</label>
+      <!-- suggestions for common breeds; any other breed can be typed -->
+      <div class="combo single">
+        <input id="pf_breed" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+          aria-controls="pf_breedlist" placeholder="Search or type a breed">
+        <ul id="pf_breedlist" class="combolist hidden" role="listbox" aria-label="Breeds"></ul>
+      </div>
+    </section>
+    <section class="fsect" aria-labelledby="pf_h_health">
+      <h3 class="fhead" id="pf_h_health">Health &amp; care</h3>
+      <label class="field" for="pf_condq">Diagnosed conditions</label>
+      <div class="hint" id="pf_condhint">Conditions a vet has already diagnosed. Adding one here records it; it is not a diagnosis.</div>
+      <!-- searchable multiple choice: chips for the chosen conditions, any other condition can be typed -->
+      <div class="combo multi" id="pf_condbox">
+        <ul id="pf_condchips" class="chiplist" aria-label="Chosen conditions"></ul>
+        <input id="pf_condq" maxlength="80" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false"
+          aria-controls="pf_condlist" aria-describedby="pf_condhint" placeholder="Search, for example CKD">
+        <ul id="pf_condlist" class="combolist hidden" role="listbox" aria-label="Conditions"></ul>
+      </div>
+      <label class="field" for="pf_plan">Care plan from the vet (optional)</label>
+      <textarea id="pf_plan" rows="4" placeholder="One instruction per line, for example:&#10;Renal diet, wet and dry&#10;Subcutaneous fluids 100 mL every other evening"></textarea>
+      <div class="hint">One instruction per line. BetterPaws uses it to recognise this pet's medicines and routines in your notes.</div>
+      <div id="pf_photowrap"><label class="field" for="pf_photo">Photo (optional)</label>
+        <input type="file" id="pf_photo" accept="image/jpeg,image/png,image/webp"></div>
+    </section>
+    <div class="formbar"><button type="button" class="ghost" data-close>Cancel</button><button id="pf_save" type="submit">Add pet</button></div>
   </form>
 </dialog>
 <dialog id="joinsheet" class="sheet" aria-label="Join a pet">

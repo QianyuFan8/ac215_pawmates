@@ -227,6 +227,21 @@ cannot be changed, recording and invitations still work, invited visitors stay m
 is unaffected. The browser test on Home checks that a seeded demo pet hides its edit and photo actions while a
 visitor's own pet keeps them.
 
+### Pet profile form tests
+
+The Add a pet and Edit pet form keeps the stored data as it was: sex and reproductive status are two controls but
+one `pets.sex` text ("female (spayed)", "male (intact)", "female" when the status is unknown, "spayed or neutered"
+or "intact" when the sex is unknown), and an untouched value is saved unchanged. Diagnosed conditions that match a
+condition pack are sent by code (so their vet notes, note types, group tags and newsletter ranking are kept), and
+the rest by name. `tests/unit/lib.test.js` covers reading and writing every sex and status combination, older
+values such as "FS", search by name and abbreviation (CKD, HCM, FIV), choosing and removing several conditions,
+duplicates in any case, custom conditions, a pet's stored conditions when edited, and breed suggestions.
+`tests/integration/test_pet_details_db.py` covers creating a pet with pack and custom conditions, editing without
+losing custom conditions or vet notes, an empty list, the size limits, and that only the owner can edit (an
+editor and a viewer get 403). `e2e/app.spec.js` drives the form: the status label following the sex, breed and
+condition search with the keyboard and taps, a refused duplicate, a removed chip, and an edit that keeps a stored
+"FS" value.
+
 ### Pet Care News tests
 
 `src/api-service/tests/test_newsfeed.py` runs the newsletter pipeline on a labelled fixture

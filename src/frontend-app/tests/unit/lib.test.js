@@ -516,3 +516,78 @@ describe("visit report: the date range and saved report titles", () => {
     assert.equal(BP.reportPeriodLabel("nope", "2026-10-01"), "");
   });
 });
+
+describe("pet form: sex and reproductive status are two controls, one stored text", () => {
+  test("the values the app has always stored are read back into both controls", () => {
+    assert.deepEqual(BP.parseSex("female (spayed)"), { sex: "female", fixed: "yes" });
+    assert.deepEqual(BP.parseSex("female (intact)"), { sex: "female", fixed: "no" });
+    assert.deepEqual(BP.parseSex("male (neutered)"), { sex: "male", fixed: "yes" });
+    assert.deepEqual(BP.parseSex("male (intact)"), { sex: "male", fixed: "no" });
+    assert.deepEqual(BP.parseSex(null), { sex: "unknown", fixed: "unknown" });
+  });
+  test("older or hand-written values are read as well as possible", () => {
+    assert.deepEqual(BP.parseSex("FS"), { sex: "female", fixed: "yes" });
+    assert.deepEqual(BP.parseSex("Male, neutered"), { sex: "male", fixed: "yes" });
+    assert.deepEqual(BP.parseSex("not spayed female"), { sex: "female", fixed: "no" });
+    assert.deepEqual(BP.parseSex("Female"), { sex: "female", fixed: "unknown" });
+  });
+  test("an unknown status is never written as intact", () => {
+    assert.equal(BP.formatSex("female", "unknown"), "female");
+    assert.equal(BP.formatSex("male", "unknown"), "male");
+    assert.equal(BP.formatSex("unknown", "yes"), "spayed or neutered");
+    assert.equal(BP.formatSex("unknown", "no"), "intact");
+    assert.equal(BP.formatSex("unknown", "unknown"), null);
+    for (const sex of ["female", "male", "unknown"]) for (const fixed of ["yes", "no", "unknown"]) {
+      const v = BP.formatSex(sex, fixed);
+      if (v) assert.deepEqual(BP.parseSex(v), { sex, fixed }, v);            // every combination reads back the same
+    }
+  });
+  test("the second control is labelled for the sex; Home shows the value capitalised", () => {
+    assert.equal(BP.fixedLabel("female"), "Spayed");
+    assert.equal(BP.fixedLabel("male"), "Neutered");
+    assert.equal(BP.fixedLabel("unknown"), "Spayed or neutered");
+    assert.equal(BP.sexLabel("female (spayed)"), "Female (spayed)");
+  });
+});
+
+describe("pet form: diagnosed conditions and breed", () => {
+  const names = (list) => list.map((o) => o.name);
+  test("search finds full names and abbreviations, and leaves out what is already chosen", () => {
+    assert.deepEqual(names(BP.searchOptions(BP.CONDITION_CATALOG, "CKD")), ["Chronic kidney disease"]);
+    assert.equal(names(BP.searchOptions(BP.CONDITION_CATALOG, "fiv"))[0], "Feline immunodeficiency virus");
+    assert.equal(names(BP.searchOptions(BP.CONDITION_CATALOG, "hcm"))[0], "Heart disease");
+    assert.ok(names(BP.searchOptions(BP.CONDITION_CATALOG, "kidney")).includes("Polycystic kidney disease"));
+    assert.ok(!names(BP.searchOptions(BP.CONDITION_CATALOG, "kidney", ["chronic kidney disease"])).includes("Chronic kidney disease"));
+    assert.deepEqual(BP.searchOptions(BP.CONDITION_CATALOG, "zzz"), []);
+  });
+  test("choosing and removing several conditions; duplicates in any case are refused", () => {
+    const list = [];
+    assert.equal(BP.addChoice(list, BP.matchOption(BP.CONDITION_CATALOG, "CKD")), true);
+    assert.equal(BP.addChoice(list, { name: "Diabetes mellitus" }), true);
+    assert.equal(BP.addChoice(list, { name: "ckd" }), false);                         // the same condition by abbreviation
+    assert.equal(BP.addChoice(list, { name: "DIABETES MELLITUS" }), false);
+    assert.equal(BP.addChoice(list, { name: "Feline asthma" }), true);                // another name for Asthma ...
+    assert.equal(BP.addChoice(list, { name: "asthma" }), false);                      // ... which is listed once
+    assert.equal(BP.addChoice(list, { name: "  Seizures  " }), true);                 // custom, trimmed
+    assert.equal(BP.addChoice(list, { name: "seizures" }), false);
+    assert.equal(BP.addChoice(list, { name: "   " }), false);
+    assert.deepEqual(BP.conditionPayload(list), ["FCKD", "Diabetes mellitus", "Asthma", "Seizures"]);
+    list.splice(1, 1);
+    assert.deepEqual(BP.conditionPayload(list), ["FCKD", "Asthma", "Seizures"]);
+    assert.deepEqual(BP.conditionPayload([]), []);
+  });
+  test("a pet's stored conditions keep their pack and custom entries when edited", () => {
+    const chosen = BP.conditionChoices([{ code: "FIBD", name: "chronic vomiting (suspected inflammatory bowel disease)", stage_note: "x" },
+      { code: "FDEN", name: "dental disease" }, { name: "Seizures" }, { name: "diabetes" }]);
+    assert.deepEqual(chosen.map((c) => c.name), ["Inflammatory bowel disease", "Dental disease", "Seizures", "Diabetes mellitus"]);
+    assert.deepEqual(BP.conditionPayload(chosen), ["FIBD", "FDEN", "Seizures", "Diabetes mellitus"]);
+    assert.deepEqual(BP.conditionChoices(null), []);
+  });
+  test("breeds: common names and abbreviations; anything else is typed", () => {
+    assert.deepEqual(names(BP.searchOptions(BP.BREED_CATALOG, "dsh")), ["Domestic shorthair"]);
+    assert.equal(BP.matchOption(BP.BREED_CATALOG, "maine coon").name, "Maine Coon");
+    assert.equal(BP.matchOption(BP.BREED_CATALOG, "DLH").name, "Domestic longhair");
+    for (const b of ["Domestic mediumhair", "Mixed breed", "Unknown breed"]) assert.ok(BP.matchOption(BP.BREED_CATALOG, b));
+    assert.equal(BP.matchOption(BP.BREED_CATALOG, "Tuxedo"), null);
+  });
+});
