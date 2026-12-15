@@ -10,7 +10,7 @@ import time
 
 from chromadb.errors import InvalidCollectionException, NotFoundError
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import obs
 import retrieval
@@ -19,6 +19,13 @@ import vectordb
 
 RAG_MODE = os.getenv("RAG_MODE", "rerank")                          # vector | bm25 | hybrid | rerank
 MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.35"))
+# Once some passage clears MIN_SCORE (the library covers the question), the passages given to the generator are the
+# reranker's top 4 among those with cosine >= CONTEXT_MIN_SCORE. Before, the same 0.35 cut chose them too, which
+# dropped passages the reranker ranked first: "Is a water fountain better than a bowl?" lost both fountain passages
+# (cosine 0.29 and 0.32) and the answer said the library did not cover fountains.
+# A stuck LLM call fails over to the extractive answer instead of holding the request (the client default is 600 s).
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "30"))
+CONTEXT_MIN_SCORE = float(os.getenv("RAG_CONTEXT_MIN_SCORE", "0.25"))
 LLM_KEY = "" if os.getenv("LLM_API_KEY", "") in ("", "none") else os.getenv("LLM_API_KEY")
 # How much Gemini "thinks" before answering. Writing a cited summary of given passages needs no reasoning:
 # minimal skips it (about half the time, same answers). Empty = the model's default (e.g. for OpenAI models).
@@ -190,16 +197,103 @@ def dietary_note(question: str, answer: str) -> str:
     return DIETARY_NOTE
 
 
+# ---------------- the selected pet's record (sent by the API, never stored here) ----------------
+# The API sends what the caregivers recorded about the pet the user has open, after checking the user may see it:
+# profile, diagnosed conditions, the vet's care plan and the latest confirmed observations. No caregiver names and
+# no note text. It is context for the generator only: retrieval and the scope guard still see the question alone
+# (except the condition names below), and nothing from it is cited as a library source.
+class PetObservation(BaseModel):
+    date: str = Field("", max_length=10)
+    type: str = Field(max_length=40)
+    detail: str = Field("", max_length=300)
+
+
+class PetContext(BaseModel):
+    name: str = Field(max_length=60)
+    species: str = Field("cat", max_length=20)
+    breed: str | None = Field(None, max_length=80)
+    sex: str | None = Field(None, max_length=40)
+    age_years: int | None = Field(None, ge=0, le=40)
+    conditions: list[str] = Field(default_factory=list, max_length=12)
+    care_plan: list[str] = Field(default_factory=list, max_length=20)
+    observations: list[PetObservation] = Field(default_factory=list, max_length=20)
+    observations_total: int = Field(0, ge=0)
+    today: str | None = Field(None, max_length=10)
+
+
 class AskIn(BaseModel):
     question: str
     species: str = "cat"
     topic: str | None = None
+    pet: PetContext | None = None
 
 
-SYS = """You answer general cat-care questions for a pet owner using ONLY the numbered passages.
-Cite passages inline like [1] or [2][3] after each claim. If the passages do not answer the question, say so plainly.
-Do not diagnose, do not give drug doses, and suggest asking the veterinarian for anything specific to the pet. Max 150 words.
-Write plain sentences: no Markdown, no bullet lists, no headings."""
+# Dose questions never see the dose-bearing parts of the record: the care plan and the medication / fluid notes.
+DOSE_RECORD_TYPES = {"medication", "fluid_therapy"}
+
+
+def record_text(pet: PetContext, scope: str | None) -> str:
+    """The PET RECORD block of the prompt."""
+    about = "; ".join(x for x in [pet.species, pet.breed, pet.sex,
+                                  f"{pet.age_years} years old" if pet.age_years is not None else None] if x)
+    lines = [f"Name: {pet.name} ({about})",
+             "Diagnosed conditions recorded by the caregivers: " + ("; ".join(pet.conditions) or "none recorded")]
+    obs = pet.observations
+    if scope == "dosing":
+        obs = [o for o in obs if o.type not in DOSE_RECORD_TYPES]
+    else:
+        lines.append("The vet's care plan as recorded: " + (" | ".join(pet.care_plan) or "none recorded"))
+    if obs:
+        when = f"; today is {pet.today}" if pet.today else ""
+        lines.append(f"Latest confirmed observations, newest first ({len(obs)} of {pet.observations_total} in the record{when}):")
+        lines += [f"- {o.date} {o.type.replace('_', ' ')}: {o.detail}".rstrip(": ") for o in obs]
+    else:
+        lines.append("Confirmed observations: none recorded")
+    return "\n".join(lines)
+
+
+# "given her condition", "his disease": the question leans on the record for what the condition is, so retrieval
+# searches for it too. Other questions are searched exactly as asked.
+CONDITION_REF = r"\b(condition|conditions|disease|illness|diagnos\w*)\b"
+
+
+def retrieval_query(question: str, pet: PetContext | None) -> str:
+    if pet and pet.conditions and re.search(CONDITION_REF, question.lower()):
+        return question + " (" + "; ".join(re.sub(r"\s*\(.*?\)", "", c) for c in pet.conditions) + ")"
+    return question
+
+
+SYS = """You help a cat's caregivers with everyday care questions.
+General care information must come ONLY from the numbered passages: cite them inline like [1] or [2][3] after each such claim.
+If a PET RECORD is given, it is what this pet's caregivers recorded. Use only the entries that bear on the question, say that they come from the record (for example "Mimi's record shows ..."), give their dates, and never put passage numbers on them. Do not list unrelated entries. Do not add anything the record does not say: no guessed observations, symptoms, doses or diagnoses. Do not link recorded signs to a disease and do not say whether the pet has a condition. If the record has nothing relevant, say so in one short sentence. If no PET RECORD is given, do not mention a record at all.
+Do not diagnose, do not give or change medication doses, and do not suggest changing the vet's care plan.
+Only if the question or the relevant record entries describe something that could be serious (not eating for a day or more, repeated vomiting, much more drinking or urinating, a sudden change), say once to contact the vet promptly. Otherwise mention the vet only where it is part of the practical advice.
+If the passages answer only part of the question, answer that part and say in a few words what you cannot answer. Never mention "passages", "the text", "the provided information" or what something "does not cover".
+Be concise and practical: at most 120 words in plain sentences. No Markdown, lists or headings, no closing disclaimer, and do not repeat that you cannot diagnose."""
+
+RECORD_ONLY = """No library passage matched this question, so answer ONLY from the PET RECORD: say what it shows, with dates, in at most 80 words. Give no general care advice and cite nothing. If the record does not answer the question, say so and suggest recording it or asking the vet."""
+
+REFUSED = {"dosing": "The question asks for a medication dose, which you must not give.",
+           "diagnosis": "The question asks for a diagnosis, which you must not give: give only general information{rec}.",
+           "treatment_change": "The question asks whether to change a treatment, which you must not advise on: give only general information{rec}."}
+# The refusal is already the first line the caregiver reads; a model sentence repeating it is dropped.
+RESTATED_REFUSAL = re.compile(r"^\s*I (?:cannot|can't|can not|am unable to|am not able to) "
+                              r"(?:help with |advise on |)(?:diagnos|advise|decid|tell you whether|determine)[^.]*\.\s*", re.I)
+
+
+def drop_restated_refusal(text: str) -> str:
+    return RESTATED_REFUSAL.sub("", text, count=1)
+
+
+def llm_text(system: str, user: str) -> tuple[str, str]:
+    """(text, generator) from the configured LLM; raises on any LLM error."""
+    from openai import OpenAI
+    cli = OpenAI(base_url=os.getenv("LLM_BASE_URL"), api_key=llm_api_key(), timeout=LLM_TIMEOUT)
+    r = cli.chat.completions.create(model=os.getenv("LLM_MODEL", "gpt-4o-mini"), temperature=0.1,
+                                    **({"reasoning_effort": REASONING_EFFORT} if REASONING_EFFORT else {}),
+                                    messages=[{"role": "system", "content": system},
+                                              {"role": "user", "content": user}])
+    return r.choices[0].message.content, os.getenv("LLM_MODEL")
 
 
 def renumber_citations(text: str, n_passages: int) -> tuple[str, list[int]]:
@@ -267,31 +361,48 @@ def answer(body: AskIn):
     if d.get("embed_ms") is not None:
         tm["scope_embed_ms"], tm["scope_infer_ms"] = d["embed_ms"], d["infer_ms"]
     # the guard already embedded this question; retrieval reuses that vector instead of computing it again
-    hits = retrieve(body.question, body.species, body.topic, tm, embedding=d.get("embedding"))
+    query = retrieval_query(body.question, body.pet)
+    hits = retrieve(query, body.species, body.topic, tm, embedding=d.get("embedding") if query == body.question else None)
     # hits are ordered by the reranker; the sufficiency gate stays on cosine similarity (comparable across modes)
-    good = [h for h in hits if h["score"] >= MIN_SCORE][:4]   # selective context: fewer, better passages
+    covered = any(h["score"] >= MIN_SCORE for h in hits)
+    good = [h for h in hits if h["score"] >= CONTEXT_MIN_SCORE][:4] if covered else []   # fewer, better passages
     refusal = {"dosing": "I can't give medication doses", "diagnosis": "I can't diagnose your pet",
                "treatment_change": "I can't advise on changing treatment"}.get(s)
+    prefix = (refusal + " - please ask your veterinarian. Here is general information that may help: ") if refusal else ""
+    pet = body.pet
+    record = f"\n\nPET RECORD:\n{record_text(pet, s)}" if pet else ""
+    rules = SYS + ("\n" + REFUSED[s].format(rec=" and what the record shows" if pet else "") if s in REFUSED else "")
     if not good:
+        # nothing in the library: a question about the pet's own record can still be answered from the record
+        if pet and LLM_KEY and s != "dosing" and (pet.observations or pet.care_plan):
+            t_llm = time.time()
+            try:
+                text, generator = llm_text(rules + "\n" + RECORD_ONLY, f"QUESTION: {body.question}{record}")
+                text = re.sub(r"\s*\[\d+\]", "", text)                 # no library sources to cite
+                if refusal:
+                    text = drop_restated_refusal(text)
+                tm["llm_ms"], tm["total_ms"] = _ms(t_llm), _ms(t0)
+                _log_timings(tm, generator, False, s)
+                return {"answer": prefix.replace("Here is general information that may help: ", "") + text,
+                        "citations": [], "sufficient": False, "scope": s, "generator": generator,
+                        "personalized": True, "latency_ms": tm["total_ms"], "timings": tm}
+            except Exception as e:
+                obs.event("llm_fallback", logging.WARNING, component="rag_answer_record",
+                          error=f"{type(e).__name__}: {str(e)[:200]}")
         tm["total_ms"] = _ms(t0)
         _log_timings(tm, "none", False, s)
         return {"answer": (refusal + " - please ask your veterinarian. " if refusal else "")
                           + "The BetterPaws knowledge base doesn't have enough information to answer that. "
                           "Please ask your veterinarian.", "citations": [], "sufficient": False, "scope": s,
-                "retrieved": hits[:5], "latency_ms": tm["total_ms"], "timings": tm}
+                "personalized": False, "retrieved": hits[:5], "latency_ms": tm["total_ms"], "timings": tm}
     ctx = "\n\n".join(f"[{i + 1}] ({h['title']}, {h['publisher']})\n{h['text']}" for i, h in enumerate(good))
-    prefix = (refusal + " - please ask your veterinarian. Here is general information that may help: ") if refusal else ""
     generator, llm_error = "extractive", None
     t_llm = time.time()
     if LLM_KEY:
         try:
-            from openai import OpenAI
-            cli = OpenAI(base_url=os.getenv("LLM_BASE_URL"), api_key=llm_api_key())
-            r = cli.chat.completions.create(model=os.getenv("LLM_MODEL", "gpt-4o-mini"), temperature=0.1,
-                                            **({"reasoning_effort": REASONING_EFFORT} if REASONING_EFFORT else {}),
-                                            messages=[{"role": "system", "content": SYS},
-                                                      {"role": "user", "content": f"QUESTION: {body.question}\n\nPASSAGES:\n{ctx}"}])
-            text, generator = r.choices[0].message.content, os.getenv("LLM_MODEL")
+            text, generator = llm_text(rules, f"QUESTION: {body.question}{record}\n\nPASSAGES:\n{ctx}")
+            if refusal:
+                text = drop_restated_refusal(text)
         except Exception as e:   # auth / network / model error -> still answer, from the passages
             llm_error = f"{type(e).__name__}: {str(e)[:200]}"
             obs.event("llm_fallback", logging.WARNING, component="rag_answer", error=llm_error)
@@ -309,4 +420,5 @@ def answer(body: AskIn):
     body_text = prefix + text
     return {"answer": body_text + dietary_note(body.question, body_text), "citations": cites,
             "sufficient": True, "scope": s, "generator": generator,
+            "personalized": bool(pet) and generator != "extractive",
             **({"llm_error": llm_error} if llm_error else {}), "latency_ms": tm["total_ms"], "timings": tm}

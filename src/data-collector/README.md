@@ -5,7 +5,7 @@ data-processor consumes. Runs as the one-shot compose job `data-collector`.
 
 | In | Out |
 |---|---|
-| `knowledge_base/sources.csv` (23 rows: doc_id, title, publisher, URL, topic, ...) + `knowledge_base/docs/*.md` | `artifacts/raw/kb/*.md` (input of data-processor) |
+| `knowledge_base/sources.csv` (37 rows: doc_id, title, publisher, URL, topic, ...) + `knowledge_base/docs/*.md` | `artifacts/raw/kb/*.md` (input of data-processor) |
 | | `artifacts/raw/manifest.json`: snapshot id, per-file sha256 / words / URL / errors |
 | | `gs://$GCS_BUCKET/kb/docs/` and `gs://$GCS_BUCKET/snapshots/<snapshot id>/` (only with `STORAGE_BACKEND=gcs`) |
 

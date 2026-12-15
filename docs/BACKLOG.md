@@ -6,7 +6,7 @@ This page tracks unresolved improvements to BetterPaws. Production runs on GKE A
 
 - Seeded demo households are protected from care-team, profile and photo changes (`app/demo.py`), but notes, confirmations, reports, Ask conversations and group posts made by demo visitors still accumulate in shared data. Consider isolated per-visitor demo sessions or a controlled recovery mechanism.
 - Reported group messages are hidden immediately with no moderation review or record of who reported them; a moderation queue would need a schema change.
-- Improve report and Ask evidence grounding and expand knowledge coverage for owner-language questions, including appetite tracking and caregiver coordination.
+- Ask now uses the selected pet's record and the knowledge base covers appetite and water tracking, home care of a sick cat, a shared health diary and vet-visit notes ([ASK_EVALUATION.md](ASK_EVALUATION.md)). Remaining: the scope classifier refuses most questions that name the pet ("Is Mimi drinking a normal amount?" gets "I can't diagnose your pet" before a useful answer), which needs reviewed training examples rather than a prompt change; IRIS stage definitions are not in the library; report evidence grounding is unchanged.
 - Extend the agent evaluation to assess clarification wording, conflicting observations, attribute values, date resolution and actual speech transcripts. Clarification triggering was not reproduced in the final exploratory test; the correction path worked.
 - Retain historical PDFs as generated; any optional migration to numbered evidence would require a deliberate compatibility plan.
 

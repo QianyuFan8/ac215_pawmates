@@ -531,6 +531,19 @@ test("error state: a failing Ask shows a readable error, not a frozen spinner", 
   await expect(page.locator("#askbtn")).toBeEnabled();                    // the button is usable again
 });
 
+test("ask sends the selected pet and says when the answer used its record", async ({ page }) => {
+  let sent = null;
+  await page.route("**/api/ask", (r) => { sent = r.request().postDataJSON(); return r.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ answer: "Mimi's record shows she ate 90% of breakfast on 2026-09-30.", citations: [], sufficient: false,
+      personalized: true, conversation_id: "c_stub" }) }); });
+  await openTab(page, "ask");
+  await page.fill("#question", "How has her appetite been lately?");
+  await page.click("#askbtn");
+  const bot = page.locator("#chat .bubble.bot").last();
+  await expect(bot.locator(".recnote")).toHaveText("Uses Mimi's record");
+  expect(sent.pet_id).toBeTruthy();
+});
+
 test("error state: the API is down on load -> retry button", async ({ page }) => {
   await page.route("**/api/me", (r) => r.fulfill({ status: 500, body: "boom" }));
   await page.goto("/");
