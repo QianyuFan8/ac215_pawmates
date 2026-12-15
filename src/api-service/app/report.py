@@ -244,7 +244,8 @@ def count_summary(d: dict, start: date, end: date) -> str:
     pet = d["pet"]
     who = pet["name"]
     if pet.get("sex"):
-        who += f", a {_sex_text(pet['sex'])} {pet.get('species') or 'pet'},"
+        sex = _sex_text(pet["sex"])
+        who += f", {'an' if sex[:1] in 'aeiou' else 'a'} {sex} {pet.get('species') or 'pet'},"
     counts: dict[str, int] = {}
     for e in d["events"]:
         counts[e["event_type"]] = counts.get(e["event_type"], 0) + 1

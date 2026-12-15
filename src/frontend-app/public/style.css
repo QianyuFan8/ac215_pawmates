@@ -278,6 +278,35 @@ button.li.tap > svg:last-child { color:var(--muted); width:18px; height:18px; ma
 .setlist { display:flex; flex-direction:column; gap:8px; margin-top:16px; }
 /* add / edit a pet */
 .petform textarea { min-height:96px; }
+.petform .fsect { margin:4px 0 18px; }
+.petform .fhead { font-size:15px; font-weight:800; margin:6px 0 4px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+.petform .hint { font-size:12px; color:var(--muted); margin:3px 2px 0; }
+/* Save and Cancel stay in reach at the bottom of the sheet */
+#petformsheet { padding-bottom:0; }                  /* the bar below sits flush with the sheet's bottom edge */
+.petform .formbar { position:sticky; bottom:0; z-index:2; display:flex; gap:10px; justify-content:flex-end; margin:8px -16px 0;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); background:var(--surface); border-top:1px solid var(--line); }
+.petform .formbar button { flex:1 1 0; }
+/* searchable choice: an input with a suggestion list; the multiple kind shows chosen items as removable chips */
+.combo { position:relative; }
+.combo.multi { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:44px; padding:5px 8px; border:1px solid var(--line);
+  border-radius:14px; background:var(--card); cursor:text; }
+.combo.multi:focus-within { border-color:var(--primary); box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent); }
+.combo.multi input { flex:1 1 140px; min-width:120px; min-height:34px; border:0; padding:4px; background:none; box-shadow:none; outline:none; }
+.chiplist { display:contents; list-style:none; margin:0; padding:0; }
+.chipx { display:inline-flex; align-items:center; gap:2px; max-width:100%; padding:2px 2px 2px 10px; border-radius:999px;
+  background:var(--primary-soft); color:var(--primary-dark); font-size:14px; font-weight:700; }
+.chipx span { overflow-wrap:anywhere; }
+.chipx button { display:grid; place-items:center; width:32px; height:32px; min-height:32px; padding:0; border:0; border-radius:50%;
+  background:none; color:var(--primary-dark); }
+.chipx button:hover, .chipx button:focus-visible { background:color-mix(in srgb, var(--primary) 18%, transparent); }
+.chipx button svg { width:14px; height:14px; }
+.combolist { position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:6; max-height:260px; overflow-y:auto; list-style:none;
+  margin:0; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 12px 32px rgb(40 30 20 / .16); }
+.combolist li { display:flex; align-items:baseline; justify-content:space-between; gap:10px; min-height:40px; padding:9px 12px;
+  border-radius:10px; cursor:pointer; font-size:15px; }
+.combolist li.on, .combolist li:hover { background:var(--primary-soft); }
+.combolist li.custom { color:var(--primary-dark); font-weight:700; }
+.combolist .aka { font-size:12px; color:var(--muted); font-weight:700; }
 .grid2 { display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:10px; }
 .grid2 input[type=date] { -webkit-appearance:none; appearance:none; display:block; min-width:0; text-align:left; }
 .profile { position:relative; }
@@ -306,12 +335,6 @@ dialog.modal { margin:auto; width:min(400px, calc(100% - 32px)); border-radius:v
 .menu .pop button.danger { color:var(--bad); }
 .code { font:700 24px/1.2 ui-monospace, monospace; letter-spacing:3px; padding:8px 14px; background:var(--surface); border-radius:10px; display:inline-block; }
 /* conditions as toggle chips: the checkbox stays (keyboard, forms), only its box is hidden */
-.conds { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
-.conds label { display:inline-flex; align-items:center; min-height:36px; padding:4px 12px; border:1px solid var(--line); border-radius:999px;
-               background:var(--card); font-size:14px; color:var(--ink); cursor:pointer; }
-.conds input { position:absolute; opacity:0; width:1px; height:1px; min-height:0; pointer-events:none; }
-.conds label:has(input:checked) { background:var(--primary-soft); border-color:var(--primary); color:var(--primary-dark); font-weight:700; }
-.conds label:has(input:focus-visible) { outline:3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset:2px; }
 #settingssheet:focus, #petformsheet:focus { outline:none; }
 details summary { cursor:pointer; padding:10px 0; font-weight:700; min-height:44px; display:flex; align-items:center; }
 
@@ -578,6 +601,7 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   dialog.sheet.page { inset:0 0 0 auto; margin:0; width:min(620px, 100vw); height:100%; max-height:none;
     border-radius:22px 0 0 22px; clip-path:inset(0 round 22px 0 0 22px); border-left:1px solid var(--line); }
   dialog.full { width:min(980px, 100vw); max-width:none; }
+  #petformsheet.page { width:min(540px, 100vw); }
 
   /* Home: shortcuts to the other screens */
   .quick.wide-only { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:12px; margin:12px 0; }

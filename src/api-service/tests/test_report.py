@@ -89,6 +89,15 @@ def test_count_summary_type_no_pack_knows_and_no_sex():
     assert s == "Tom had 1 seizure note logged over 1 day (Sep 1 – Sep 1)."
 
 
+def test_count_summary_reads_the_values_the_two_sex_controls_write():
+    def who(sex):
+        return count_summary(_case({"name": "Tom", "species": "cat", "sex": sex}, "weight"), date(2026, 9, 1), date(2026, 9, 1)).split(" had")[0]
+    assert who("female") == "Tom, a female cat,"                       # status unknown: not called intact
+    assert who("intact") == "Tom, an intact cat,"
+    assert who("spayed or neutered") == "Tom, a spayed or neutered cat,"
+    assert who("male (intact)") == "Tom, an intact male cat,"
+
+
 def test_count_summary_with_no_events():
     assert count_summary(_case(MIMI), date(2026, 9, 21), date(2026, 9, 27)).endswith(
         "had no observations logged over 7 days (Sep 21 – Sep 27).")
