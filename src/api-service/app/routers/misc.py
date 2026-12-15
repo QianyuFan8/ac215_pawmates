@@ -521,7 +521,7 @@ def news_feed(zip_code: str, scope: str) -> tuple[dict, datetime | None, bool, b
 
 PUBLIC_FIELDS = ("title", "link", "source", "published", "snippet", "logo", "category", "category_label", "section",
                  "geography", "geo_label", "species", "conditions", "important", "important_reason",
-                 "relevance_label", "classified_by")
+                 "relevance_label", "pet_match", "classified_by")
 
 
 @router.get("/newsletter", tags=["newsletter"])

@@ -235,7 +235,9 @@ of the three highlights), ranking, malformed or failed model answers, the keywor
 pet data, ignored old cache rows, the stale-feed limit, `updated_at` and waiting for a feed another request is
 building. `tests/integration/test_newsletter_db.py` checks against a real Postgres that four concurrent cold
 requests build the feed once. The labelled fixture can also be sent to real Gemini for an evaluation; in December
-2026 all 17 labels matched.
+2026 all 17 labels matched. In the frontend, `tests/unit/lib.test.js` covers the article tags (category, pet
+relevance only for a matched condition, geography, at most three) and `e2e/app.spec.js` the Near me default, a
+remembered search area, the important-updates layout, tags, the full title and the source link.
 
 ### Report citation tests
 

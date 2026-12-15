@@ -428,35 +428,54 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 .gchat .gm .when { font-size:12px; color:var(--muted); font-weight:600; margin-left:6px; }
 .gchat .gm .body { background:var(--surface); border-radius:4px 14px 14px 14px; padding:6px 10px; margin-top:2px; font-size:14px; }
 .gchat .gm .rep { font-size:12px; color:var(--muted); cursor:pointer; background:none; border:0; min-height:auto; padding:2px 0; font-weight:600; }
+/* Newsletter. Header rows: title | updated; Group/Newsletter | ZIP search; place | search area. Stacked on phones. */
+#groups:not(.newsmode) .news-only { display:none; }
+@media (max-width:767.98px) { #groups.newsmode > .hdr { grid-template-columns:44px minmax(0, 1fr) auto; } }
+.newsupdated { font-size:13px; color:var(--muted); white-space:nowrap; justify-self:end; }
+.subbar { margin-bottom:12px; }
+.subbar .seg { margin-bottom:0; }
+.subbar .ziprow { margin-top:10px; }
 .ziprow { display:flex; gap:8px; align-items:center; }
-.within { display:flex; gap:10px; align-items:center; margin:10px 0 0; font-weight:700; }
-.newssect { margin-top:14px; }
 .demolock { display:flex; align-items:center; gap:4px; margin-top:4px; }
 .demolock svg { width:14px; height:14px; flex:none; }
-.newsupdated { margin:8px 2px 0; }
-.newssect > .sect { display:flex; align-items:center; gap:6px; }
+.ziprow .search { flex:1; min-width:0; }
+.placerow { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; }
+.place { display:flex; align-items:center; gap:6px; font-weight:800; font-size:16px; min-height:24px; }
+.place:empty { display:none; }
+.place svg { width:18px; height:18px; color:var(--primary); flex:none; }
+
+.newssect { margin-top:18px; }
+.newssect > .sect { display:flex; align-items:center; gap:6px; margin-top:0; }
+.newsgrid { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; }
+.newsgrid > .card { margin:0; }
+/* important updates: a warm panel, one to three balanced columns */
+.newssect.imp { padding:12px; border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius:var(--r-card);
+  background:color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
 .newssect.imp > .sect svg { width:18px; height:18px; color:var(--accent); }
-.news { display:flex; gap:12px; padding:12px; }
-.news.important { border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); background:color-mix(in srgb, var(--accent-soft) 45%, var(--card)); }
-.news .grow { display:flex; flex-direction:column; }
-.news .ttl { display:-webkit-box; -webkit-line-clamp:3; line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font-size:16px; }
-.news .snip { display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:2px 0 4px; font-size:14px; color:var(--muted); }
-.news .why { display:flex; align-items:center; gap:4px; font-size:13px; font-weight:700; color:var(--accent-ink); margin:2px 0; }
-.news .why svg { width:14px; height:14px; flex:none; }
-.news .thumb { width:84px; height:84px; border-radius:18px; flex:none; display:grid; place-items:center; background:var(--primary-soft); color:var(--primary); overflow:hidden; }
-.news .thumb svg { width:36px; height:36px; }
-/* a publisher logo: on white, inset, whole; if it fails to load the topic icon replaces it on the usual tint */
+.newssect.imp .news { border-color:color-mix(in srgb, var(--accent) 30%, var(--line)); }
+
+/* the card: icon + headline, tags, then publisher/date and the source link pinned to the bottom */
+.news { display:flex; flex-direction:column; gap:10px; padding:14px; height:100%; }
+.news .nhead { display:flex; gap:12px; align-items:flex-start; }
+.news .thumb { width:44px; height:44px; border-radius:12px; flex:none; display:grid; place-items:center; background:var(--primary-soft); color:var(--primary); overflow:hidden; }
+.news .thumb svg { width:22px; height:22px; }
 .news .thumb.logo { background:var(--card); border:1px solid var(--line); }
-.news .thumb.logo img { width:56px; height:56px; object-fit:contain; border-radius:10px; }
+.news .thumb.logo img { width:32px; height:32px; object-fit:contain; border-radius:6px; }
 .news .thumb.logo:has(svg) { background:var(--primary-soft); border-color:transparent; }
-.news .grow { flex:1; min-width:0; }
-.news .kind { font-size:12px; font-weight:800; letter-spacing:.04em; }
-/* k-news, not "news": .news is the card, and its padding landed on this label too */
-.kind.k-news, .kind.workshop { color:var(--accent-ink); } .kind.event { color:var(--event); }
-.news .ttl { font-weight:800; line-height:1.3; margin:2px 0; overflow-wrap:anywhere; }
-.news .src { font-size:13px; color:var(--muted); }
-.news .btn { margin-top:auto; align-self:flex-start; }
-.news .src { margin-bottom:8px; }
+.news .ttl { display:-webkit-box; -webkit-line-clamp:3; line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+  margin:0; font-size:16px; font-weight:800; line-height:1.3; overflow-wrap:anywhere; }
+.ntags { display:flex; flex-wrap:wrap; gap:6px; }
+.ntag { display:inline-flex; align-items:center; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; line-height:1.4;
+  border:1px solid transparent; }
+.ntag.topic { background:var(--primary-soft); color:var(--primary-dark); }
+.ntag.geo { background:var(--surface); color:var(--muted); border-color:var(--line); }
+.ntag.alert { background:var(--accent-soft); color:var(--accent-ink); border-color:color-mix(in srgb, var(--accent) 30%, transparent); }
+.news .nfoot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:auto; }
+.news .src { font-size:13px; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.srclink { display:inline-flex; align-items:center; gap:4px; flex:none; min-height:32px; font-size:14px; font-weight:700;
+  color:var(--primary-dark); text-decoration:none; }
+.srclink:hover { text-decoration:underline; }
+.srclink svg { width:14px; height:14px; }
 .foot { text-align:center; font-size:12px; color:var(--muted); }
 
 /* --- failure + progress states --- */
@@ -603,9 +622,15 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   /* Groups and the newsletter: narrower controls, cards that fill the width */
   #groups.tab.active { max-width:1100px; margin:0 auto; }
   #groups .seg { max-width:420px; }
-  #grp > .search, #news .ziprow { max-width:560px; }
-  .newsgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(340px, 1fr)); gap:14px; margin-top:6px; }
-  .newsgrid > .card { margin:0; }
+  #grp > .search { max-width:560px; }
+  .subbar { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .subbar .seg { flex:0 1 360px; }
+  .subbar .ziprow { flex:0 1 380px; margin-top:0; }
+  .newsgrid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; }
+  .newssect.imp { padding:14px 16px 16px; }
+  .newssect.imp.n1 .newsgrid { grid-template-columns:minmax(0, 1fr); }
+  .newssect.imp.n1 .news .ttl { font-size:18px; }
+  .newssect.imp.n3 .newsgrid > :first-child { grid-column:1 / -1; }
 
   /* sign in: what BetterPaws is, above the sign-in stack */
   body.signedout .app { margin-left:0; padding:40px var(--gutter); }
@@ -738,4 +763,11 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
 @media (min-width:1024px) and (min-height:800px) {
   #record > .rec-saved { position:sticky; top:88px; max-height:calc(100dvh - 88px - 24px); overflow-y:auto;
     overscroll-behavior:contain; scrollbar-width:thin; padding-right:4px; }
+}
+
+/* wide desktops: three news columns; important updates use one column per article */
+@media (min-width:1180px) {
+  .newsgrid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .newssect.imp.n2 .newsgrid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .newssect.imp.n3 .newsgrid > :first-child { grid-column:auto; }
 }

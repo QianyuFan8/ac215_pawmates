@@ -6,7 +6,7 @@ const $$ = (s) => document.querySelectorAll(s);
 const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, answerHtml, clampRange,
         initials, ageText, humanize, whyLabel, parseReport, citeOrder, numberCites, whenLabel, shortDate, relTime,
         petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-        evidenceLabel, newsTopic, nothingRecorded, featuredDemo } = BP;
+        evidenceLabel, newsTopic, newsTags, nothingRecorded, featuredDemo } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -40,6 +40,7 @@ const ICON_PATHS = {
   trash: '<path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   cat: '<path d="M5 20v-9l-1-7 5 3h6l5-3-1 7v9z"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16.5h2"/>',
   dog: '<path d="M6 9 3 6l1 8 2 1"/><path d="m18 9 3-3-1 8-2 1"/><path d="M6 9a6 6 0 0 1 12 0v6a5 5 0 0 1-12 0z"/><path d="M10 12h.01M14 12h.01"/><path d="M11 16h2"/>',
+  external: '<path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   // the logo's mark: sage toe beans and a coral heart for the pad (filled, not stroked)
   pawheart: '<g stroke="none"><circle cx="5.6" cy="9.4" r="2.2" style="fill:var(--primary)"/><circle cx="9.6" cy="5.6" r="2.3" style="fill:var(--primary)"/>'
@@ -1625,6 +1626,7 @@ function setSub(sub) {
   $$(".seg button").forEach((x) => { x.classList.toggle("on", x.dataset.sub === sub); x.setAttribute("aria-selected", x.dataset.sub === sub); });
   $("#grp").classList.toggle("hidden", sub !== "grp");
   $("#news").classList.toggle("hidden", sub !== "news");
+  $("#groups").classList.toggle("newsmode", sub === "news");      // shows the ZIP search and the updated time
   $("#grptitle").textContent = sub === "news" ? "Pet Care News" : "Support Groups";
   setUrlTab(sub === "news" ? "newsletter" : null);
   if (sub === "news" && !$("#newslist").dataset.loaded) loadNews();
@@ -1717,10 +1719,18 @@ async function openChat(gid) {
 }
 
 // Pet Care News: ZIP + search area (+ the selected pet, for ranking) -> /api/newsletter
-let NEWS_SCOPE = "city";
+// The search area starts at Near me; a choice the person makes is kept on this device.
+const SCOPE_KEY = "betterpaws.newsScope";
+const NEWS_SCOPES = ["near", "city", "state"];
+let NEWS_SCOPE = NEWS_SCOPES.includes(recall(SCOPE_KEY)) ? recall(SCOPE_KEY) : "near";
+const showScope = () => $$("#scope button").forEach((x) => {
+  x.classList.toggle("on", x.dataset.scope === NEWS_SCOPE); x.setAttribute("aria-pressed", x.dataset.scope === NEWS_SCOPE);
+});
+showScope();
 $$("#scope button").forEach((b) => b.onclick = () => {
   NEWS_SCOPE = b.dataset.scope;
-  $$("#scope button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+  remember(SCOPE_KEY, NEWS_SCOPE);
+  showScope();
   loadNews();
 });
 $("#zip").oninput = () => { $("#zip").dataset.touched = "1"; };
@@ -1755,9 +1765,12 @@ async function loadNews() {
   try {
     const pet = PET ? `&pet_id=${encodeURIComponent(PET.pet_id)}` : "";
     const r = await api(`/api/newsletter?zip=${encodeURIComponent(zip)}&scope=${encodeURIComponent(NEWS_SCOPE)}${pet}`, { timeout: 60000 });
-    $("#place").textContent = r.area || `ZIP ${r.zip}`;
+    $("#place").innerHTML = `${icon("pin")}<span>${esc(r.area || `ZIP ${r.zip}`)}</span>`;
+    const ago = newsAgo(r.updated_at);
+    $("#newsupdated").textContent = ago && !r.stale ? `Updated ${ago}` : "";
     $("#newslist").innerHTML = newsHtml(r);
   } catch (e) {
+    $("#newsupdated").textContent = "";
     $("#newslist").innerHTML = errBox(e, "retrynews");
     $("#retrynews").onclick = loadNews;
   }
@@ -1769,29 +1782,34 @@ function newsThumb(i) {
   return i.logo ? `<div class="thumb logo"><img src="${esc(i.logo)}" alt="" loading="lazy" data-fallback="${esc(topic)}"></div>`
     : `<div class="thumb">${topic}</div>`;
 }
-function newsCard(i) {
-  const tags = [i.category_label, i.geo_label].filter(Boolean).map(esc).join(" · ");
-  const why = i.relevance_label ? `<div class="why">${i.important ? icon("star") : ""}${esc(i.relevance_label)}</div>` : "";
-  return `<article class="card news${i.important ? " important" : ""}">${newsThumb(i)}<div class="grow">
-      <div class="kind k-news">${tags || "Pet news"}</div>
-      <h4 class="ttl">${esc(i.title)}</h4>${why}
-      ${i.snippet ? `<p class="snip">${esc(i.snippet)}</p>` : ""}
-      <div class="src">${[i.source, shortDate(i.published)].filter(Boolean).map(esc).join(" · ")}</div>
-      <a class="btn ghost sm" href="${esc(i.link)}" target="_blank" rel="noopener">Read source</a></div></article>`;
+// A compact card: logo or topic icon, the headline (three lines; the full title on hover and for screen readers),
+// up to three tags, then the publisher, date and a link to the original article
+function newsCard(i, area) {
+  const tags = newsTags(i, area).map((t) => `<span class="ntag ${t.kind}">${esc(t.label)}</span>`).join("");
+  const meta = [i.source, shortDate(i.published)].filter(Boolean).map(esc).join(" · ");
+  return `<article class="card news${i.important ? " important" : ""}">
+      <div class="nhead">${newsThumb(i)}<h4 class="ttl" title="${esc(i.title)}">${esc(i.title)}</h4></div>
+      ${tags ? `<div class="ntags">${tags}</div>` : ""}
+      <div class="nfoot"><span class="src">${meta}</span>
+        <a class="srclink" href="${esc(i.link)}" target="_blank" rel="noopener"
+          aria-label="Read source: ${esc(i.title)} (opens in a new tab)">Read source${icon("external")}</a></div></article>`;
 }
+const newsAgo = (iso) => {
+  const when = relTime(iso);
+  return when === "Yesterday" ? "yesterday" : /^[A-Z][a-z]{2} \d/.test(when) ? `on ${when}` : when;
+};
 function newsHtml(r) {
   if (r.status === "unavailable") {
     return `<div class="card empty">News sources cannot be reached right now. Please try again in a few minutes.</div>`;
   }
   const sect = (title, items, cls = "") => items.length
-    ? `<section class="newssect ${cls}"><h3 class="sect">${title}</h3><div class="newsgrid">${items.map(newsCard).join("")}</div></section>` : "";
-  const when = relTime(r.updated_at);
-  const ago = when === "Yesterday" ? "yesterday" : /^[A-Z][a-z]{2} \d/.test(when) ? `on ${when}` : when;
+    ? `<section class="newssect ${cls}"><h3 class="sect">${title}</h3><div class="newsgrid">${items.map((i) => newsCard(i, r.area)).join("")}</div></section>` : "";
+  const imp = (r.important || []).slice(0, 3);
   const note = r.stale
-    ? `<div class="notice">News sources cannot be reached right now. Showing results last updated ${esc(ago)}.</div>`
-    : ago ? `<div class="small muted newsupdated">Updated ${esc(ago)}</div>` : "";
-  const body = sect(`${icon("star")}Important updates`, r.important || [], "imp")
-    + sect("Health &amp; policy updates", r.updates || [])
+    ? `<div class="notice">News sources cannot be reached right now. Showing results last updated ${esc(newsAgo(r.updated_at))}.</div>` : "";
+  // important articles are listed once: the API leaves them out of the other two sections
+  const body = sect(`${icon("star")}Important updates`, imp, `imp n${imp.length}`)
+    + sect("Health &amp; policy", r.updates || [])
     + sect("Local news &amp; events", r.local || []);
   return note + (body || `<div class="card empty">No relevant pet care news was found for ${esc(r.area || `ZIP ${r.zip}`)}
     right now.${r.scope !== "state" ? " Try Statewide for a wider search." : ""}</div>`);

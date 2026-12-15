@@ -125,6 +125,35 @@ const BP = (() => {
   ];
   const newsTopic = (title) => (NEWS_TOPICS.find(([, re]) => re.test(title || "")) || ["news"])[0];
 
+  // At most three small tags per article: what kind of story (orange only for recalls and health alerts), whether
+  // it matches the selected pet's condition (only when the API matched it), and where it applies.
+  // "Pet news" says nothing, so it gets no tag.
+  const NEWS_CATEGORY_TAG = { recall: "Recall", public_health: "Health alert", health_research: "Research", policy: "Policy",
+    adoption_shelter: "Adoption", community_event: "Local event", veterinary_care: "Pet health", animal_welfare: "Animal welfare" };
+  const ALERT_CATEGORIES = new Set(["recall", "public_health"]);
+  // the pet's condition as the API names it (app/conditions/*.json "condition") -> a short tag
+  const CONDITION_TAG = [[/chronic kidney/i, "CKD"], [/polycystic kidney/i, "PKD"], [/hypertension/i, "Hypertension"],
+    [/hyperthyroid/i, "Hyperthyroid"], [/vomiting|bowel|constipation|megacolon|digestive/i, "Digestive"],
+    [/urolith|bladder|urinary/i, "Urinary"], [/dental|periodont/i, "Dental"], [/arthritis/i, "Arthritis"], [/anemia/i, "Anemia"]];
+  const conditionTag = (name) => {
+    const n = String(name || "").replace(/\s*\(.*\)\s*$/, "").trim();
+    if (!n) return "";
+    const hit = CONDITION_TAG.find(([re]) => re.test(n));
+    return `${hit ? hit[1] : n[0].toUpperCase() + n.slice(1)} relevant`;
+  };
+  const newsTags = (a, area = "") => {
+    const tags = [];
+    const cat = a.category in NEWS_CATEGORY_TAG ? NEWS_CATEGORY_TAG[a.category]
+      : a.category ? "" : (a.category_label && a.category_label !== "Pet news" ? a.category_label : "");
+    if (cat) tags.push({ label: cat, kind: ALERT_CATEGORIES.has(a.category) ? "alert" : "topic" });
+    const rel = a.pet_match && /^Relevant to /.test(a.relevance_label || "") ? conditionTag(a.relevance_label.slice(12)) : "";
+    if (rel) tags.push({ label: rel, kind: "topic" });
+    // a local story is tagged with the searched city ("Boston, MA" -> "Boston"), never a venue or organisation name
+    const geo = a.geography === "local" ? String(area || a.geo_label || "").split(",")[0].trim() : (a.geo_label || "").trim();
+    if (geo) tags.push({ label: geo, kind: "geo" });
+    return tags.slice(0, 3);
+  };
+
   // ---------- saved records ----------
   // Field names the agent stores, as a caregiver would say them; anything else is humanized.
   const FACT_LABEL = { amount_bowls: "Bowls", basis: "Based on", fraction_eaten: "Ate", volume_ml: "Volume",
@@ -304,7 +333,7 @@ const BP = (() => {
   return { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,
            initials, ageYears, ageText, humanize, whyLabel, citeIds, stripCites, citeOrder, numberCites, parseReport, whenLabel, shortDate, relTime,
            PET_HUES, petHue, petInitial, speciesIcon, photosFor, isPhotoNote,
-           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, nothingRecorded,
+           factLabel, eventFacts, uncertainNote, eventTime, evidenceLabel, newsTopic, newsTags, conditionTag, nothingRecorded,
            featuredDemo };
 })();
 

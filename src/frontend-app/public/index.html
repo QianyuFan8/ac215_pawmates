@@ -171,9 +171,17 @@
   <section id="groups" class="tab" aria-label="Support groups">
     <header class="hdr">
       <button class="iconbtn" data-back aria-label="Back to Home" data-icon="chevL"></button>
-      <div class="title"><h1 id="grptitle">Support Groups</h1></div><span></span>
+      <div class="title"><h1 id="grptitle">Support Groups</h1></div><span id="newsupdated" class="newsupdated news-only"></span>
     </header>
-    <div class="seg" role="tablist"><button data-sub="grp" class="on" role="tab">Group</button><button data-sub="news" role="tab">Newsletter</button></div>
+    <!-- desktop: Group | Newsletter on the left, the newsletter's ZIP search on the right -->
+    <div class="subbar">
+      <div class="seg" role="tablist"><button data-sub="grp" class="on" role="tab">Group</button><button data-sub="news" role="tab">Newsletter</button></div>
+      <div class="ziprow news-only">
+        <div class="search"><button id="loadnews" class="inside" aria-label="Search this ZIP code" data-icon="search"></button>
+          <input id="zip" value="02115" inputmode="numeric" maxlength="5" aria-label="ZIP code" placeholder="ZIP code"></div>
+        <button id="locbtn" class="iconbtn outline" aria-label="Use my location" title="Use my location" data-icon="pin"></button>
+      </div>
+    </div>
     <div id="grp">
       <div class="search"><span data-icon="search"></span><input id="gsearch" placeholder="Search groups" aria-label="Search groups"></div>
       <h3 class="sect">Recommended for you</h3><div id="grec" class="card list"></div>
@@ -187,16 +195,12 @@
       <h3 class="sect">More groups</h3><div id="glist" class="card list"></div>
     </div>
     <div id="news" class="hidden">
-      <div class="ziprow">
-        <div class="search"><button id="loadnews" class="inside" aria-label="Search this ZIP code" data-icon="search"></button>
-          <input id="zip" value="02115" inputmode="numeric" maxlength="5" aria-label="ZIP code" placeholder="ZIP code"></div>
-        <!-- TODO(api): turning coordinates into a ZIP needs a reverse-geocoding endpoint; /api/newsletter takes a ZIP only -->
-        <button id="locbtn" class="iconbtn outline" aria-label="Use my location" title="Use my location" data-icon="pin"></button>
+      <div class="placerow">
+        <div id="place" class="place"></div>
+        <!-- news feeds search by place name and cannot measure distance, so the area is named, not given in miles -->
+        <div class="chips" id="scope" role="group" aria-label="Search area">
+          <button data-scope="near" class="on" aria-pressed="true">Near me</button><button data-scope="city" aria-pressed="false">City &amp; nearby</button><button data-scope="state" aria-pressed="false">Statewide</button></div>
       </div>
-      <div id="place" class="small muted" style="margin:6px 2px 0"></div>
-      <!-- news feeds search by place name and cannot measure distance, so the area is named, not given in miles -->
-      <div class="within"><div class="chips" id="scope" role="group" aria-label="Search area">
-        <button data-scope="near" aria-pressed="false">Near me</button><button data-scope="city" class="on" aria-pressed="true">City &amp; nearby</button><button data-scope="state" aria-pressed="false">Statewide</button></div></div>
       <div id="newslist"><div class="card empty">Enter a ZIP code to see pet care news.</div></div>
       <p class="foot">Headlines are screened for pet relevance and link to the original source. General information, not veterinary advice.</p>
     </div>

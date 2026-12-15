@@ -144,7 +144,7 @@ The assistant retrieves relevant care passages, generates a cited response and s
 
 ### Support groups and newsletter
 
-Open **Groups** to find recommended communities, search available groups, join a group and participate in its discussion. The **Newsletter** tab (Pet Care News) shows screened pet news for a ZIP code and search area (Near me, City & nearby or Statewide): up to three important updates such as recalls, then health and policy updates and local news and events, ranked for the selected pet.
+Open **Groups** to find recommended communities, search available groups, join a group and participate in its discussion. The **Newsletter** tab (Pet Care News) shows screened pet news for a ZIP code and search area (Near me by default, City & nearby or Statewide): up to three important updates such as recalls, then health and policy updates and local news and events, ranked for the selected pet.
 
 ## Architecture
 

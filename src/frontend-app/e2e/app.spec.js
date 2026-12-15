@@ -268,8 +268,65 @@ test("groups: recommended groups load; the newsletter segment is in the URL", as
   await expect(page.locator("#news")).toBeVisible();
   await expect(page.locator("#grptitle")).toHaveText("Pet Care News");
   await expect(page.locator("#scope button")).toHaveText(["Near me", "City & nearby", "Statewide"]);
+  await expect(page.locator("#zip")).toBeVisible();
   await page.locator('.seg button[data-sub="grp"]').click();
   await expect(page.locator("#grptitle")).toHaveText("Support Groups");
+  await expect(page.locator("#zip")).toBeHidden();                                    // the ZIP search is the newsletter's
+});
+
+test("newsletter: Near me by default and a chosen area is kept; compact cards; important updates shown once", async ({ page }) => {
+  const card = (title, extra = {}) => ({ title, link: `https://example.org/${encodeURIComponent(title)}`, source: "AP News",
+    published: new Date().toISOString(), category: "health_research", category_label: "Research", geography: "national",
+    geo_label: "National", snippet: "A snippet the card leaves out.", important: false, ...extra });
+  const recall = card("Cat food recalled nationwide over elevated vitamin D levels that can harm cats with kidney disease",
+    { category: "recall", category_label: "Recall", important: true, important_reason: "Nationwide cat food recall" });
+  const study = card("Kidney study in older cats", { important: true, pet_match: true, important_reason: "New kidney research",
+    relevance_label: "Relevant to chronic kidney disease" });
+  const event = card("Adoption day at the ARL", { category: "adoption_shelter", category_label: "Adoption & shelters",
+    geography: "local", geo_label: "Boston, MA", source: "WCVB" });
+  const scopes = [];
+  let important = [recall, study];
+  await page.route("**/api/newsletter?**", (r) => {
+    const scope = new URL(r.request().url()).searchParams.get("scope");
+    scopes.push(scope);
+    r.fulfill({ contentType: "application/json", body: JSON.stringify({ zip: "02115", scope, area: "Boston, MA", status: "ok",
+      stale: false, updated_at: new Date().toISOString(), important, updates: [card("FDA updates pet food guidance",
+        { category: "policy", category_label: "Policy" })], local: [event] }) });
+  });
+  await openTab(page, "groups");
+  await page.locator('.seg button[data-sub="news"]').click();
+  await expect(page.locator('#scope button[aria-pressed="true"]')).toHaveText("Near me");     // no saved choice: Near me
+  await expect(page.locator("#place")).toHaveText("Boston, MA");
+  await expect(page.locator(".newssect .sect")).toHaveText(["Important updates", "Health & policy", "Local news & events"]);
+  expect(scopes).toEqual(["near"]);
+
+  // two important articles: two columns, each listed once, tags instead of explanations
+  const imp = page.locator(".newssect.imp.n2 .news");
+  await expect(imp).toHaveCount(2);
+  await expect(page.locator(".news")).toHaveCount(4);
+  await expect(imp.first().locator(".ntag")).toHaveText(["Recall", "National"]);
+  await expect(imp.first().locator(".ntag.alert")).toHaveText("Recall");
+  await expect(imp.nth(1).locator(".ntag")).toHaveText(["Research", "CKD relevant", "National"]);
+  await expect(page.locator(".newssect").last().locator(".ntag")).toHaveText(["Adoption", "Boston"]);
+  await expect(imp.first().locator(".ttl")).toHaveAttribute("title", recall.title);      // the full title when it is clamped
+  await expect(page.locator("#newslist")).not.toContainText("Nationwide cat food recall");
+  await expect(page.locator("#newslist")).not.toContainText("A snippet the card leaves out");
+  const link = imp.first().locator("a.srclink");
+  await expect(link).toHaveText("Read source");
+  await expect(link).toHaveAttribute("href", recall.link);
+  await expect(link).toHaveAttribute("target", "_blank");
+
+  // three important articles: three columns; a chosen area is kept after a reload
+  important = [recall, study, card("Avian influenza found in a house cat", { category: "public_health", category_label: "Health alert",
+    important: true, geography: "state", geo_label: "Massachusetts" })];
+  await page.locator('#scope button[data-scope="city"]').click();
+  await expect(page.locator(".newssect.imp.n3 .news")).toHaveCount(3);
+  await page.goto("/");
+  await openTab(page, "groups");
+  await page.locator('.seg button[data-sub="news"]').click();
+  await expect(page.locator('#scope button[aria-pressed="true"]')).toHaveText("City & nearby");
+  await expect(page.locator(".newssect.imp.n3")).toBeVisible();
+  expect(scopes).toEqual(["near", "city", "city"]);
 });
 
 test("newsletter: loading, last updated, stale and unavailable states; no empty important section", async ({ page }) => {
