@@ -386,6 +386,44 @@ describe("newsTopic: the icon for a headline when the publisher has no logo", ()
   });
 });
 
+describe("newsTags: at most three short tags per article", () => {
+  const tags = (a) => BP.newsTags(a).map((t) => `${t.kind}:${t.label}`);
+  test("category, pet relevance and the city for a local story", () => {
+    assert.deepEqual(tags({ category: "health_research", geography: "local", geo_label: "Boston, MA", pet_match: true,
+      relevance_label: "Relevant to chronic kidney disease" }), ["topic:Research", "topic:CKD relevant", "geo:Boston"]);
+  });
+  test("only recalls and health alerts are orange; state, national and international are kept", () => {
+    assert.deepEqual(tags({ category: "recall", geography: "national", geo_label: "National" }), ["alert:Recall", "geo:National"]);
+    assert.deepEqual(tags({ category: "public_health", geography: "state", geo_label: "Massachusetts" }),
+      ["alert:Health alert", "geo:Massachusetts"]);
+    assert.deepEqual(tags({ category: "policy", important: true, geography: "international", geo_label: "International" }),
+      ["topic:Policy", "geo:International"]);
+    assert.deepEqual(tags({ category: "community_event", geography: "local", geo_label: "Boston, MA" }), ["topic:Local event", "geo:Boston"]);
+    assert.deepEqual(tags({ category: "adoption_shelter", geography: "local", geo_label: "Cambridge, MA" }), ["topic:Adoption", "geo:Cambridge"]);
+    // a local story is tagged with the searched city, not the place the classifier named
+    assert.deepEqual(BP.newsTags({ category: "adoption_shelter", geography: "local", geo_label: "Animal Rescue League of Boston" },
+      "Boston, MA").map((t) => t.label), ["Adoption", "Boston"]);
+  });
+  test("no relevance tag without a pet match: an importance reason is not a relevance claim", () => {
+    assert.deepEqual(tags({ category: "recall", important: true, relevance_label: "Recall of a cat food sold nationwide",
+      geography: "national", geo_label: "National" }), ["alert:Recall", "geo:National"]);
+    assert.deepEqual(tags({ category: "recall", pet_match: false, relevance_label: "Relevant to chronic kidney disease" }), ["alert:Recall"]);
+  });
+  test("generic pet news and an unknown place add nothing", () => {
+    assert.deepEqual(tags({ category: "general_pet", category_label: "Pet news", geography: "unknown", geo_label: "" }), []);
+    assert.deepEqual(tags({}), []);
+  });
+  test("condition names become short tags", () => {
+    assert.equal(BP.conditionTag("chronic kidney disease"), "CKD relevant");
+    assert.equal(BP.conditionTag("polycystic kidney disease"), "PKD relevant");
+    assert.equal(BP.conditionTag("dental disease (periodontitis, tooth resorption)"), "Dental relevant");
+    assert.equal(BP.conditionTag("chronic vomiting (suspected inflammatory bowel disease)"), "Digestive relevant");
+    assert.equal(BP.conditionTag("hyperthyroidism"), "Hyperthyroid relevant");
+    assert.equal(BP.conditionTag("feline asthma"), "Feline asthma relevant");
+    assert.equal(BP.conditionTag(""), "");
+  });
+});
+
 describe("nothingRecorded: a processed note with nothing to record is called out", () => {
   test("a done note without items", () => {
     assert.equal(BP.nothingRecorded({ status: "done", items: [] }), true);
