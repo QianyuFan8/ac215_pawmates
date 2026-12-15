@@ -1,18 +1,13 @@
 // The public sign-in page at phone, tablet and desktop sizes. Nothing here needs the API: /api/me answers 401 and
 // /api/auth/config offers both sign-in methods, and Google's script is replaced by a stand-in that draws a
 // 40 px button of the requested width, so the layout is measured without a Google account or network.
+// The page scrolls naturally: only the sign-in fields are required on the first screen.
 // Runs in the "desktop" project only, since it sets its own viewport sizes.
 import { expect, test } from "@playwright/test";
 
 const SIZES = [
-  // browser viewport width, height, whether the headline, sign-in card and all four features fit the first screen
-  [1280, 650, true],
-  [1366, 650, true],
-  [1440, 800, true],
-  [1920, 1080, true],
-  [1024, 768, true],
-  [768, 1024, false],
-  [390, 844, false],
+  // browser viewport width and height: laptops, a large monitor, a small desktop window, a tablet and a phone
+  [1280, 650], [1366, 650], [1440, 800], [1920, 1080], [1024, 768], [768, 1024], [390, 844],
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -33,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 const box = (page, sel) => page.locator(sel).first().boundingBox();
 
-for (const [w, h, fits] of SIZES) {
+for (const [w, h] of SIZES) {
   test(`${w}x${h}: element positions of the sign-in page`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
@@ -73,35 +68,42 @@ for (const [w, h, fits] of SIZES) {
 
     const card = await box(page, ".login-card");
     const feats = await page.locator(".lfeatures li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    // the features always follow the artwork: below the hero section on desktop, below the artwork when stacked
+    for (const f of feats) expect(f.top).toBeGreaterThanOrEqual(Math.max(hero.y + hero.height, card.y + card.height));
     if (w >= 1024) {
       // left column: the headline and introduction sit directly above the card, no wider than it
+      const h1 = await box(page, ".lhead h1");
       for (const sel of [".lhead h1", ".lsub"]) {
         const t = await box(page, sel);
         expect(Math.abs(t.x - card.x)).toBeLessThan(2);
         expect(t.width).toBeLessThanOrEqual(card.width + 1);
         expect(t.y + t.height).toBeLessThanOrEqual(card.y);
       }
-      // right column: the artwork starts level with the headline, then the features in a 2 x 2 grid below it
-      const h1 = await box(page, ".lhead h1");
+      // right column: the artwork, wider than the left column and centred against the headline-to-card stack
       expect(hero.x).toBeGreaterThan(card.x + card.width);
-      expect(Math.abs(hero.y - h1.y)).toBeLessThan(8);
-      expect(new Set(feats.map((f) => Math.round(f.top))).size).toBe(2);
-      expect(new Set(feats.map((f) => Math.round(f.left))).size).toBe(2);
-      for (const f of feats) {
-        expect(f.left).toBeGreaterThan(card.x + card.width);
-        expect(f.top).toBeGreaterThanOrEqual(hero.y + hero.height);
-      }
-    }
-    if (fits) {
-      const lastFeature = Math.max(...feats.map((f) => f.bottom));
-      expect((await box(page, ".lhead h1")).y).toBeGreaterThanOrEqual(0);
-      expect(card.y + card.height).toBeLessThanOrEqual(h);
-      expect(lastFeature).toBeLessThanOrEqual(h);
-      // the two columns end close together
-      expect(Math.abs(lastFeature - (card.y + card.height))).toBeLessThanOrEqual(40);
+      expect(hero.width).toBeGreaterThan(card.width);
+      expect(Math.abs(hero.y + hero.height / 2 - (h1.y + card.y + card.height) / 2)).toBeLessThan(4);
+      // the features: their own section spanning the container, four in a row from 1200 px, 2 x 2 below that
+      expect(Math.abs(feats[0].left - card.x)).toBeLessThan(2);
+      expect(Math.abs(feats[3].right - (hero.x + hero.width))).toBeLessThan(2);
+      expect(new Set(feats.map((f) => Math.round(f.top))).size).toBe(w >= 1200 ? 1 : 2);
+      // a centred container of at most 1160 px
+      const right = w - (hero.x + hero.width);
+      expect(hero.x + hero.width - card.x).toBeLessThanOrEqual(1161);
+      expect(Math.abs(card.x - right)).toBeLessThan(2);
     }
   });
 }
+
+test("the desktop layout does not depend on the window height", async ({ page }) => {
+  const layout = () => Promise.all(["#login .hero", ".login-card", ".lhead h1", ".lfeatures li"].map((s) => box(page, s)));
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await page.goto("/");
+  await expect(page.locator(".fake-gsi")).toBeVisible();
+  const short = await layout();
+  await page.setViewportSize({ width: 1366, height: 1000 });
+  expect(await layout()).toEqual(short);
+});
 
 test("Create an account still switches the same form to registration", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
