@@ -6,10 +6,15 @@ from pathlib import Path
 from . import config
 from .db import tx
 
-ACCOUNTS = {"demo_rita": "u_rita", "demo_dan": "u_dan", "demo_mia": "u_mia"}
+DEMO_DOMAIN = "betterpaws.com"
+LEGACY_DOMAIN = "legacy.betterpaws.example"
+ACCOUNTS = {
+    f"demo_rita@{DEMO_DOMAIN}": "u_rita",
+    f"demo_dan@{DEMO_DOMAIN}": "u_dan",
+    f"demo_mia@{DEMO_DOMAIN}": "u_mia",
+}
 USER_IDS = tuple(ACCOUNTS.values())
 LEGACY_USER_ID = "u_demo_viewer"
-RESERVED_USERNAMES = {*ACCOUNTS, "demo"}
 
 
 @lru_cache(maxsize=4)
@@ -46,7 +51,7 @@ def provision(credentials: dict[str, tuple[bytes, bytes]]) -> dict[str, list[str
         raise ValueError("Supply credentials for all three demo accounts.")
     linked = {}
     with tx() as c:
-        for username, user_id in ACCOUNTS.items():
+        for email, user_id in ACCOUNTS.items():
             cases = c.execute(
                 """SELECT pet_id FROM pet_caregivers JOIN users USING (user_id)
                    WHERE user_id=%s AND is_demo AND NOT is_persona AND pet_id=ANY(%s)
@@ -55,16 +60,18 @@ def provision(credentials: dict[str, tuple[bytes, bytes]]) -> dict[str, list[str
                 (user_id, sorted(case_ids(user_id))),
             ).fetchall()
             if not cases:
-                raise ValueError(f"No active seeded case for {username}. Load cases 01, 11 and 12 first.")
-            salt, digest = credentials[username]
+                raise ValueError(f"No active seeded case for {email}. Load cases 01, 11 and 12 first.")
+            salt, digest = credentials[email]
             saved = c.execute(
-                """INSERT INTO password_credentials(username, user_id, salt, password_hash) VALUES (%s,%s,%s,%s)
-                   ON CONFLICT (username) DO UPDATE SET salt=EXCLUDED.salt, password_hash=EXCLUDED.password_hash,
+                """INSERT INTO password_credentials(username, email, user_id, salt, password_hash)
+                   VALUES (%s,%s,%s,%s,%s)
+                   ON CONFLICT (username) DO UPDATE SET email=EXCLUDED.email, salt=EXCLUDED.salt,
+                       password_hash=EXCLUDED.password_hash,
                        failures=0, attempt_until=NULL
                    WHERE password_credentials.user_id=EXCLUDED.user_id RETURNING user_id""",
-                (username, user_id, salt, digest),
+                (email.split("@")[0], email, user_id, salt, digest),
             ).fetchone()
             if not saved:
-                raise ValueError(f"The reserved username {username} belongs to another account.")
-            linked[username] = [case["pet_id"] for case in cases]
+                raise ValueError(f"The reserved email {email} belongs to another account.")
+            linked[email] = [case["pet_id"] for case in cases]
     return linked

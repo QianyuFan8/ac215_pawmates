@@ -142,7 +142,7 @@ $("#lightbox").addEventListener("click", (e) => { if (e.target === e.currentTarg
 // ---------- network ----------
 // Every request has a timeout and every caller handles failure: a dead request must never
 // leave the UI blank or stuck on "Loading...".
-const api = async (path, { timeout = 25000, ...opts } = {}) => {
+const api = async (path, { timeout = 25000, includeStatus = true, ...opts } = {}) => {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
   try {
@@ -159,7 +159,7 @@ const api = async (path, { timeout = 25000, ...opts } = {}) => {
       } else showLogin();                       // AUTH_MODE=google and no (or an expired) session
     }
     if (!r.ok) {
-      const err = new Error(apiErrorMessage(r.status, await r.text()));
+      const err = new Error(apiErrorMessage(r.status, await r.text(), includeStatus));
       err.status = r.status;
       throw err;
     }
@@ -344,7 +344,7 @@ for (const id of ["#joinsheet", "#petformsheet"]) {
 }
 
 // ---------- sign in (AUTH_MODE=google) ----------
-// No session: hide the app and show the Google button and username/password form. Google gives the page an ID token,
+// No session: hide the app and show the Google button and email/password form. Google gives the page an ID token,
 // the server checks it and answers with an HttpOnly session cookie (this script never holds a lasting
 // credential), then the page reloads signed in.
 let loginShown = false;
@@ -356,27 +356,59 @@ function setPasswordError(id, message = "") {
   field.classList.toggle("hidden", !message);
 }
 
+function showCredentialError(input, message = "") {
+  if (message) input.setAttribute("aria-invalid", "true");
+  else input.removeAttribute("aria-invalid");
+  setPasswordError(`#${input.getAttribute("aria-describedby")}`, message);
+}
+
+function checkCredentials(form, minimumPasswordLength) {
+  const { email, password } = form.elements;
+  const [local, domain] = email.value.split("@");
+  const invalidEmail = !email.validity.valid || local.length > 64 || !domain?.includes(".");
+  const passwordLength = [...password.value].length;
+  const weakPassword = passwordLength < minimumPasswordLength;
+  const longPassword = passwordLength > 128;
+  const passwordError = !passwordLength ? "Enter your password."
+    : weakPassword ? `Use at least ${minimumPasswordLength} characters.`
+      : longPassword ? "Use at most 128 characters." : "";
+  showCredentialError(email, invalidEmail ? "Enter a valid email address." : "");
+  showCredentialError(password, passwordError);
+  return invalidEmail ? email : passwordError ? password : null;
+}
+
+for (const [form, error] of [["#passwordlogin", "#passworderr"], ["#passwordsetup", "#setuperr"]]) {
+  $(form).addEventListener("input", (e) => {
+    showCredentialError(e.target);
+    setPasswordError(error);
+  });
+}
+
 $("#registertoggle").onclick = () => {
   registering = !registering;
+  $("#logintitle").textContent = registering ? "Create a BetterPaws account" : "Sign in to BetterPaws";
   $("#passwordsubmit").textContent = registering ? "Create account" : "Sign in";
   $("#registertoggle").textContent = registering ? "Back to sign in" : "Create an account";
-  $("#registerhelp").classList.toggle("hidden", !registering);
   const password = $("#loginpassword");
   password.autocomplete = registering ? "new-password" : "current-password";
   password.minLength = registering ? 15 : 1;
   password.value = "";
+  showCredentialError($("#loginemail"));
+  showCredentialError(password);
   setPasswordError("#passworderr");
-  $("#loginusername").focus();
+  $("#loginemail").focus();
 };
 
 $("#passwordlogin").onsubmit = (e) => {
   e.preventDefault();
+  setPasswordError("#passworderr");
+  const invalid = checkCredentials(e.currentTarget, registering ? 15 : 1);
+  if (invalid) { invalid.focus(); return; }
   return busy($("#passwordsubmit"), registering ? "Creating account" : "Signing in", async () => {
     $("#registertoggle").disabled = true;
-    setPasswordError("#passworderr");
     try {
       await api(registering ? "/api/auth/register" : "/api/auth/password", {
-        method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+        method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))), includeStatus: false,
       });
       forgetAccountState();
       location.reload();
@@ -388,17 +420,17 @@ $("#passwordlogin").onsubmit = (e) => {
   });
 };
 
-function showPasswordStatus(username, canAdd) {
-  $("#passwordstatus").textContent = username ? `Sign-in username: ${username}` : "";
-  $("#passwordsetup").classList.toggle("hidden", !!username || !canAdd);
+function showPasswordStatus(email, canAdd) {
+  $("#passwordstatus").textContent = email ? `Sign-in email: ${email}` : "";
+  $("#passwordsetup").classList.toggle("hidden", !!email || !canAdd);
 }
 
 $("#passwordsettings").ontoggle = async (e) => {
   if (!e.target.open) return;
   $("#passwordstatus").textContent = "Loading sign-in settings…";
   try {
-    const state = await api("/api/auth/password");
-    showPasswordStatus(state.username, state.can_add);
+    const state = await api("/api/auth/password", { includeStatus: false });
+    showPasswordStatus(state.email, state.can_add);
   } catch (err) { $("#passwordstatus").textContent = err.message; }
 };
 
@@ -406,19 +438,23 @@ $("#settingssheet").addEventListener("close", () => {
   $("#passwordsettings").open = false;
   $("#passwordsetup").reset();
   $("#passwordsetup").classList.add("hidden");
+  showCredentialError($("#setupemail"));
+  showCredentialError($("#setuppassword"));
   setPasswordError("#setuperr");
 });
 
 $("#passwordsetup").onsubmit = (e) => {
   e.preventDefault();
+  setPasswordError("#setuperr");
+  const invalid = checkCredentials(e.currentTarget, 15);
+  if (invalid) { invalid.focus(); return; }
   return busy($("#setupsubmit"), "Adding password", async () => {
-    setPasswordError("#setuperr");
     try {
       const saved = await api("/api/auth/password", {
-        method: "PUT", body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+        method: "PUT", body: JSON.stringify(Object.fromEntries(new FormData(e.target))), includeStatus: false,
       });
       e.target.reset();
-      showPasswordStatus(saved.username, false);
+      showPasswordStatus(saved.email, false);
       toast("Password added.", "ok");
     } catch (err) { setPasswordError("#setuperr", err.message); }
   });
@@ -431,27 +467,33 @@ async function showLogin() {
   document.body.classList.add("signedout");
   $("#login").classList.remove("hidden");
   let cfg;
-  try { cfg = await api("/api/auth/config"); } catch (e) { $("#loginerr").innerHTML = errBox(e); return; }
+  try { cfg = await api("/api/auth/config", { includeStatus: false }); }
+  catch (e) { setPasswordError("#loginloaderr", e.message); return; }
   $("#passwordlogin").classList.toggle("hidden", cfg.mode !== "google");
   if (cfg.google_client_id) {
+    $("#googlelogin").classList.remove("hidden");
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
     s.async = true;
     s.onload = () => {
       google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: signedInWithGoogle, ux_mode: "popup" });
-      google.accounts.id.renderButton($("#gbtn"), { theme: "outline", size: "large", text: "signin_with", shape: "pill" });
+      const button = $("#gbtn");
+      google.accounts.id.renderButton(button, {
+        theme: "outline", size: "large", text: "continue_with", shape: "pill",
+        width: String(Math.min(240, button.clientWidth)),
+      });
     };
-    s.onerror = () => { $("#loginerr").textContent = "Could not load Google sign-in (offline, or blocked by an extension)."; };
+    s.onerror = () => setPasswordError("#loginerr", "Google sign-in could not load.");
     document.head.appendChild(s);
   }
 }
 
 async function signedInWithGoogle(resp) {
   try {
-    await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: resp.credential }) });
+    await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: resp.credential }), includeStatus: false });
     forgetAccountState();
     location.reload();
-  } catch (e) { $("#loginerr").innerHTML = errBox(e); }
+  } catch (e) { setPasswordError("#loginerr", e.message); }
 }
 
 // what this caregiver may do with this pet (Owner: everything; Editor: record, confirm, correct; Viewer: read only)

@@ -263,7 +263,7 @@ smoke() {
     if [ -z "${BETTERPAWS_DEMO_PASSWORD:-}" ]; then
       say "Authenticated smoke checks skipped (BETTERPAWS_DEMO_PASSWORD is unset)"
     else
-      python3 -c 'import json, os; print(json.dumps({"username": "demo_rita", "password": os.environ["BETTERPAWS_DEMO_PASSWORD"]}))' >"$body"
+      python3 -c 'import json, os; print(json.dumps({"email": "demo_rita@betterpaws.com", "password": os.environ["BETTERPAWS_DEMO_PASSWORD"]}))' >"$body"
       check "POST /api/auth/password" 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/password" \
             -H 'Content-Type: application/json' --data-binary "@$body"         || fails=$((fails+1))
     fi

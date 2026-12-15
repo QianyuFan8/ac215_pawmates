@@ -18,7 +18,7 @@ For ordinary local development, use Git and Docker Compose v2. From a clean chec
 
 To test the public sign-in screen locally, use a local `.env` with `AUTH_MODE=google`, `DEMO_LOGIN=1`, a locally generated `SESSION_SECRET` (`openssl rand -base64 48`), `SESSION_COOKIE_SECURE=0` for localhost HTTP, and a valid OAuth web client ID with localhost:8080 as an authorized origin. Keep `STORAGE_BACKEND=local` and the Compose database; do not connect to production for development. Real Google sign-in requires the authorized origin. Never commit `.env` or credentials.
 
-After the seed job finishes with cases 01, 11 and 12, run `docker compose exec api python -m app.scripts.provision_demo` and enter the [three shared passwords](README.md#sign-in-and-choose-a-pet) at the prompts. Sign in as Rita, Dan or Mia through the regular username and password form. Rerun the command to update the passwords.
+After the seed job finishes with cases 01, 11 and 12, run `docker compose exec api python -m app.scripts.provision_demo` and enter the [three shared passwords](README.md#sign-in-and-choose-a-pet) at the prompts. Sign in as Rita, Dan or Mia through the regular email and password form. Rerun the command to update the passwords.
 
 The following VM guide is optional for cloud-backed pipeline reproduction, not the production deployment procedure. For production GKE, follow [DEPLOY_K8S.md](DEPLOY_K8S.md).
 

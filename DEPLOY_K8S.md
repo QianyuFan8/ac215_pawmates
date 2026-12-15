@@ -165,7 +165,7 @@ so the code on the other platform keeps working.
 
 ### Set the shared demo passwords
 
-After the migrations and seeded cases 01, 11 and 12 are present, provision the three shared caregivers from the API deployment.
+After the migrations and seeded cases 01, 11 and 12 are present, provision the three shared caregivers from the API deployment if they do not already have passwords. Migration 008 assigns email aliases to existing credentials and preserves their passwords.
 
 ```bash
 kubectl -n betterpaws exec -it deployment/api -c api -- python -m app.scripts.provision_demo

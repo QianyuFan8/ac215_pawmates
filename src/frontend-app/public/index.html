@@ -33,24 +33,30 @@
   <div class="lauth">
   <!-- the logo artwork carries the wordmark, so no separate .logo here -->
   <img class="hero" src="brand/hero.webp" width="800" height="450" alt="BetterPaws: caregivers sharing one cat's care record">
-  <div class="card center">
-    <h2>Sign in to BetterPaws</h2>
-    <p class="muted small ltag">One health record for your cat, shared with everyone who cares for them.</p>
-    <div id="gbtn" class="gbtn"></div>
-    <div id="loginerr" class="small" role="alert"></div>
-    <form id="passwordlogin" class="passwordform hidden" method="post">
-      <label class="field" for="loginusername">Username</label>
-      <input id="loginusername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
-        pattern="[A-Za-z0-9_]{3,32}" maxlength="32" required>
+  <div class="card login-card">
+    <h2 id="logintitle">Sign in to BetterPaws</h2>
+    <div class="login-methods">
+    <form id="passwordlogin" class="passwordform hidden" method="post" novalidate>
+      <label class="field" for="loginemail">Email</label>
+      <input id="loginemail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"
+        maxlength="254" aria-describedby="loginemailerr" required>
+      <p id="loginemailerr" class="password-error small hidden" role="alert"></p>
       <label class="field" for="loginpassword">Password</label>
-      <input id="loginpassword" name="password" type="password" autocomplete="current-password" maxlength="128" required>
-      <p id="registerhelp" class="small muted hidden">Use 3–32 letters, digits or underscores for your username and at least 15 characters for your password. Already use Google? Sign in with Google and add a password in Settings.</p>
-      <p id="passworderr" class="small hidden" role="alert"></p>
+      <input id="loginpassword" name="password" type="password" autocomplete="current-password"
+        aria-describedby="loginpassworderr" required>
+      <p id="loginpassworderr" class="password-error small hidden" role="alert"></p>
+      <p id="passworderr" class="password-error small hidden" role="alert"></p>
       <div class="row">
         <button id="passwordsubmit" type="submit">Sign in</button>
         <button id="registertoggle" class="ghost" type="button">Create an account</button>
       </div>
     </form>
+    <div id="googlelogin" class="google-login hidden">
+      <div id="gbtn" class="gbtn"></div>
+      <p id="loginerr" class="password-error small hidden" role="alert"></p>
+    </div>
+    </div>
+    <p id="loginloaderr" class="password-error small hidden" role="alert"></p>
   </div>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
   </div>
@@ -217,16 +223,18 @@
   <div class="row"><select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select><span id="whoami" class="hidden"></span>
     <button id="signout" class="ghost sm hidden">Sign out</button></div>
   <details id="passwordsettings" class="passwordsettings hidden">
-    <summary>Username and password</summary>
+    <summary>Email and password</summary>
     <p id="passwordstatus" class="small" role="status"></p>
-    <form id="passwordsetup" class="passwordform hidden" method="post">
-      <label class="field" for="setupusername">Username</label>
-      <input id="setupusername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
-        pattern="[A-Za-z0-9_]{3,32}" maxlength="32" required>
+    <form id="passwordsetup" class="passwordform hidden" method="post" novalidate>
+      <label class="field" for="setupemail">Email</label>
+      <input id="setupemail" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false"
+        maxlength="254" aria-describedby="setupemailerr" required>
+      <p id="setupemailerr" class="password-error small hidden" role="alert"></p>
       <label class="field" for="setuppassword">New password</label>
-      <input id="setuppassword" name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required>
-      <p class="small muted">Use 3–32 letters, digits or underscores for your username and at least 15 characters for your password.</p>
-      <p id="setuperr" class="small hidden" role="alert"></p>
+      <input id="setuppassword" name="password" type="password" autocomplete="new-password" minlength="15"
+        aria-describedby="setuppassworderr" required>
+      <p id="setuppassworderr" class="password-error small hidden" role="alert"></p>
+      <p id="setuperr" class="password-error small hidden" role="alert"></p>
       <div class="row"><button id="setupsubmit" type="submit">Add password</button></div>
     </form>
   </details>

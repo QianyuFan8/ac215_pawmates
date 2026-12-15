@@ -38,7 +38,7 @@ def client() -> httpx.Client:
                 _client.close()
                 _client = None
                 pytest.skip("set BETTERPAWS_DEMO_PASSWORD to run authenticated live checks")
-            r = _client.post("/api/auth/password", json={"username": "demo_rita", "password": password})
+            r = _client.post("/api/auth/password", json={"email": "demo_rita@betterpaws.com", "password": password})
             assert r.status_code == 200, f"demo sign-in failed: {r.status_code}"
     return _client
 

@@ -75,12 +75,12 @@ def test_the_demo_header_and_cookie_no_longer_choose_who_you_are(site):
 def test_google_user_can_optionally_add_password_to_existing_account(site):
     b = site.browser()
     uid = site.google(b, "g-link", "link@example.com")
-    assert b.get("/api/auth/password").json() == {"username": None, "can_add": True}
+    assert b.get("/api/auth/password").json() == {"email": None, "can_add": True}
     pet = b.post("/api/pets", json={"name": "Coal"}).json()["pet_id"]
-    credentials = {"username": "Linked_User", "password": "violet leaves at midnight"}
+    credentials = {"email": "Linked.User@example.test", "password": "violet leaves at midnight"}
     assert b.put("/api/auth/password", json=credentials).status_code == 201
-    assert b.get("/api/auth/password").json()["username"] == "linked_user"
-    assert b.put("/api/auth/password", json={**credentials, "username": "different"}).status_code == 409
+    assert b.get("/api/auth/password").json()["email"] == "linked.user@example.test"
+    assert b.put("/api/auth/password", json={**credentials, "email": "other@example.test"}).status_code == 409
     assert site.google(site.browser(), "g-link", "changed@example.com") == uid
 
     second = site.browser()
@@ -93,12 +93,12 @@ def test_password_registration_and_retries(site, monkeypatch):
 
     monkeypatch.setattr(passwords, "_max_failures", 2)
     b = site.browser()
-    credentials = {"username": "New_User", "password": "waves over the shore"}
+    credentials = {"email": "New_User@betterpaws.com", "password": "waves over the shore"}
     created = b.post("/api/auth/register", json=credentials)
     assert created.status_code == 201
     assert b.get("/api/me").json()["user"]["user_id"] == created.json()["user_id"]
     assert b.get("/api/me").json()["pets"] == []
-    assert b.post("/api/auth/register", json={**credentials, "username": "new_user"}).status_code == 409
+    assert b.post("/api/auth/register", json={**credentials, "email": "new_user@betterpaws.com"}).status_code == 409
     assert site.q("SELECT count(*) AS n FROM users WHERE display_name='new_user'", one=True)["n"] == 1
 
     b.post("/api/auth/logout")
@@ -106,8 +106,27 @@ def test_password_registration_and_retries(site, monkeypatch):
     assert b.post("/api/auth/password", json=wrong).status_code == 401
     assert b.post("/api/auth/password", json=wrong).status_code == 401
     assert b.post("/api/auth/password", json=credentials).status_code == 429
-    site.q("UPDATE password_credentials SET attempt_until=now() WHERE username='new_user'")
+    site.q("UPDATE password_credentials SET attempt_until=now() WHERE email='new_user@betterpaws.com'")
     assert b.post("/api/auth/password", json=credentials).json() == created.json()
+
+
+def test_email_migration_keeps_existing_credentials(site):
+    from app import demo, passwords
+
+    password = "same password after migration"
+    salt, digest = passwords.hash_new(password)
+    site.q("INSERT INTO users(user_id, display_name) VALUES ('u_legacy_test', 'Legacy')")
+    site.q("""INSERT INTO password_credentials(username, user_id, salt, password_hash)
+              VALUES ('prior_login', 'u_legacy_test', %s, %s), ('demo_rita', 'u_rita', %s, %s)""",
+           (salt, digest, salt, digest))
+    try:
+        site.q((MIGRATION.parent / "008_password_email.sql").read_text())
+        for email, user_id in (("prior_login@" + demo.LEGACY_DOMAIN, "u_legacy_test"),
+                               ("demo_rita@" + demo.DEMO_DOMAIN, "u_rita")):
+            response = site.browser().post("/api/auth/password", json={"email": email, "password": password})
+            assert response.status_code == 200 and response.json()["user_id"] == user_id
+    finally:
+        site.q("DELETE FROM password_credentials WHERE username IN ('prior_login', 'demo_rita')")
 
 
 def test_demo_passwords_preserve_the_three_seeded_roles(site, tmp_path, monkeypatch):
@@ -127,18 +146,18 @@ def test_demo_passwords_preserve_the_three_seeded_roles(site, tmp_path, monkeypa
     site.q("INSERT INTO pets(pet_id, owner_id, name) VALUES ('p_unlisted', 'u_rita', 'Unlisted')")
     site.q("INSERT INTO pet_caregivers(pet_id, user_id, role) VALUES ('p_unlisted', 'u_rita', 'owner')")
     password = "the demo password for this test"
-    credentials = {username: passwords.hash_new(password) for username in demo.ACCOUNTS}
+    credentials = {email: passwords.hash_new(password) for email in demo.ACCOUNTS}
     assert demo.provision(credentials) == dict.fromkeys(demo.ACCOUNTS, [site.mimi])
     anonymous = site.browser()
     assert anonymous.get(f"/api/pets/{site.mimi}").status_code == 401
     assert anonymous.post("/api/auth/demo", json={"user_id": "u_rita"}).status_code == 404
     anonymous.cookies.set(signin.COOKIE, signin.sign("u_rita"))
     assert anonymous.get("/api/me").status_code == 401
-    assert anonymous.post("/api/auth/password", json={"username": "demo_rita", "password": "bad password"}).status_code == 401
+    assert anonymous.post("/api/auth/password", json={"email": "demo_rita@betterpaws.com", "password": "bad password"}).status_code == 401
 
-    for (username, user_id), role in zip(demo.ACCOUNTS.items(), ("owner", "editor", "viewer"), strict=True):
+    for (email, user_id), role in zip(demo.ACCOUNTS.items(), ("owner", "editor", "viewer"), strict=True):
         b = site.browser()
-        body = {"username": username, "password": password}
+        body = {"email": email, "password": password}
         r = b.post("/api/auth/password", json=body)
         assert r.status_code == 200 and r.json()["user_id"] == user_id
         assert [(p["pet_id"], p["role"]) for p in b.get("/api/me").json()["pets"]] == [(site.mimi, role)]
@@ -151,7 +170,7 @@ def test_demo_passwords_preserve_the_three_seeded_roles(site, tmp_path, monkeypa
         assert b.delete(f"/api/pets/{site.mimi}/caregivers/u_mia").status_code == 403
         assert b.post("/api/pets", json={"name": "Private pet"}).status_code == 403
         assert b.post("/api/invites/accept", json={"code": "ABC123"}).status_code == 403
-        assert b.put("/api/auth/password", json={"username": "renamed", "password": password}).status_code == 403
+        assert b.put("/api/auth/password", json={"email": "renamed@example.test", "password": password}).status_code == 403
         assert anonymous.post("/api/auth/register", json=body).status_code == 409
 
     monkeypatch.setattr(config, "DEMO_LOGIN", False)

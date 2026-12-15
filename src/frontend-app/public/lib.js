@@ -14,10 +14,11 @@ const BP = (() => {
 
   // ---------- errors ----------
   // A failed response becomes one readable line: "503 - <detail>", FastAPI's {"detail": ...} unwrapped, at most 200 chars.
-  const apiErrorMessage = (status, bodyText) => {
+  const apiErrorMessage = (status, bodyText, includeStatus = true) => {
     let detail = bodyText;
     try { detail = JSON.parse(bodyText).detail ?? bodyText; } catch { /* not JSON */ }
-    return `${status} - ${String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 200)}`;
+    const message = String(typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 200);
+    return includeStatus ? `${status} - ${message}` : message;
   };
   // fetch failures that would otherwise show as "AbortError" or "Failed to fetch"
   const networkErrorMessage = (name, timeoutMs) => {

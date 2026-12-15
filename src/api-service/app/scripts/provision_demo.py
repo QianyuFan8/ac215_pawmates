@@ -6,19 +6,19 @@ from .. import demo, passwords
 
 def main() -> None:
     credentials = {}
-    for username in demo.ACCOUNTS:
-        password = getpass(f"Password for {username}: ")
+    for email in demo.ACCOUNTS:
+        password = getpass(f"Password for {email}: ")
         if not 15 <= len(password) <= 128:
             raise SystemExit("Enter a password with 15–128 characters.")
-        if password != getpass(f"Confirm password for {username}: "):
+        if password != getpass(f"Confirm password for {email}: "):
             raise SystemExit("Passwords do not match.")
-        credentials[username] = passwords.hash_new(password)
+        credentials[email] = passwords.hash_new(password)
     try:
         linked = demo.provision(credentials)
     except ValueError as e:
         raise SystemExit(str(e)) from None
-    for username, cases in linked.items():
-        print(f"Username: {username}. Linked cases: {', '.join(cases)}.")
+    for email, cases in linked.items():
+        print(f"Email: {email}. Linked cases: {', '.join(cases)}.")
 
 
 if __name__ == "__main__":
