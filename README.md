@@ -89,15 +89,31 @@ docker compose down
 
 `docker compose down` preserves local volumes. Adding `-v` deletes the local database, vector index and local storage volumes; use it only when intentionally resetting a disposable development environment.
 
-For optional Google authentication, Gemini, speech transcription and Cloud Storage, see [SETUP.md](SETUP.md) and [`.env.example`](.env.example). Keep local testing isolated from production data. Do not commit credentials or `.env` files.
+For optional Google authentication, Gemini, speech transcription and Cloud Storage, see [SETUP.md](SETUP.md) and [`.env.example`](.env.example). Keep local testing isolated from production data. Do not commit private credentials or `.env` files.
 
 ## Usage
 
 ### Sign in and choose a pet
 
-On the public site, sign in with Google to create your own account, or choose one of the sample caregivers under **Try the demo**. The demo includes Rita, Dan and Mia to illustrate owner, editor and viewer access. Demo data is shared by all visitors; do not enter personal information or change demo caregiver memberships unnecessarily.
+Sign in with Google or create an account with a BetterPaws username and password. If you already use Google, you can keep using it or add a username and password to the same account under **Settings → Username and password**. Both methods open the same pets and care records.
 
-New users can add a pet or redeem an invitation code. On Home, select the pet, inspect its profile and care plan, and open Manage Access to manage the care team (subject to permissions). Owners manage access, editors contribute observations, and viewers have read-only pet-record access.
+To browse the seeded cases, enter these shared credentials in the regular username and password form and select **Sign in**.
+
+| Demo caregiver | Username | Password | Seeded access |
+| --- | --- | --- | --- |
+| Rita | `demo_rita` | `BetterPaws-Shared-Rita-2026` | Owner of Mimi and Pepper |
+| Dan | `demo_dan` | `BetterPaws-Shared-Dan-2026` | Editor for Pepper |
+| Mia | `demo_mia` | `BetterPaws-Shared-Mia-2026` | Viewer for Bramble |
+
+These accounts and their activity are shared. Keep personal information in your own account. The shared accounts are limited to their seeded cases, and their assigned caregiver access is protected from changes by other demo visitors.
+
+New users can add their own pet or redeem an invitation code. A caregiver's role is assigned per pet, so the same account can be an owner for one pet and a viewer for another.
+
+| Role | Pet permissions |
+| --- | --- |
+| Owner | View and edit records, generate reports, edit the pet profile, and manage caregiver access. |
+| Editor | View and contribute observations, and generate reports. |
+| Viewer | Read the pet's records and access saved reports. |
 
 ### Record and reconcile observations
 
@@ -244,7 +260,7 @@ See [docs/TESTING.md](docs/TESTING.md) for current verified counts, coverage, te
 
 ## Known issues and limitations
 
-* **Shared demo state:** Visitors using the same demo caregiver share records, conversations and membership changes. Removing a caregiver or leaving a pet can disrupt subsequent demonstrations. There is no automatic demo reset or protective guard for seeded households.
+* **Shared demo state:** Activity saved under the public demo accounts may be visible to other visitors.
 * **Medical and answer quality:** The assistant is not a veterinarian. The curated library has gaps, and retrieval or generation can produce incomplete or insufficiently relevant responses. The scope guard is evaluated but is not a guarantee against every unsafe answer.
 * **Data and evaluation:** Scope labels are synthetic and provisional; the agent and retrieval evaluation datasets are limited. Independent clinical validation has not been established.
 * **Local fallback:** Voice transcription is disabled by default locally, and the offline RAG fallback extracts passages rather than generating a Gemini answer.

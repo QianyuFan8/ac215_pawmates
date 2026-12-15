@@ -143,19 +143,26 @@ check() {   # label, expected status, curl args...
 smoke() {
   login
   local A; A=$(pulumi_ stack output url)
-  local fails=0 jar; jar=$(mktemp)
+  local fails=0 jar body; jar=$(mktemp); body=$(mktemp)
   say "smoke test against $A (the certificate can take up to an hour after the first up)"
   check "GET  /                  " 200 --max-time 30 "$A/"                       || fails=$((fails+1))
   check "GET  /api/auth/config   " 200 --max-time 60 "$A/api/auth/config"        || fails=$((fails+1))
   check "GET  /api/me (no auth)  " 401 --max-time 60 "$A/api/me"                 || fails=$((fails+1))
-  check "POST /api/auth/demo     " 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/demo" \
+  check "POST /api/auth/demo     " 404 --max-time 60 -X POST "$A/api/auth/demo" \
         -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'           || fails=$((fails+1))
-  check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"       || fails=$((fails+1))
-  check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups"   || fails=$((fails+1))
-  check "POST /api/ask           " 200 --max-time 120 -b "$jar" -X POST "$A/api/ask" \
-        -H 'Content-Type: application/json' \
-        -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
-  rm -f "$jar"
+  if [ -n "${BETTERPAWS_DEMO_PASSWORD:-}" ]; then
+    python3 -c 'import json, os; print(json.dumps({"username": "demo_rita", "password": os.environ["BETTERPAWS_DEMO_PASSWORD"]}))' >"$body"
+    check "POST /api/auth/password" 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/password" \
+          -H 'Content-Type: application/json' --data-binary "@$body"           || fails=$((fails+1))
+    check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"     || fails=$((fails+1))
+    check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups" || fails=$((fails+1))
+    check "POST /api/ask           " 200 --max-time 120 -b "$jar" -X POST "$A/api/ask" \
+          -H 'Content-Type: application/json' \
+          -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
+  else
+    say "Authenticated smoke checks skipped (BETTERPAWS_DEMO_PASSWORD is unset)"
+  fi
+  rm -f "$jar" "$body"
   [ "$fails" -eq 0 ] || { say "SMOKE TEST FAILED: $fails check(s)"; return 1; }
   say "smoke test passed"
 }

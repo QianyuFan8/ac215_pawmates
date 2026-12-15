@@ -245,7 +245,7 @@ function openTab(name, { load = true } = {}) {
   remember(TAB_KEY, name);
   if (name !== "groups") setUrlTab(null);
   else if (!$("#news").classList.contains("hidden")) setUrlTab("newsletter");
-  if (load) ({ home: loadHome, record: loadPending, ask: loadAsk, groups: loadGroupsTab })[name]?.();
+  if (load) ({ home: loadHome, record: loadPending, report: loadDemoReports, ask: loadAsk, groups: loadGroupsTab })[name]?.();
   applyRole();
   window.scrollTo(0, 0);
 }
@@ -262,6 +262,7 @@ const PET_KEY = "betterpaws.pet";
 let ME = null, PET = null;
 const P = (path = "") => `/api/pets/${encodeURIComponent(PET.pet_id)}${path}`;
 const can = (role) => !!PET && canRole(PET.role, role);
+const isSharedDemo = () => ME?.auth_mode === "google" && ME.user.is_demo;
 // one pill style for every role, a colour per role: owner filled, editor outlined (can record), viewer grey (reads)
 const rolePill = (role) => `<span class="pill role-${esc(role)}">${esc(humanize(role))}</span>`;
 const day = (iso) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
@@ -277,12 +278,14 @@ async function loadMe() {
   setVoiceAvailable(ME.capabilities?.voice !== false);
   if (!$("#zip").dataset.touched) $("#zip").value = ME.user.zip_code || $("#zip").value;
   $("#signout").classList.toggle("hidden", ME.auth_mode !== "google");
+  $("#passwordsettings").classList.toggle("hidden", ME.auth_mode !== "google" || ME.user.is_demo);
+  $("#openadd").classList.toggle("hidden", isSharedDemo());
+  $("#openjoin").classList.toggle("hidden", isSharedDemo());
   $("#whoami").textContent = ME.user.display_name;
   // wide screens: who is signed in, at the foot of the sidebar (above Settings, where it can be changed)
   $("#navwho").innerHTML = `${avatar(ME.user.display_name, "sm")}<span class="nw"><b>${esc(ME.user.display_name)}</b><span>Signed in</span></span>`;
   const userSelect = $("#usersel");
-  // the switcher: anyone in demo mode; under real sign-in only while signed in as a demo caregiver
-  if ((ME.auth_mode === "demo" || (ME.demo_login && ME.user.is_demo)) && !userSelect.options.length) {
+  if (ME.auth_mode === "demo" && !userSelect.options.length) {
     try {
       const choices = featuredDemo(await api("/api/demo/users"));
       if (choices.length) {
@@ -313,15 +316,10 @@ function switchPet(id) {
   openTab(document.querySelector("nav button.on")?.dataset.tab ?? "home");
 }
 document.addEventListener("change", (e) => { if (e.target.matches("#petsel, #petsel2, .js-petsel")) switchPet(e.target.value); });
-// demo only: become another caregiver. AUTH_MODE=demo: a cookie the server trusts, so <audio> and PDF links
-// carry it too. Real sign-in: a new session for that demo caregiver. Either way reload resets all state.
-$("#usersel").onchange = async () => {
-  if (ME.auth_mode === "google") {
-    try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: $("#usersel").value }) }); }
-    catch (e) { toast(e.message); return; }
-  } else {
-    document.cookie = `bp_user=${encodeURIComponent($("#usersel").value)}; path=/; max-age=31536000; samesite=lax`;
-  }
+// The local development switcher uses a cookie so audio and PDF requests carry the same identity.
+$("#usersel").onchange = () => {
+  if (ME.auth_mode !== "demo") return;
+  document.cookie = `bp_user=${encodeURIComponent($("#usersel").value)}; path=/; max-age=31536000; samesite=lax`;
   forgetAccountState();                // another caregiver: start on Home with their own pets
   location.reload();
 };
@@ -346,10 +344,86 @@ for (const id of ["#joinsheet", "#petformsheet"]) {
 }
 
 // ---------- sign in (AUTH_MODE=google) ----------
-// No session: hide the app, show Google's button and the demo caregivers. Google gives the page an ID token,
+// No session: hide the app and show the Google button and username/password form. Google gives the page an ID token,
 // the server checks it and answers with an HttpOnly session cookie (this script never holds a lasting
 // credential), then the page reloads signed in.
 let loginShown = false;
+let registering = false;
+
+function setPasswordError(id, message = "") {
+  const field = $(id);
+  field.textContent = message;
+  field.classList.toggle("hidden", !message);
+}
+
+$("#registertoggle").onclick = () => {
+  registering = !registering;
+  $("#passwordsubmit").textContent = registering ? "Create account" : "Sign in";
+  $("#registertoggle").textContent = registering ? "Back to sign in" : "Create an account";
+  $("#registerhelp").classList.toggle("hidden", !registering);
+  const password = $("#loginpassword");
+  password.autocomplete = registering ? "new-password" : "current-password";
+  password.minLength = registering ? 15 : 1;
+  password.value = "";
+  setPasswordError("#passworderr");
+  $("#loginusername").focus();
+};
+
+$("#passwordlogin").onsubmit = (e) => {
+  e.preventDefault();
+  return busy($("#passwordsubmit"), registering ? "Creating account" : "Signing in", async () => {
+    $("#registertoggle").disabled = true;
+    setPasswordError("#passworderr");
+    try {
+      await api(registering ? "/api/auth/register" : "/api/auth/password", {
+        method: "POST", body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+      });
+      forgetAccountState();
+      location.reload();
+    } catch (err) {
+      setPasswordError("#passworderr", err.message);
+    } finally {
+      $("#registertoggle").disabled = false;
+    }
+  });
+};
+
+function showPasswordStatus(username, canAdd) {
+  $("#passwordstatus").textContent = username ? `Sign-in username: ${username}` : "";
+  $("#passwordsetup").classList.toggle("hidden", !!username || !canAdd);
+}
+
+$("#passwordsettings").ontoggle = async (e) => {
+  if (!e.target.open) return;
+  $("#passwordstatus").textContent = "Loading sign-in settings…";
+  try {
+    const state = await api("/api/auth/password");
+    showPasswordStatus(state.username, state.can_add);
+  } catch (err) { $("#passwordstatus").textContent = err.message; }
+};
+
+$("#settingssheet").addEventListener("close", () => {
+  $("#passwordsettings").open = false;
+  $("#passwordsetup").reset();
+  $("#passwordsetup").classList.add("hidden");
+  setPasswordError("#setuperr");
+});
+
+$("#passwordsetup").onsubmit = (e) => {
+  e.preventDefault();
+  return busy($("#setupsubmit"), "Adding password", async () => {
+    setPasswordError("#setuperr");
+    try {
+      const saved = await api("/api/auth/password", {
+        method: "PUT", body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+      });
+      e.target.reset();
+      showPasswordStatus(saved.username, false);
+      toast("Password added.", "ok");
+    } catch (err) { setPasswordError("#setuperr", err.message); }
+  });
+};
+
 async function showLogin() {
   if (loginShown) return;
   loginShown = true;
@@ -358,6 +432,7 @@ async function showLogin() {
   $("#login").classList.remove("hidden");
   let cfg;
   try { cfg = await api("/api/auth/config"); } catch (e) { $("#loginerr").innerHTML = errBox(e); return; }
+  $("#passwordlogin").classList.toggle("hidden", cfg.mode !== "google");
   if (cfg.google_client_id) {
     const s = document.createElement("script");
     s.src = "https://accounts.google.com/gsi/client";
@@ -369,21 +444,8 @@ async function showLogin() {
     s.onerror = () => { $("#loginerr").textContent = "Could not load Google sign-in (offline, or blocked by an extension)."; };
     document.head.appendChild(s);
   }
-  if (cfg.demo_login) {
-    try {
-      // one owner, one editor and one viewer (lib.js featuredDemo), the same three as Settings' switcher
-      const choices = featuredDemo(await api("/api/demo/users"));
-      if (!choices.length) return;
-      $("#demousers").innerHTML = choices.map((u) => `<button class="ghost" data-demo="${esc(u.user_id)}">${esc(u.display_name)}
-        <span class="small">(${u.pets} pet${u.pets === 1 ? "" : "s"})</span></button>`).join("");
-      $$("[data-demo]").forEach((b) => b.onclick = () => busy(b, "Signing in", async () => {
-        try { await api("/api/auth/demo", { method: "POST", body: JSON.stringify({ user_id: b.dataset.demo }) }); forgetAccountState(); location.reload(); }
-        catch (e) { toast(e.message); }
-      }));
-      $("#demobox").classList.remove("hidden");
-    } catch { /* demo sign-in unavailable: Google only */ }
-  }
 }
+
 async function signedInWithGoogle(resp) {
   try {
     await api("/api/auth/google", { method: "POST", body: JSON.stringify({ credential: resp.credential }) });
@@ -395,6 +457,8 @@ async function signedInWithGoogle(resp) {
 // what this caregiver may do with this pet (Owner: everything; Editor: record, confirm, correct; Viewer: read only)
 function applyRole() {
   const edit = can("editor");
+  $("#report .daterow").classList.toggle("hidden", isSharedDemo() && !edit);
+  $("#rpreview").classList.toggle("hidden", isSharedDemo() && !edit);
   $("#recorder").classList.toggle("off", !edit);
   $("#mic").disabled = !edit || !voiceOn;
   $("#typed").disabled = $("#sendtext").disabled = $("#addphoto").disabled = !edit;
@@ -456,14 +520,19 @@ async function loadHome(attempt = 0) {
   try {
     await loadMe();
     $("#homegreet").textContent = `Hi, ${ME.user.display_name}`;
-    $("#homesub").textContent = PET ? `${PET.name}'s shared care record` : "Add a pet to start a shared care record";
+    $("#homesub").textContent = PET ? `${PET.name}'s shared care record`
+      : isSharedDemo() ? "Demo cases" : "Add a pet to start a shared care record";
     if (!PET) {
+      $("#teamwrap").classList.add("hidden");
+      if (isSharedDemo()) {
+        $("#profile").innerHTML = '<div class="empty">No demo cases are available.</div>';
+        return;
+      }
       $("#profile").innerHTML = `<div class="profile">${pawAvatar("lg")}<div><b class="pname"><span class="phone-only">Hi ${esc(ME.user.display_name)}</span><span class="wide-only">Add your first pet</span></b>
         <div class="meta">No pets yet. Add your pet, or join one with the code its owner gave you.</div></div></div>
         <div class="row" style="margin-top:12px"><button id="homeadd">Add a pet</button><button id="homejoin" class="ghost">Join with a code</button></div>`;
       $("#homeadd").onclick = () => openPetForm();
       $("#homejoin").onclick = () => openJoin();
-      $("#teamwrap").classList.add("hidden");
       return;
     }
     const d = await api(P());
@@ -512,9 +581,9 @@ async function loadHome(attempt = 0) {
 // tap on the list (an inline select was easy to hit while scrolling): the owner taps a row, which opens
 // #carersheet with the role, how long the access lasts, the relation and Remove.
 const roleCtl = (c) => (c.expired ? `<span class="pill bad role-expired">Expired</span>` : rolePill(c.role));
-const canManage = (c) => PET?.role === "owner" && c.role !== "owner";
+const canManage = (c) => PET?.role === "owner" && c.role !== "owner" && !(isSharedDemo() && c.shared_demo);
 const isMe = (c) => c.user_id === ME.user.user_id;
-const canOpen = (c) => canManage(c) || (isMe(c) && c.role !== "owner");      // your own access: see it, leave
+const canOpen = (c) => canManage(c) || (!isSharedDemo() && isMe(c) && c.role !== "owner");
 const carerName = (c) => {
   const rel = c.relation && c.relation !== c.role ? esc(c.relation) : "";
   const access = !c.valid_until ? "" : c.expired ? `${esc(humanize(c.role))} access ended ${day(c.valid_until)}` : `until ${day(c.valid_until)}`;
@@ -1241,6 +1310,27 @@ const reportOrder = (r) => r.citations || citeOrder(r.markdown);
 
 let REPORT = null;
 const REPORT_HINT = $("#reportout").innerHTML;   // the "pick dates and generate" empty state from index.html
+async function loadDemoReports() {
+  if (!isSharedDemo() || REPORT) return;
+  const out = $("#reportout");
+  const pet = PET;
+  if (!pet) {
+    out.innerHTML = '<div class="card empty">No demo cases are available.</div>';
+    return;
+  }
+  out.innerHTML = '<div class="card empty">Loading saved reports…</div>';
+  try {
+    const reports = await api(P("/reports"));
+    if (PET !== pet || REPORT) return;
+    out.innerHTML = reports.length ? reports.map((r) => `<div class="card row">
+      <div class="grow"><b>Visit report</b><div class="small muted">${esc(r.period_start)} to ${esc(r.period_end)}</div></div>
+      <a class="btn ghost" href="${P(`/reports/${encodeURIComponent(r.report_id)}.pdf`)}" download>Download PDF</a>
+    </div>`).join("") : '<div class="card empty">No saved reports for this demo case.</div>';
+  } catch (e) {
+    if (PET === pet && !REPORT) out.innerHTML = errBox(e);
+  }
+}
+
 $("#mkreport").onclick = () => busy($("#mkreport"), "Building", async () => {
   clampDates();
   if (!can("editor")) return;

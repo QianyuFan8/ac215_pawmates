@@ -13,8 +13,7 @@
 Google's token is used once and never stored. Signing out deletes the cookie. Changing SESSION_SECRET signs
 everyone out.
 
-Demo sign-in (DEMO_LOGIN=1): the same session for a seeded demo user (users.is_demo), so graders and teammates
-can still try the households from data/observations. It never accepts a real account.
+The shared demo uses the password sign-in flow. Its signed session records that a password was checked.
 """
 import base64
 import hashlib
@@ -45,14 +44,17 @@ def _mac(body: str) -> bytes:
     return hmac.new(config.SESSION_SECRET.encode(), body.encode(), hashlib.sha256).digest()
 
 
-def sign(user_id: str, now: float | None = None) -> str:
+def sign(user_id: str, now: float | None = None, *, password: bool = False) -> str:
     exp = int((now if now is not None else time.time()) + config.SESSION_DAYS * 86400)
-    body = _b64(json.dumps({"u": user_id, "exp": exp}, separators=(",", ":")).encode())
+    claims = {"u": user_id, "exp": exp}
+    if password:
+        claims["password"] = True
+    body = _b64(json.dumps(claims, separators=(",", ":")).encode())
     return f"{body}.{_b64(_mac(body))}"
 
 
-def session_user(token: str | None, now: float | None = None) -> str | None:
-    """The user id in a valid, unexpired session cookie, else None."""
+def session_claims(token: str | None, now: float | None = None) -> dict | None:
+    """The claims in a valid, unexpired session cookie."""
     if not token:
         return None
     try:
@@ -64,11 +66,16 @@ def session_user(token: str | None, now: float | None = None) -> str | None:
         return None
     if not isinstance(s, dict) or not isinstance(s.get("u"), str):
         return None
-    return s["u"] if s.get("exp", 0) > (now if now is not None else time.time()) else None
+    return s if s.get("exp", 0) > (now if now is not None else time.time()) else None
 
 
-def start_session(resp: Response, user_id: str) -> None:
-    resp.set_cookie(COOKIE, sign(user_id), max_age=config.SESSION_DAYS * 86400, path="/", httponly=True,
+def session_user(token: str | None, now: float | None = None) -> str | None:
+    claims = session_claims(token, now)
+    return claims["u"] if claims else None
+
+
+def start_session(resp: Response, user_id: str, *, password: bool = False) -> None:
+    resp.set_cookie(COOKIE, sign(user_id, password=password), max_age=config.SESSION_DAYS * 86400, path="/", httponly=True,
                     secure=config.SESSION_COOKIE_SECURE, samesite="lax")
 
 
@@ -107,10 +114,6 @@ def user_for_google(info: dict) -> str:
     if won:
         return uid
     return q("SELECT user_id FROM user_identities WHERE provider='google' AND subject=%s", (sub,), one=True)["user_id"]
-
-
-def demo_user(user_id: str) -> dict | None:
-    return q("SELECT user_id FROM users WHERE user_id=%s AND is_demo AND NOT is_persona", (user_id,), one=True)
 
 
 def check_config() -> None:

@@ -37,13 +37,20 @@
     <h2>Sign in to BetterPaws</h2>
     <p class="muted small ltag">One health record for your cat, shared with everyone who cares for them.</p>
     <div id="gbtn" class="gbtn"></div>
-    <div id="loginerr" class="small"></div>
-  </div>
-  <div class="card hidden" id="demobox">
-    <!-- phones list it after Google ("Or try"); wider screens put it first ("Try") -->
-    <b><span class="phone-only">Or try</span><span class="wide-only">Try</span> the demo</b>
-    <div class="small muted">Sign in as one of the sample caregivers. Demo data is shared: anyone can see and change it.</div>
-    <div id="demousers" class="row" style="margin-top:8px"></div>
+    <div id="loginerr" class="small" role="alert"></div>
+    <form id="passwordlogin" class="passwordform hidden" method="post">
+      <label class="field" for="loginusername">Username</label>
+      <input id="loginusername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
+        pattern="[A-Za-z0-9_]{3,32}" maxlength="32" required>
+      <label class="field" for="loginpassword">Password</label>
+      <input id="loginpassword" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+      <p id="registerhelp" class="small muted hidden">Use 3–32 letters, digits or underscores for your username and at least 15 characters for your password. Already use Google? Sign in with Google and add a password in Settings.</p>
+      <p id="passworderr" class="small hidden" role="alert"></p>
+      <div class="row">
+        <button id="passwordsubmit" type="submit">Sign in</button>
+        <button id="registertoggle" class="ghost" type="button">Create an account</button>
+      </div>
+    </form>
   </div>
   <p class="legal small muted"><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Service</a></p>
   </div>
@@ -209,6 +216,20 @@
   <label class="field" for="usersel">Signed in as</label>
   <div class="row"><select id="usersel" aria-label="Signed in as (demo)" title="Demo: switch caregiver" class="hidden"></select><span id="whoami" class="hidden"></span>
     <button id="signout" class="ghost sm hidden">Sign out</button></div>
+  <details id="passwordsettings" class="passwordsettings hidden">
+    <summary>Username and password</summary>
+    <p id="passwordstatus" class="small" role="status"></p>
+    <form id="passwordsetup" class="passwordform hidden" method="post">
+      <label class="field" for="setupusername">Username</label>
+      <input id="setupusername" name="username" autocomplete="username" autocapitalize="none" spellcheck="false"
+        pattern="[A-Za-z0-9_]{3,32}" maxlength="32" required>
+      <label class="field" for="setuppassword">New password</label>
+      <input id="setuppassword" name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required>
+      <p class="small muted">Use 3–32 letters, digits or underscores for your username and at least 15 characters for your password.</p>
+      <p id="setuperr" class="small hidden" role="alert"></p>
+      <div class="row"><button id="setupsubmit" type="submit">Add password</button></div>
+    </form>
+  </details>
   <label class="field" for="petsel">Pet</label>
   <select id="petsel" aria-label="Pet" class="hidden"></select>
   <!-- each opens its own sheet, so Settings stays one screen long -->

@@ -5,7 +5,7 @@
     API_URL=http://localhost:8000 uv run pytest tests/integration -v
 
 Read-only except POST /api/ask (adds a row to the chat log): nothing is added to the pet's record.
-Under real sign-in (AUTH_MODE=google) the tests sign in as the demo owner Rita (POST /api/auth/demo).
+Under real sign-in (AUTH_MODE=google), set BETTERPAWS_DEMO_PASSWORD to exercise the shared demo login.
 """
 import os
 
@@ -33,8 +33,13 @@ def client() -> httpx.Client:
     if _client is None:
         _client = httpx.Client(base_url=API, timeout=TIMEOUT)
         if mode() == "google":
-            r = _client.post("/api/auth/demo", json={"user_id": "u_rita"})
-            assert r.status_code == 200, f"demo sign-in failed (DEMO_LOGIN=0, or no seed?): {r.text}"
+            password = os.getenv("BETTERPAWS_DEMO_PASSWORD")
+            if not password:
+                _client.close()
+                _client = None
+                pytest.skip("set BETTERPAWS_DEMO_PASSWORD to run authenticated live checks")
+            r = _client.post("/api/auth/password", json={"username": "demo_rita", "password": password})
+            assert r.status_code == 200, f"demo sign-in failed: {r.status_code}"
     return _client
 
 
@@ -143,6 +148,9 @@ def test_groups_and_recommendations_come_from_the_database():
 
 
 def test_demo_user_switcher_lists_real_users_only():
+    if mode() == "google":
+        assert httpx.get(API + "/api/demo/users", timeout=TIMEOUT).status_code == 404
+        return
     r = get("/api/demo/users")
     assert r.status_code == 200, r.text
     users = r.json()

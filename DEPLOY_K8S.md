@@ -160,6 +160,16 @@ On a fresh database, `seed` creates the schema and the demo households.
 Cloud Run and the cluster share one database. Migrations must stay additive (new tables, new nullable columns),
 so the code on the other platform keeps working.
 
+### Set the shared demo passwords
+
+After the migrations and seeded cases 01, 11 and 12 are present, provision the three shared caregivers from the API deployment.
+
+```bash
+kubectl -n betterpaws exec -it deployment/api -c api -- python -m app.scripts.provision_demo
+```
+
+Enter the [shared demo passwords from the README](README.md#sign-in-and-choose-a-pet) interactively. Visitors use those credentials in the regular sign-in form. Set the GitHub Actions secret `BETTERPAWS_DEMO_PASSWORD` to Rita's password for authenticated deployment smoke checks.
+
 ## Manual scaling
 
 Autopilot sizes the nodes to fit the pods. To change the number of pods for a deployment:
@@ -286,7 +296,7 @@ The settings are in [`Pulumi.prod.yaml`](src/deployment/k8s/Pulumi.prod.yaml):
 | `imageTag` | Images to run. `k8s.sh` sets it to the git commit (or `TAG`). |
 | `authMode` | `google` (Sign in with Google) or `demo` (anyone picks a demo caregiver). |
 | `googleClientId` | The OAuth web client. Not a secret. |
-| `demoLogin` | `1`/`0`: offer the demo caregivers at sign-in. |
+| `demoLogin` | `1`/`0`: enable or disable password sign-in for the three shared demo accounts. |
 | `dbJob` | `check`, `migrate` or `seed`. `k8s.sh` sets it per step. |
 | `replicas` | Pod counts for frontend, api and rag. |
 

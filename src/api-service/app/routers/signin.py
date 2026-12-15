@@ -1,9 +1,12 @@
 """Sign in / out (app/signin.py). Under AUTH_MODE=demo only /api/auth/config and logout do anything: the demo user
 switcher picks the identity itself (bp_user cookie)."""
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 
-from .. import config, obs, signin
+from .. import config, obs, passwords, signin
+from ..access import current_user
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -35,25 +38,77 @@ def sign_in_with_google(body: GoogleIn, response: Response):
     return {"user_id": uid}
 
 
-class DemoIn(BaseModel):
-    user_id: str = Field(min_length=1, max_length=64)
-
-
-@router.post("/demo")
-def sign_in_as_demo_user(body: DemoIn, response: Response):
-    """Try the app as one of the seeded demo caregivers. Never a real (Google) account."""
-    _google_mode()
-    if not config.DEMO_LOGIN:
-        raise HTTPException(404, "demo sign-in is off on this deployment")
-    if not signin.demo_user(body.user_id):
-        raise HTTPException(404, "no such demo user")
-    signin.start_session(response, body.user_id)
-    obs.event("sign_in", method="demo", user_id=body.user_id)
-    return {"user_id": body.user_id}
-
-
 @router.post("/logout")
 def sign_out(response: Response):
     signin.end_session(response)
     response.delete_cookie("bp_user", path="/")
     return {"ok": True}
+
+
+class PasswordRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def guarded(request: Request):
+            _google_mode()
+            if request.method in {"POST", "PUT"}:
+                site = request.headers.get("sec-fetch-site")
+                if site != "same-origin" and (site or request.headers.get("origin")):
+                    raise HTTPException(403, "Password requests must come from BetterPaws.")
+                if request.headers.get("content-type", "").split(";", 1)[0].lower() != "application/json":
+                    raise HTTPException(415, "Expected a JSON request.")
+            try:
+                response = await handler(request)
+            except RequestValidationError:
+                # Validation errors can include the original input, including passwords.
+                raise HTTPException(422, "Check the username and password fields.") from None
+            response.headers["Cache-Control"] = "no-store"
+            return response
+
+        return guarded
+
+
+password_router = APIRouter(route_class=PasswordRoute)
+
+
+class PasswordIn(BaseModel):
+    username: str = Field(pattern=r"^[A-Za-z0-9_]{3,32}$")
+    password: str = Field(min_length=1, max_length=128)
+
+
+class NewPassword(PasswordIn):
+    password: str = Field(min_length=15, max_length=128)
+
+
+@password_router.post("/password")
+def sign_in_with_password(body: PasswordIn, response: Response):
+    uid = passwords.authenticate(body.username.lower(), body.password)
+    signin.start_session(response, uid, password=True)
+    obs.event("sign_in", method="password", user_id=uid)
+    return {"user_id": uid}
+
+
+@password_router.post("/register", status_code=201)
+def register_with_password(body: NewPassword, response: Response):
+    uid = passwords.add(body.username.lower(), body.password)
+    signin.start_session(response, uid)
+    obs.event("sign_in", method="password_registration", user_id=uid)
+    return {"user_id": uid}
+
+
+@password_router.get("/password")
+def password_status(user: dict = Depends(current_user)):
+    can_add = not user["is_demo"]
+    return {"username": passwords.username_for(user["user_id"]) if can_add else None, "can_add": can_add}
+
+
+@password_router.put("/password", status_code=201)
+def add_password(body: NewPassword, user: dict = Depends(current_user)):
+    if user["is_demo"]:
+        raise HTTPException(403, "Demo accounts cannot add a password.")
+    username = body.username.lower()
+    passwords.add(username, body.password, user["user_id"])
+    return {"username": username}
+
+
+router.include_router(password_router)

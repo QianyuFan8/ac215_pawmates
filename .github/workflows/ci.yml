@@ -346,6 +346,8 @@ jobs:
         run: bash src/deployment/k8s/k8s.sh up
       - name: Smoke test the public URL
         if: steps.changes.outputs.deploy == 'true'
+        env:
+          BETTERPAWS_DEMO_PASSWORD: ${{ secrets.BETTERPAWS_DEMO_PASSWORD }}
         run: bash src/deployment/k8s/k8s.sh smoke
       - name: Deployment summary
         if: steps.changes.outputs.deploy == 'true' && always()

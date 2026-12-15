@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import AwareDatetime, BaseModel, Field, FiniteFloat, StrictBool, StrictInt, StrictStr
 
-from .. import config, obs, photos, storage, stt
+from .. import config, demo, obs, photos, storage, stt
 from ..access import PetAccess, active, can_resolve, check, pet_role
 from ..agent import extract, pipeline
 from ..agent.pg_store import PgStore
@@ -60,8 +60,9 @@ def run_agent(message_id, pet_id, transcript, submitted_at, reply_to, modality="
 def stt_phrases(acc: PetAccess) -> list[str]:
     """Speech hints for this caller: the names of the pets they care for (a name the recognizer does not know
     comes out as "me me" or "Oliver's" -> "all of us") and their conditions, on top of the care vocabulary."""
-    rows = q(f"""SELECT p.name, p.conditions FROM pet_caregivers c JOIN pets p USING (pet_id)
+    rows = q(f"""SELECT p.pet_id, p.name, p.conditions FROM pet_caregivers c JOIN pets p USING (pet_id)
                  WHERE c.user_id=%s AND {active('c')}""", (acc.user_id,))
+    rows = demo.scoped_pets(acc.user, rows)
     out = [r["name"] for r in rows] + [c["name"] for r in rows for c in r["conditions"] or [] if c.get("name")]
     return list(dict.fromkeys(config.STT_PHRASES + out))
 
@@ -71,6 +72,7 @@ def other_pet_mentioned(acc: PetAccess, transcript: str) -> dict | None:
     meant for that pet ("Oliver threw up" while Mimi is selected). None when it names this pet or no other."""
     pets = q(f"""SELECT p.pet_id, p.name FROM pet_caregivers c JOIN pets p USING (pet_id)
                  WHERE c.user_id=%s AND c.role IN ('owner','editor') AND {active('c')}""", (acc.user_id,))
+    pets = demo.scoped_pets(acc.user, pets)
     said = lambda name: re.search(rf"\b{re.escape(name)}\b", transcript, re.IGNORECASE)  # noqa: E731
     if any(p["pet_id"] == acc.pet_id and said(p["name"]) for p in pets):
         return None

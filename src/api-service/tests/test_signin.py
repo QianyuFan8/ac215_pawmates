@@ -21,7 +21,6 @@ def google(monkeypatch):
     monkeypatch.setattr(config, "DEMO_LOGIN", True)
     users = {"u_rita": RITA, "u_real": {**RITA, "user_id": "u_real", "display_name": "Alex", "is_demo": False}}
     monkeypatch.setattr(access, "q", lambda sql, params=(), one=False: users.get(params[0]))
-    monkeypatch.setattr(signin, "demo_user", lambda uid: {"user_id": uid} if users.get(uid, {}).get("is_demo") else None)
     return TestClient(app)
 
 
@@ -127,12 +126,10 @@ def test_the_token_must_be_for_our_client_id(google, monkeypatch):
     assert seen["aud"] == "client-123.apps.googleusercontent.com"
 
 
-def test_demo_sign_in_only_for_demo_caregivers(google, monkeypatch):
-    r = google.post("/api/auth/demo", json={"user_id": "u_rita"})
-    assert r.status_code == 200 and signin.session_user(r.cookies[signin.COOKIE]) == "u_rita"
-    assert google.post("/api/auth/demo", json={"user_id": "u_real"}).status_code == 404      # a real account
-    monkeypatch.setattr(config, "DEMO_LOGIN", False)
+def test_passwordless_demo_sign_in_and_legacy_sessions_are_rejected(google):
     assert google.post("/api/auth/demo", json={"user_id": "u_rita"}).status_code == 404
+    google.cookies.set(signin.COOKIE, signin.sign("u_rita"))
+    assert me(google).status_code == 401
 
 
 def test_sign_out_deletes_the_session(google):
@@ -146,9 +143,24 @@ def test_sign_in_routes_are_off_in_demo_mode(monkeypatch):
     c = TestClient(app)
     assert c.post("/api/auth/google", json={"credential": "x" * 40}).status_code == 404
     assert c.post("/api/auth/demo", json={"user_id": "u_rita"}).status_code == 404
+    assert c.post("/api/auth/password", json={"username": "alex", "password": "password"}).status_code == 404
+
+
+def test_password_errors_do_not_echo_credentials(google):
+    r = google.post("/api/auth/register", json={"username": "alex", "password": "secret"})
+    assert r.status_code == 422
+    assert "secret" not in r.text
+    assert google.post("/api/auth/register", json=["a secret password"]).status_code == 422
+
+
+def test_password_changes_require_same_origin_and_an_authenticated_user(google):
+    body = {"username": "alex", "password": "correct horse battery staple"}
+    assert google.post("/api/auth/register", json=body, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+    assert google.put("/api/auth/password", json=body, headers={"Sec-Fetch-Site": "same-site"}).status_code == 403
+    assert google.put("/api/auth/password", json=body).status_code == 401
 
 
 def test_sign_in_routes_are_documented():
     paths = {r.path for r in app.routes}
-    assert {"/api/auth/config", "/api/auth/google", "/api/auth/demo", "/api/auth/logout"} <= paths
+    assert {"/api/auth/config", "/api/auth/google", "/api/auth/password", "/api/auth/logout"} <= paths
     assert routes.router.prefix == "/api/auth"
