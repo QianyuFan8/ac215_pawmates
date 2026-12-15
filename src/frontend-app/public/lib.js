@@ -468,7 +468,61 @@ const BP = (() => {
   // no question, no answer. Without a word from the app it looks saved, so the caller says it is not.
   const nothingRecorded = (r) => !!r && r.status === "done" && !(r.items || []).length;
 
-  return { reportRangeError, reportPeriodLabel, daysInMonth, monthJump, yearPageStart,
+  // ---------- group discussion ----------
+  // A centred time separator goes before the first message, on a new calendar day and after more than five minutes
+  // of quiet; consecutive messages from one sender between separators form a group that shows the sender once.
+  // Times are formatted for the reader's time zone (tz: an IANA name, for the tests; undefined = this device's).
+  const CHAT_GAP_MS = 5 * 60 * 1000;
+  const nbsp = (s) => s.replace(/[\u202f\u00a0]/g, " ");       // newer ICU puts a narrow space before AM/PM
+  const zonedDay = (d, tz) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(d).map((x) => [x.type, x.value]));
+    return `${p.year}-${p.month}-${p.day}`;
+  };
+  const prevDay = (key) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  };
+  // "10:35 AM" today, "Yesterday, 10:35 AM", "December 12, 10:35 AM" this year, "December 12, 2025, 10:35 AM" before
+  function chatStamp(iso, now = new Date(), tz) {
+    const d = new Date(iso);
+    if (isNaN(d)) return "";
+    const time = nbsp(d.toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }));
+    const day = zonedDay(d, tz), today = zonedDay(now, tz);
+    if (day === today) return time;
+    if (day === prevDay(today)) return `Yesterday, ${time}`;
+    const md = d.toLocaleDateString("en-US", { timeZone: tz, month: "long", day: "numeric" });
+    return day.slice(0, 4) === today.slice(0, 4) ? `${md}, ${time}` : `${md}, ${day.slice(0, 4)}, ${time}`;
+  }
+  // the full time of one message, for screen readers and the hover title
+  const chatFullTime = (iso, tz) => {
+    const d = new Date(iso);
+    return isNaN(d) ? "" : nbsp(d.toLocaleString("en-US", { timeZone: tz, dateStyle: "full", timeStyle: "short" }));
+  };
+  // messages (oldest first) -> [{kind:"stamp", label, iso} | {kind:"msg", m, mine, first, last}]
+  // mine compares the signed-in user's id with the message's author_id, never the display name
+  function chatLayout(messages, meId, now = new Date(), tz) {
+    const out = [];
+    let prevT = null, prevSender = null, prevMsg = null;
+    for (const m of messages || []) {
+      const t = new Date(m.created_at);
+      const stamp = !prevMsg || isNaN(t) || isNaN(prevT) || zonedDay(t, tz) !== zonedDay(prevT, tz) || t - prevT > CHAT_GAP_MS;
+      if (stamp) {
+        const label = chatStamp(m.created_at, now, tz);
+        if (label) out.push({ kind: "stamp", label, iso: m.created_at });
+      }
+      const sender = m.author_id != null ? `id:${m.author_id}` : `name:${m.author ?? ""}`;
+      const first = stamp || sender !== prevSender;
+      if (!first) prevMsg.last = false;
+      prevMsg = { kind: "msg", m, mine: meId != null && m.author_id === meId, first, last: true };
+      out.push(prevMsg);
+      prevT = t; prevSender = sender;
+    }
+    return out;
+  }
+
+  return { chatStamp, chatFullTime, chatLayout, CHAT_GAP_MS,
+           reportRangeError, reportPeriodLabel, daysInMonth, monthJump, yearPageStart,
            formatSex, parseSex, fixedLabel, sexLabel, CONDITION_CATALOG, BREED_CATALOG, matchOption, searchOptions,
            conditionChoices, addChoice, conditionPayload,
            esc, fmt, apiErrorMessage, networkErrorMessage, errBox, RANK, canRole, attrs, answerHtml, sourcesHtml, clampRange,

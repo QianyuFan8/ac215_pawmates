@@ -9,7 +9,8 @@ const { esc, fmt, apiErrorMessage, networkErrorMessage, errBox, canRole, attrs, 
         evidenceLabel, newsTopic, newsTags, nothingRecorded, featuredDemo,
         reportRangeError, reportPeriodLabel, monthJump, yearPageStart,
         formatSex, parseSex, fixedLabel, sexLabel,
-        CONDITION_CATALOG, BREED_CATALOG, matchOption, searchOptions, conditionChoices, addChoice, conditionPayload } = BP;
+        CONDITION_CATALOG, BREED_CATALOG, matchOption, searchOptions, conditionChoices, addChoice, conditionPayload,
+        chatLayout, chatFullTime } = BP;
 
 // ---------- icons (inline SVG, no icon library) ----------
 const ICON_PATHS = {
@@ -220,8 +221,17 @@ document.addEventListener("click", (e) => {
   const k = e.target.closest("[data-menu]");
   $$(".menu .pop").forEach((p) => { if (!k || p !== k.nextElementSibling) p.classList.add("hidden"); });
   if (k) k.nextElementSibling.classList.toggle("hidden");
+  $$("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", !b.nextElementSibling.classList.contains("hidden")));
 });
-const kebab = (items) => `<span class="menu"><button class="iconbtn" data-menu aria-label="More actions">${icon("more")}</button>
+document.addEventListener("keydown", (e) => {
+  const open = e.key === "Escape" && [...$$(".menu .pop")].find((p) => !p.classList.contains("hidden"));
+  if (!open) return;
+  e.preventDefault(); e.stopPropagation();
+  open.classList.add("hidden");
+  open.previousElementSibling.setAttribute("aria-expanded", "false");
+  open.previousElementSibling.focus();
+}, true);
+const kebab = (items, label = "More actions") => `<span class="menu"><button class="iconbtn" data-menu aria-haspopup="true" aria-expanded="false" aria-label="${esc(label)}">${icon("more")}</button>
   <span class="pop hidden">${items}</span></span>`;
 // Enter sends in every one-line composer
 const onEnter = (input, btn) => input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $(btn).click(); } });
@@ -1824,7 +1834,7 @@ async function loadGroups() {
       || empty($("#gsearch").value ? "No other groups match that search." : "No other groups.");
     GROUPS = Object.fromEntries([...rec, ...all].map((g) => [g.group_id, g]));
     $$("[data-join]").forEach((b) => b.onclick = () => busy(b, "Joining", async () => {
-      try { await api(`/api/groups/${b.dataset.join}/join`, { method: "POST" }); toast("Joined.", "ok"); await loadGroups(); openChat(b.dataset.join); }
+      try { await api(`/api/groups/${b.dataset.join}/join`, { method: "POST" }); toast("Joined.", "ok"); await loadGroups(); openChat(b.dataset.join, { reveal: true }); }
       catch (e) { toast(e.message); }
     }));
     $$("[data-leave]").forEach((b) => b.onclick = async () => {
@@ -1832,7 +1842,7 @@ async function loadGroups() {
       try { await api(`/api/groups/${b.dataset.leave}/leave`, { method: "POST" }); toast("You left the group.", "ok"); if (OPEN_GROUP === b.dataset.leave) closeChat(); loadGroups(); }
       catch (e) { toast(e.message); }
     });
-    $$("[data-open], [data-view]").forEach((b) => b.onclick = () => openChat(b.dataset.open || b.dataset.view));
+    $$("[data-open], [data-view]").forEach((b) => b.onclick = () => openChat(b.dataset.open || b.dataset.view, { reveal: true }));
     if (OPEN_GROUP && GROUPS[OPEN_GROUP]) openChat(OPEN_GROUP);
     else if (!OPEN_GROUP && mine.length) openChat(mine[0].group_id);
   } catch (e) {
@@ -1843,51 +1853,176 @@ async function loadGroups() {
 }
 let GROUPS = {}, searchT = null;
 $("#gsearch").oninput = () => { clearTimeout(searchT); searchT = setTimeout(loadGroups, 250); };
-function closeChat() { OPEN_GROUP = null; $("#gchat").classList.add("hidden"); }
-const msgTime = (iso) => {
-  const d = new Date(iso);
-  if (isNaN(d)) return "";
-  return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : fmt(iso);
-};
-async function openChat(gid) {
+function closeChat() { OPEN_GROUP = null; CHAT = null; $("#gchat").classList.add("hidden"); $("#gchat").dataset.gid = ""; }
+
+// ---------- group discussion ----------
+// Messages from the signed-in caregiver (matched by user id) sit on the right in green, others on the left with
+// their name. Time separators replace per-message times (lib.js chatLayout). The header and composer stay put while
+// the message list scrolls; a refresh keeps the reader's place unless they were already at the latest message.
+let CHAT = null;                 // { gid, ms }: the open discussion, oldest message first
+let CHAT_SENDING = false;
+const NEAR_LATEST_PX = 80;
+const chatAtLatest = (list) => list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_LATEST_PX;
+function chatToLatest(smooth = false) {
+  const list = $("#gmsgs");
+  if (!list) return;
+  list.scrollTo({ top: list.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  $("#glatest").classList.add("hidden");
+  $("#glatest").dataset.fresh = "";
+}
+function chatLatestButton() {
+  const list = $("#gmsgs"), b = $("#glatest");
+  if (!list || !b) return;
+  const away = list.scrollHeight - list.scrollTop - list.clientHeight > 160;
+  if (!away) b.dataset.fresh = "";
+  b.classList.toggle("hidden", !away && !b.dataset.fresh);
+  b.querySelector("span").textContent = b.dataset.fresh ? "New messages" : "Latest";
+}
+function chatMessageHtml(x) {
+  const { m, mine, first, last } = x;
+  const who = mine ? "You" : m.author || "A member";
+  const full = chatFullTime(m.created_at);
+  const menu = mine ? "" : kebab(`<button type="button" data-rep="${esc(m.id)}">Report message</button>`, `Message actions for ${who}`);
+  return `<div class="gm ${mine ? "mine" : "other"}${first ? " first" : ""}${last ? " last" : ""}" data-gmid="${esc(m.id)}">
+    <span class="gav">${first ? avatar(m.author || "?", "sm") : ""}</span>
+    <div class="gcol">${!mine && first ? `<div class="who">${esc(who)}</div>` : ""}
+      <div class="gline"><div class="gbubble" title="${esc(full)}"><span class="vh">${esc(who)}, ${esc(full)}: </span>${esc(m.body)}</div>${menu}</div>
+    </div></div>`;
+}
+function renderChatMessages(ms, mode) {
+  const list = $("#gmsgs");
+  const before = CHAT && CHAT.gid === OPEN_GROUP ? new Set(CHAT.ms.map((m) => m.id)) : null;
+  const stay = mode === "keep" && !chatAtLatest(list), top = list.scrollTop;
+  CHAT = { gid: OPEN_GROUP, ms };
+  const items = chatLayout(ms, ME?.user.user_id);
+  list.innerHTML = items.map((x) => x.kind === "stamp"
+    ? `<div class="gstamp" aria-hidden="true"><time datetime="${esc(x.iso)}">${esc(x.label)}</time></div>` : chatMessageHtml(x)).join("")
+    || `<div class="empty">No messages yet.${GROUPS[OPEN_GROUP]?.joined ? " Start the conversation below." : ""}</div>`;
+  if (!stay) { chatToLatest(); return; }
+  list.scrollTop = top;                                      // reading older messages: stay there
+  if (before && ms.some((m) => !before.has(m.id))) $("#glatest").dataset.fresh = "1";
+  chatLatestButton();
+}
+function chatFooterHtml(g) {
+  return g.joined
+    ? `<form class="gcomposer" id="gform" novalidate>
+        <textarea id="gmsg" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Write a message" aria-describedby="gerr"></textarea>
+        <button id="gsend" type="submit" disabled>${icon("send")}<span>Send</span></button></form>
+      <div id="gerr" class="formerr hidden" role="alert"></div>`
+    : `<div class="row gjoinrow"><button class="block" id="gjoin" type="button">Join to post</button></div>`;
+}
+const enterSends = () => matchMedia("(hover: hover) and (pointer: fine)").matches;   // desktop; phones keep Enter for new lines
+function chatSyncComposer() {
+  const ta = $("#gmsg");
+  if (!ta) return;
+  ta.style.height = "auto";
+  ta.style.height = `${Math.min(ta.scrollHeight, 132)}px`;
+  $("#gsend").disabled = CHAT_SENDING || !ta.value.trim();
+}
+function wireChatFooter(gid) {
+  const g = GROUPS[gid] || {};
+  $("#gchat").dataset.joined = g.joined ? "1" : "";
+  if (!g.joined) {
+    $("#gjoin").onclick = () => busy($("#gjoin"), "Joining", async () => {
+      try { await api(`/api/groups/${gid}/join`, { method: "POST" }); toast("Joined.", "ok"); loadGroups(); } catch (e) { toast(e.message); }
+    });
+    return;
+  }
+  const ta = $("#gmsg");
+  ta.addEventListener("input", () => { $("#gerr").classList.add("hidden"); chatSyncComposer(); });
+  ta.addEventListener("keydown", (e) => {
+    // Enter sends on a desktop; Shift+Enter, an input method composing text, or a phone keyboard adds a new line
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || !enterSends()) return;
+    e.preventDefault();
+    sendChat(gid);
+  });
+  $("#gform").onsubmit = (e) => { e.preventDefault(); sendChat(gid); };
+}
+async function sendChat(gid) {
+  const ta = $("#gmsg"), btn = $("#gsend");
+  const body = ta?.value.trim();
+  if (!body || CHAT_SENDING) return;                         // nothing to send, or already sending: one message, once
+  CHAT_SENDING = true;
+  chatSyncComposer();
+  btn.classList.add("sending");
+  $("#gerr").classList.add("hidden");
+  try {
+    const m = await api(`/api/groups/${gid}/messages`, { method: "POST", body: JSON.stringify({ body }) });
+    if (OPEN_GROUP !== gid || !$("#gmsgs")) return;
+    ta.value = "";
+    let ms;
+    try { ms = (await api(`/api/groups/${gid}/messages`)).reverse(); }        // anything others posted meanwhile
+    catch { ms = [...(CHAT?.ms || []), m]; }
+    if (OPEN_GROUP !== gid || !$("#gmsgs")) return;
+    if (!ms.some((x) => x.id === m.id)) ms.push(m);
+    renderChatMessages(ms, "bottom");
+  } catch (e) {
+    if (OPEN_GROUP === gid && $("#gerr")) {
+      $("#gerr").textContent = `Your message was not sent. ${e.message} Your text is still here, so you can try again.`;
+      $("#gerr").classList.remove("hidden");
+    }
+  } finally {
+    CHAT_SENDING = false;
+    btn.classList.remove("sending");
+    chatSyncComposer();
+  }
+}
+async function openChat(gid, { reveal = false } = {}) {
   OPEN_GROUP = gid;
   const g = GROUPS[gid] || { name: "Group", joined: false };
-  $("#gchat").classList.remove("hidden");
-  if (!$("#gmsgs") || $("#gchat").dataset.gid !== gid) $("#gchat").innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`;
-  $("#gchat").dataset.gid = gid;
+  const box = $("#gchat");
+  box.classList.remove("hidden");
+  const same = box.dataset.gid === gid && $("#gmsgs");
+  if (!same) { CHAT = null; box.innerHTML = `<div class="empty"><span class="spin"></span>Loading...</div>`; }
+  box.dataset.gid = gid;
+  if (reveal) box.scrollIntoView({ block: "nearest" });
   try {
     const ms = (await api(`/api/groups/${gid}/messages`)).reverse();
     // another group was opened while this one loaded (preview one, then join another): keep the newer one
     if (OPEN_GROUP !== gid) return;
     // group chat is community content: it shows only what members posted, never pet records
-    $("#gchat").innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><div class="name">${esc(g.name)}</div>
-        <div class="tiny muted">${esc(g.description || "")}</div></div><button class="iconbtn" id="gclose" aria-label="Close chat">${icon("x")}</button></div>
-      <div id="gmsgs">${ms.map((m) => `<div class="gm">${avatar(m.author, "sm")}<div class="grow" style="min-width:0">
-          <div><span class="who">${esc(m.author)}</span><span class="when">${esc(msgTime(m.created_at))}</span></div>
-          <div class="body">${esc(m.body)}</div><button class="rep" data-rep="${m.id}">Report</button></div></div>`).join("") || `<div class="empty">No messages yet.</div>`}</div>
-      ${g.joined ? `<div class="composer" style="margin-top:8px"><input id="gmsg" placeholder="Write a message" aria-label="Write a message"><button id="gsend" aria-label="Send message">${icon("send")}</button></div>`
-        : `<div class="row" style="margin-top:8px"><button class="block" id="gjoin">Join to post</button></div>`}`;
-    $("#gclose").onclick = closeChat;
-    if (g.joined) {
-      $("#gsend").onclick = () => busy($("#gsend"), "", async () => {
-        const body = $("#gmsg").value.trim(); if (!body) return;
-        try { await api(`/api/groups/${gid}/messages`, { method: "POST", body: JSON.stringify({ body }) }); openChat(gid); } catch (e) { toast(e.message); }
-      });
-      onEnter($("#gmsg"), "#gsend");
-    } else {
-      $("#gjoin").onclick = () => busy($("#gjoin"), "Joining", async () => {
-        try { await api(`/api/groups/${gid}/join`, { method: "POST" }); toast("Joined.", "ok"); loadGroups(); } catch (e) { toast(e.message); }
-      });
+    if (!same || !$("#gmsgs")) {
+      box.innerHTML = `<div class="gchat-head"><div class="grow"><div class="name" id="gchat_title">${esc(g.name)}</div>
+          <div class="tiny muted">${esc(g.description || "")}</div></div>
+          <button class="iconbtn" id="gclose" type="button" aria-label="Close chat">${icon("x")}</button></div>
+        <div class="gmsgs-wrap"><div id="gmsgs" role="region" aria-labelledby="gchat_title" tabindex="0"></div>
+          <button id="glatest" class="glatest hidden" type="button">${icon("chevD")}<span>Latest</span></button></div>
+        <div id="gfoot">${chatFooterHtml(g)}</div>`;
+      $("#gclose").onclick = closeChat;
+      $("#gmsgs").addEventListener("scroll", chatLatestButton, { passive: true });
+      $("#glatest").onclick = () => chatToLatest(true);
+      $("#gmsgs").addEventListener("click", chatMessageClick);
+      wireChatFooter(gid);
+    } else if (box.dataset.joined !== (g.joined ? "1" : "")) {      // joined from the preview: the composer replaces Join
+      $("#gfoot").innerHTML = chatFooterHtml(g);
+      wireChatFooter(gid);
     }
-    $$("[data-rep]").forEach((a) => a.onclick = async () => {
-      if (!(await askConfirm("Report this message?", "It will be hidden for everyone until a moderator reviews it.", "Report", true))) return;
-      try { await api(`/api/groups/messages/${a.dataset.rep}/report`, { method: "POST" }); toast("Reported.", "ok"); openChat(gid); } catch (e) { toast(e.message); }
-    });
+    renderChatMessages(ms, same ? "keep" : "bottom");
+    if (reveal) box.scrollIntoView({ block: "nearest" });
   } catch (e) {
     if (OPEN_GROUP !== gid) return;
-    $("#gchat").innerHTML = errBox(e, "retrychat");
+    CHAT = null;
+    box.innerHTML = errBox(e, "retrychat");
     $("#retrychat").onclick = () => openChat(gid);
   }
+}
+// the message menu: opens upwards near the bottom of the list; Report asks first, then hides the message
+async function chatMessageClick(e) {
+  const k = e.target.closest("[data-menu]");
+  if (k) {
+    const list = $("#gmsgs"), r = k.getBoundingClientRect(), lr = list.getBoundingClientRect();
+    k.nextElementSibling.classList.toggle("up", r.bottom > lr.top + lr.height / 2);
+    return;
+  }
+  const rep = e.target.closest("[data-rep]");
+  if (!rep) return;
+  const gid = OPEN_GROUP;
+  if (!(await askConfirm("Report this message?", "It will be hidden for everyone until a moderator reviews it.", "Report", true))) return;
+  try {
+    await api(`/api/groups/messages/${rep.dataset.rep}/report`, { method: "POST" });
+    toast("Reported. The message is hidden.", "ok");
+    if (OPEN_GROUP === gid && CHAT) renderChatMessages(CHAT.ms.filter((m) => String(m.id) !== rep.dataset.rep), "keep");
+  } catch (e) { toast(e.message); }
 }
 
 // Pet Care News: ZIP + search area (+ the selected pet, for ranking) -> /api/newsletter

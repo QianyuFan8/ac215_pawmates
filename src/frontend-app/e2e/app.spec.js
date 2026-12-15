@@ -545,3 +545,146 @@ test("layout fits the screen: no horizontal scrolling, bottom navigation visible
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(page.locator("nav")).toBeVisible();
 });
+
+// ------------------------------------------------------------------ group discussion (mocked group, fixed clock)
+test.describe("group discussion", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("mine right, others left; time separators and groups; scrolling, sending, failures and the report menu", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T20:00:00Z"));               // Dec 15, 3:00 PM in New York
+    const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()));
+    const myId = me.user.user_id;
+    const at = (iso) => new Date(iso).toISOString();
+    const ms = [
+      { id: 101, author_id: "u_ann", author: "Ann", body: "Has anyone tried warming the fluids?", created_at: at("2026-12-14T15:00:00Z") },
+      { id: 102, author_id: "u_ann", author: "Ann", created_at: at("2026-12-14T15:02:00Z"),
+        body: "This guide helped: https://example.org/a/very/long/path/that/should/wrap/without/scrolling/sideways/0123456789abcdefghij" },
+      { id: 103, author_id: myId, author: me.user.display_name, body: "Yes, it helps a lot.\nShe drinks more after.", created_at: at("2026-12-14T15:20:00Z") },
+      { id: 104, author_id: "u_ben", author: me.user.display_name, body: "Morning all", created_at: at("2026-12-15T14:00:00Z") },   // same name, someone else
+    ];
+    for (let i = 0; i < 24; i++) {
+      ms.push({ id: 105 + i, author_id: i % 2 ? "u_ben" : "u_cara", author: i % 2 ? "Ben" : "Cara", body: `Update ${i + 1}`,
+        created_at: at(new Date(Date.parse("2026-12-15T14:01:00Z") + i * 60000)) });
+    }
+    let posts = 0, failNext = true, reports = 0;
+    await page.route(/\/api\/groups\/recommended/, (r) => r.fulfill({ json: [] }));
+    await page.route(/\/api\/groups(\?|$)/, (r) => r.fulfill({ json: [{ group_id: "g_e2e", name: "Kidney cats (e2e)",
+      description: "Mocked group", joined: true, members: 4 }] }));
+    await page.route(/\/api\/groups\/g_e2e\/messages/, async (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: [...ms].reverse() });          // the API sends newest first
+      posts++;
+      if (failNext) { failNext = false; return r.fulfill({ status: 503, json: { detail: "Posting is paused." } }); }
+      await new Promise((ok) => setTimeout(ok, 400));
+      const m = { id: 200 + posts, author_id: myId, author: me.user.display_name, body: JSON.parse(r.request().postData()).body,
+        created_at: at("2026-12-15T19:59:00Z") };
+      ms.push(m);
+      return r.fulfill({ json: m });
+    });
+    await page.route(/\/api\/groups\/messages\/\d+\/report/, (r) => {
+      reports++;
+      const id = Number(r.request().url().match(/messages\/(\d+)\/report/)[1]);
+      ms.splice(ms.findIndex((m) => m.id === id), 1);
+      return r.fulfill({ json: { ok: true } });
+    });
+
+    await openTab(page, "groups");
+    await page.locator('#gmine [data-open]').first().click();
+    const list = page.locator("#gmsgs");
+    await expect(list.locator(".gm")).toHaveCount(28);
+    // separators: the first message, more than five quiet minutes, a new day; none under each message
+    await expect(page.locator(".gstamp")).toHaveText(["Yesterday, 10:00 AM", "Yesterday, 10:20 AM", "9:00 AM"]);
+    await expect(list.locator(".when, .rep")).toHaveCount(0);
+    // Ann's two messages are one group: her name and avatar once
+    const ann = list.locator(".gm.other").filter({ hasText: "warming the fluids" });
+    await expect(ann.locator(".who")).toHaveText("Ann");
+    await expect(list.locator('.gm[data-gmid="102"] .who, .gm[data-gmid="102"] .av')).toHaveCount(0);
+    // ownership by user id: my message is on the right without my name; Ben, with my display name, is on the left
+    const mine = list.locator('.gm[data-gmid="103"]');
+    await expect(mine).toHaveClass(/\bmine\b/);
+    await expect(mine.locator(".who")).toHaveCount(0);
+    await expect(mine.locator("[data-menu]")).toHaveCount(0);                     // nothing to report on your own message
+    await expect(list.locator('.gm[data-gmid="104"]')).toHaveClass(/\bother\b/);
+    await expect(list.locator('.gm[data-gmid="104"] .who')).toHaveText(me.user.display_name);
+    await expect(mine.locator(".gbubble")).toContainText("She drinks more after.");
+    await expect(mine.locator(".gbubble .vh")).toContainText("You, Monday, December 14, 2026 at 10:20 AM");   // for screen readers
+    const boxOf = async (sel) => list.locator(sel).boundingBox();
+    const lb = await list.boundingBox(), mb = await boxOf('.gm[data-gmid="103"] .gbubble'), ob = await boxOf('.gm[data-gmid="101"] .gbubble');
+    await mine.scrollIntoViewIfNeeded();
+    expect(mb.x + mb.width).toBeGreaterThan(lb.x + lb.width - 70);               // right edge
+    expect(ob.x).toBeLessThan(lb.x + 70);                                         // left edge
+    expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+    // opened at the latest message; the header and the composer stay in view
+    await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    await expect(page.locator(".gchat-head")).toBeInViewport();
+    await expect(page.locator("#gmsg")).toBeInViewport();
+    expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    // reading older messages: a refresh with a new message keeps the place and offers the latest
+    await list.evaluate((el) => el.scrollTo({ top: 0 }));
+    await expect(page.locator("#glatest")).toBeVisible();
+    ms.push({ id: 150, author_id: "u_cara", author: "Cara", body: "Just arrived", created_at: at("2026-12-15T19:58:00Z") });
+    await page.fill("#gsearch", "kid");                                          // the lists reload, and the open discussion with them
+    await expect(list.locator('.gm[data-gmid="150"]')).toHaveCount(1);
+    expect(await list.evaluate((el) => el.scrollTop)).toBeLessThan(50);
+    await expect(page.locator("#glatest")).toHaveText("New messages");
+    await page.locator("#glatest").click();
+    await expect(page.locator("#glatest")).toBeHidden();
+    await expect(list.locator('.gm[data-gmid="150"]')).toBeInViewport();
+
+    // the composer: nothing to send yet; a failure keeps the text and says so; one click, one message
+    const send = page.locator("#gsend"), box = page.locator("#gmsg");
+    await expect(send).toBeDisabled();
+    await box.fill("   \n ");
+    await expect(send).toBeDisabled();
+    await box.fill("Thanks, everyone");
+    await expect(send).toBeEnabled();
+    await send.click();
+    await expect(page.locator("#gerr")).toContainText("Your message was not sent.");
+    await expect(page.locator("#gerr")).toContainText("Posting is paused.");
+    await expect(box).toHaveValue("Thanks, everyone");
+    const desktop = await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches);
+    if (desktop) {
+      await box.press("Shift+Enter");
+      await box.pressSequentially("See you");
+      await expect(box).toHaveValue("Thanks, everyone\nSee you");
+      await box.press("Enter");
+      await box.press("Enter");                                                   // a second Enter while sending
+    } else {
+      await box.press("Enter");                                                   // a phone keyboard's Enter is a new line
+      await box.pressSequentially("See you");
+      await expect(box).toHaveValue("Thanks, everyone\nSee you");
+      await send.click();
+      await send.click({ force: true }).catch(() => {});
+    }
+    await expect(box).toHaveValue("");
+    await expect(page.locator("#gerr")).toBeHidden();
+    expect(posts).toBe(2);
+    const sent = list.locator(".gm").last();
+    await expect(sent).toHaveClass(/\bmine\b/);
+    await expect(sent.locator(".gbubble")).toContainText("See you");
+    await expect(sent).toBeInViewport();
+
+    // report through the message menu: a confirmation first; Cancel sends nothing; Escape closes the menu
+    const target = list.locator('.gm[data-gmid="104"]');
+    await target.scrollIntoViewIfNeeded();
+    const more = target.locator("[data-menu]");
+    await expect(more).toHaveAttribute("aria-label", `Message actions for ${me.user.display_name}`);
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(target.locator("[data-rep]")).toBeVisible();
+    await expect(more).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(target.locator("[data-rep]")).toBeHidden();
+    await expect(more).toBeFocused();
+    await more.click();
+    await target.locator("[data-rep]").click();
+    await expect(page.locator("#confirmdlg")).toContainText("Report this message?");
+    await page.locator('#confirmdlg button[value="no"]').click();
+    expect(reports).toBe(0);
+    await more.click();
+    await target.locator("[data-rep]").click();
+    await page.locator('#confirmdlg button[value="yes"]').click();
+    await expect(list.locator('.gm[data-gmid="104"]')).toHaveCount(0);
+    expect(reports).toBe(1);
+  });
+});

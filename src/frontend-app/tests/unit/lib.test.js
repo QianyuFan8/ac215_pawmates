@@ -591,3 +591,42 @@ describe("pet form: diagnosed conditions and breed", () => {
     assert.equal(BP.matchOption(BP.BREED_CATALOG, "Tuxedo"), null);
   });
 });
+
+describe("group discussion: time separators and message groups", () => {
+  const tz = "America/New_York";
+  const now = new Date("2026-12-15T20:00:00Z");                       // Dec 15, 3:00 PM in New York
+  test("today, yesterday, earlier this year and earlier years, in the reader's time zone", () => {
+    assert.equal(BP.chatStamp("2026-12-15T15:35:00Z", now, tz), "10:35 AM");
+    assert.equal(BP.chatStamp("2026-12-14T15:35:00Z", now, tz), "Yesterday, 10:35 AM");
+    assert.equal(BP.chatStamp("2026-12-12T15:35:00Z", now, tz), "December 12, 10:35 AM");
+    assert.equal(BP.chatStamp("2025-12-12T15:35:00Z", now, tz), "December 12, 2025, 10:35 AM");
+    // 03:30 UTC on the 15th is still the 14th in New York, but already the 15th in Tokyo
+    assert.equal(BP.chatStamp("2026-12-15T03:30:00Z", now, tz), "Yesterday, 10:30 PM");
+    assert.equal(BP.chatStamp("2026-12-15T03:30:00Z", now, "Asia/Tokyo"), "Yesterday, 12:30 PM");
+    // yesterday across a year boundary
+    assert.equal(BP.chatStamp("2025-12-31T17:00:00Z", new Date("2026-01-01T17:00:00Z"), tz), "Yesterday, 12:00 PM");
+    assert.equal(BP.chatStamp("nope", now, tz), "");
+    assert.equal(BP.chatFullTime("2026-12-15T15:35:00Z", tz), "Tuesday, December 15, 2026 at 10:35 AM");
+  });
+
+  const msg = (id, author_id, author, created_at) => ({ id, author_id, author, body: `m${id}`, created_at });
+  const shape = (items) => items.map((x) => x.kind === "stamp" ? `[${x.label}]`
+    : `${x.m.id}${x.mine ? "me" : ""}${x.first ? "^" : ""}${x.last ? "$" : ""}`);
+  test("a separator before the first message, after five quiet minutes and on a new day", () => {
+    const ms = [msg(1, "u_a", "Ann", "2026-12-15T15:00:00Z"), msg(2, "u_a", "Ann", "2026-12-15T15:05:00Z"),   // exactly 5 min: same group
+      msg(3, "u_a", "Ann", "2026-12-15T15:10:01Z"),                                                             // just over 5 min
+      msg(4, "u_b", "Ben", "2026-12-15T15:11:00Z")];
+    assert.deepEqual(shape(BP.chatLayout(ms, "u_me", now, tz)), ["[10:00 AM]", "1^", "2$", "[10:10 AM]", "3^$", "4^$"]);
+    const days = [msg(1, "u_a", "Ann", "2026-12-15T04:58:00Z"), msg(2, "u_a", "Ann", "2026-12-15T05:01:00Z")];  // 11:58 PM, 12:01 AM
+    assert.deepEqual(shape(BP.chatLayout(days, "u_me", now, tz)), ["[Yesterday, 11:58 PM]", "1^$", "[12:01 AM]", "2^$"]);
+    assert.deepEqual(shape(BP.chatLayout(days, "u_me", now, "UTC")), ["[4:58 AM]", "1^", "2$"]);           // one day in UTC
+  });
+  test("ownership comes from the user id, not the display name", () => {
+    const ms = [msg(1, "u_me", "Rita", "2026-12-15T15:00:00Z"), msg(2, "u_other", "Rita", "2026-12-15T15:01:00Z"),
+      msg(3, null, "Rita", "2026-12-15T15:02:00Z"), msg(4, "u_me", "Rita R.", "2026-12-15T15:03:00Z"),
+      msg(5, "u_me", "Rita R.", "2026-12-15T15:03:30Z")];
+    assert.deepEqual(shape(BP.chatLayout(ms, "u_me", now, tz)), ["[10:00 AM]", "1me^$", "2^$", "3^$", "4me^", "5me$"]);
+    assert.ok(BP.chatLayout(ms, null, now, tz).every((x) => !x.mine));                // signed out: nothing is mine
+    assert.deepEqual(BP.chatLayout([], "u_me", now, tz), []);
+  });
+});
