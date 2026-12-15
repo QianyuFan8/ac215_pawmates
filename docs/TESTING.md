@@ -219,14 +219,22 @@ discovery and participation side by side, that Record updates the calendar after
 date filters records while the Saved records panel shows the full history at any width. The phone layout itself is also exercised by every other spec in the
 Pixel 7 project.
 
-[`src/frontend-app/e2e/landing.spec.js`](../src/frontend-app/e2e/landing.spec.js) measures the public sign-in page at
-1440x900, 1366x768, 1024x768, 768x1024 and 390x844, with the API and Google's script stubbed (a stand-in draws a
-button of the requested width). It checks that the sign-in methods form one aligned column with "or" between them,
-that the form comes before the artwork and its fields are on the first screen, and that nothing scrolls sideways.
-From 1024 px it also checks that the headline spans both columns in at most two lines and that the four features
-share one row at one height. At 1440x900 and 1366x768 it checks that the artwork and all four features fit the
-first screen. It also checks that Create an account still switches the form. Real Google sign-in is checked by hand
-in production.
+[`src/frontend-app/e2e/landing.spec.js`](../src/frontend-app/e2e/landing.spec.js) measures element positions on the
+public sign-in page at 1280x650, 1366x650, 1440x800, 1920x1080, 1024x768, 768x1024 and 390x844 browser viewports,
+with the API and Google's script stubbed (a stand-in draws the button at the size `renderButton` was asked for). It
+checks:
+
+* the sign-in controls form one column, with "or" between them;
+* Google's button is 40 px high, as wide as the email field up to Google's 400 px limit, and centred under it;
+* the form's fields are on the first screen, and nothing scrolls sideways;
+* from 1024 px, the headline and introduction sit above the card and no wider than it, the artwork starts level
+  with the headline in the right column, and the features form a 2 x 2 grid below it;
+* at the desktop sizes, the headline, card and all four features fit the viewport, and the two columns end within
+  40 px of each other;
+* below 1024 px, the form comes before the artwork;
+* Create an account still switches the form.
+
+Real Google sign-in is checked by hand in production.
 
 ### Group access and demo protection tests
 

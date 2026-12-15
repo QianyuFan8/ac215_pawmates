@@ -5,10 +5,12 @@
 import { expect, test } from "@playwright/test";
 
 const SIZES = [
-  // width, height, whether everything (headline, sign-in, artwork, all four features) should fit the first screen
-  [1440, 900, true],
-  [1366, 768, true],
-  [1024, 768, false],
+  // browser viewport width, height, whether the headline, sign-in card and all four features fit the first screen
+  [1280, 650, true],
+  [1366, 650, true],
+  [1440, 800, true],
+  [1920, 1080, true],
+  [1024, 768, true],
   [768, 1024, false],
   [390, 844, false],
 ];
@@ -32,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 const box = (page, sel) => page.locator(sel).first().boundingBox();
 
 for (const [w, h, fits] of SIZES) {
-  test(`${w}x${h}: sign-in is one column, before the artwork, and nothing scrolls sideways`, async ({ page }) => {
+  test(`${w}x${h}: element positions of the sign-in page`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
     await expect(page.locator("#login")).toBeVisible();
@@ -49,9 +51,10 @@ for (const [w, h, fits] of SIZES) {
     expect(Math.abs(google.x - email.x)).toBeLessThan(2);
     await expect(page.locator(".ordiv")).toHaveText("or");
 
-    // the sign-in form comes before the artwork, and its fields are on the first screen
+    // the artwork never comes before the sign-in form (beside it from 1024 px, below it on smaller screens),
+    // and the form's fields are on the first screen
     const hero = await box(page, "#login .hero");
-    expect(hero.y + 1).toBeGreaterThan((await box(page, ".login-card")).y);
+    if (w < 1024) expect(hero.y).toBeGreaterThan((await box(page, ".login-card")).y);
     expect(pass.y + pass.height).toBeLessThanOrEqual(h);
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
@@ -59,23 +62,43 @@ for (const [w, h, fits] of SIZES) {
     await expect(page.locator('#login .legal a[href="privacy.html"]')).toBeVisible();
     await expect(page.locator('#login .legal a[href="terms.html"]')).toBeVisible();
 
+    // Google's button (the stand-in draws exactly what renderButton was asked for): 40 px high, as wide as its
+    // container allows up to Google's 400 px limit, and centred under the email field (the same width as it, up to 400 px)
+    const gsi = await box(page, ".fake-gsi");
+    const gbtnWidth = await page.locator("#gbtn").evaluate((el) => el.clientWidth);
+    expect(gsi.height).toBe(40);
+    expect(Math.abs(gsi.width - Math.min(400, gbtnWidth))).toBeLessThanOrEqual(1);
+    expect(Math.abs(gsi.x + gsi.width / 2 - (email.x + email.width / 2))).toBeLessThan(2);   // centred under the field
+    expect(Math.abs(gsi.width - Math.min(400, email.width))).toBeLessThanOrEqual(1);            // full width up to 400 px
+
+    const card = await box(page, ".login-card");
+    const feats = await page.locator(".lfeatures li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
     if (w >= 1024) {
-      // desktop: the headline spans both columns in at most two lines; the card sits beside the artwork
-      const h1 = page.locator(".lhead h1");
-      const lines = await h1.evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
-      expect(lines).toBeLessThanOrEqual(2);
-      const card = await box(page, ".login-card");
+      // left column: the headline and introduction sit directly above the card, no wider than it
+      for (const sel of [".lhead h1", ".lsub"]) {
+        const t = await box(page, sel);
+        expect(Math.abs(t.x - card.x)).toBeLessThan(2);
+        expect(t.width).toBeLessThanOrEqual(card.width + 1);
+        expect(t.y + t.height).toBeLessThanOrEqual(card.y);
+      }
+      // right column: the artwork starts level with the headline, then the features in a 2 x 2 grid below it
+      const h1 = await box(page, ".lhead h1");
       expect(hero.x).toBeGreaterThan(card.x + card.width);
-      expect((await box(page, ".lhead h1")).width).toBeGreaterThan(card.width + hero.width);
-      // the four features share one row, at one height
-      const feats = await page.locator(".lfeatures li").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
-      expect(new Set(feats.map((f) => Math.round(f.top))).size).toBe(1);
-      expect(new Set(feats.map((f) => Math.round(f.height))).size).toBe(1);
+      expect(Math.abs(hero.y - h1.y)).toBeLessThan(8);
+      expect(new Set(feats.map((f) => Math.round(f.top))).size).toBe(2);
+      expect(new Set(feats.map((f) => Math.round(f.left))).size).toBe(2);
+      for (const f of feats) {
+        expect(f.left).toBeGreaterThan(card.x + card.width);
+        expect(f.top).toBeGreaterThanOrEqual(hero.y + hero.height);
+      }
     }
     if (fits) {
-      const last = await box(page, ".lfeatures li:last-child");
-      expect(last.y + last.height).toBeLessThanOrEqual(h);
-      expect(hero.y + hero.height).toBeLessThanOrEqual(h);
+      const lastFeature = Math.max(...feats.map((f) => f.bottom));
+      expect((await box(page, ".lhead h1")).y).toBeGreaterThanOrEqual(0);
+      expect(card.y + card.height).toBeLessThanOrEqual(h);
+      expect(lastFeature).toBeLessThanOrEqual(h);
+      // the two columns end close together
+      expect(Math.abs(lastFeature - (card.y + card.height))).toBeLessThanOrEqual(40);
     }
   });
 }

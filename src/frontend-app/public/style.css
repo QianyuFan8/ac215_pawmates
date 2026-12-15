@@ -677,6 +677,7 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
    drops to 0 here, which by itself releases every rule that left room for it (app padding, sheet insets, the Ask
    screen's height, the composer's dock). Elements that only make sense on wide screens are hidden on phones. */
 .navbrand, .navsettings, .wide-only { display:none; }
+.lcol, .rcol { display:contents; }   /* the sign-in page's desktop columns; below 1024 px the elements stack in order */
 
 @media (min-width:768px) {
   /* no tab bar along the bottom: the discussion takes the screen's height, less a margin */
@@ -810,27 +811,38 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   #gchat.hidden + .gchat-empty.wide-only { display:flex; flex-direction:column; align-items:center; gap:8px; padding:24px 20px; }
   .gchat-empty svg { width:30px; height:30px; color:var(--primary); }
 
-  /* Desktop sign-in: the headline across the full width, then the sign-in card beside the artwork, then the
-     four features in one row - all on the first screen at 1366 x 768 and up. */
-  body.signedout .app { padding-top:0; padding-bottom:16px; }
-  body.signedout .app::before { content:""; position:absolute; left:0; right:0; top:0; height:56px; z-index:-1;
+  /* Desktop sign-in, two columns: the headline, introduction and sign-in card on the left; the artwork and the
+     four features (2 x 2) on the right, starting level with the headline. Spacing and the artwork's height follow
+     the viewport height, so all of it fits a 1280 x 650 browser window; shorter windows scroll normally. */
+  body.signedout .app { padding-top:0; padding-bottom:10px; }
+  body.signedout .app::before { content:""; position:absolute; left:0; right:0; top:0; height:var(--lbar); z-index:-1;
     background:var(--card); border-bottom:1px solid var(--line); }
-  #login { max-width:1180px; display:grid; grid-template-columns:minmax(340px, 400px) minmax(0, 1fr); column-gap:48px;
-    grid-template-areas:"head head" "signin hero" "feat feat" "legal legal"; align-items:start; }
-  .lhead { grid-area:head; margin:0 0 20px; }
-  .lbrand { display:flex; align-items:center; min-height:56px; margin:0 0 18px; font-size:22px; }
-  .lhead h1 { font-size:clamp(34px, 3vw, 42px); line-height:1.15; margin:0 0 8px; }
-  .lsub { font-size:17px; max-width:none; }
-  #login .login-card { grid-area:signin; margin:0; padding:22px 24px; }
-  #login .login-card h2 { font-size:22px; }
-  #login .hero { grid-area:hero; align-self:center; justify-self:center; max-width:620px; margin:0; }
-  .lfeatures { grid-area:feat; grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:24px; }
-  /* icon and title on one line, the sentence under both: two short lines instead of four narrow ones */
-  .lfeatures li { display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:10px; row-gap:6px; align-items:center; align-content:start; }
+  #login { --lbar:52px; --lgap:clamp(8px, 1.8vh, 18px); max-width:1180px; display:grid;
+    grid-template-columns:minmax(360px, 440px) minmax(0, 1fr); column-gap:clamp(32px, 4vw, 56px);
+    grid-template-areas:"left right" "legal legal"; align-items:stretch; }
+  .lcol { grid-area:left; display:flex; flex-direction:column; min-width:0; }
+  .rcol { grid-area:right; display:flex; flex-direction:column; justify-content:space-between; gap:var(--lgap);
+    min-width:0; padding-top:calc(var(--lbar) + var(--lgap)); }
+  .lhead { margin:0 0 var(--lgap); }
+  .lbrand { display:flex; align-items:center; min-height:var(--lbar); margin:0 0 var(--lgap); font-size:22px; }
+  .lhead h1 { font-size:clamp(28px, 2.4vw, 34px); line-height:1.18; margin:0 0 6px; }
+  .lsub { font-size:16px; max-width:none; }
+  #login .login-card { margin:0; padding:clamp(14px, 2.4vh, 22px) 22px; }
+  #login .login-card h2 { font-size:21px; margin:0 0 2px; }
+  #login .login-methods { margin-top:8px; gap:clamp(8px, 1.4vh, 14px); }
+  #login .login-card label.field { margin-top:4px; }
+  #login .passwordform .row { margin-top:10px; }
+  /* the artwork is as tall as the window allows (16:9, 200-340 px, so the columns end level), centred above the features */
+  #login .hero { align-self:center; width:min(100%, calc(clamp(200px, 100dvh - 400px, 340px) * 16 / 9)); margin:0; }
+  .lfeatures { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin:0; }
+  .lfeatures li { padding:10px 12px; }
+  /* icon and title on one line, the sentence under both */
+  .lfeatures li { display:grid; grid-template-columns:auto minmax(0, 1fr); column-gap:10px; row-gap:4px; align-items:center; align-content:start; }
   .lfeatures li > div { display:contents; }
   .lfeatures b { margin:0; }
   .lfeatures li > div > span { grid-column:1 / -1; }
-  #login .legal { grid-area:legal; margin:14px 0 0; padding-top:0; }
+  .lfi svg { width:30px; height:30px; padding:7px; }
+  #login .legal { grid-area:legal; margin:10px 0 0; padding-top:0; }
 }
 /* tablets: the artwork below the sign-in card, at a moderate size */
 @media (min-width:768px) and (max-width:1023.98px) { #login .hero { max-width:440px; margin-left:auto; margin-right:auto; } }
