@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from .. import conditions, config, llm, obs, photos, report, storage
+from .. import conditions, config, demo, llm, obs, photos, report, storage
 from ..access import PetAccess, active, current_user, pet_role
 from ..db import J, q, tx
 
@@ -32,6 +32,7 @@ def me(user: dict = Me):
                  FROM pet_caregivers c JOIN pets p USING (pet_id)
                  WHERE c.user_id=%s AND {active('c')}
                  ORDER BY (c.role = 'owner') DESC, p.name""", (user["user_id"],))
+    pets = demo.scoped_pets(user, pets)
     # what this deployment can actually do, so the UI offers only what works
     caps = {"voice": config.STT_BACKEND != "none", "llm": llm.available()}
     return {"user": user, "pets": pets, "capabilities": caps, "auth_mode": config.AUTH_MODE,
@@ -40,18 +41,12 @@ def me(user: dict = Me):
 
 @router.get("/demo/users", tags=["profile"])
 def demo_users():
-    """The identities the demo user switcher offers. AUTH_MODE=demo: every real (non-persona) user;
-    google with DEMO_LOGIN: only the seeded demo users (is_demo) - never a signed-up person. Public: the
-    sign-in page lists them."""
-    if config.AUTH_MODE == "demo":
-        who = "NOT u.is_persona"
-    elif config.DEMO_LOGIN:
-        who = "u.is_demo AND NOT u.is_persona"
-    else:
+    """The local development caregiver switcher."""
+    if config.AUTH_MODE != "demo":
         raise HTTPException(404)
     return q(f"""SELECT u.user_id, u.display_name,
                         (SELECT count(*) FROM pet_caregivers c WHERE c.user_id=u.user_id AND {active('c')}) AS pets
-                 FROM users u WHERE {who} ORDER BY u.display_name""")
+                 FROM users u WHERE NOT u.is_persona AND u.user_id<>%s ORDER BY u.display_name""", (demo.LEGACY_USER_ID,))
 
 
 # ---------------- pets ----------------
@@ -126,6 +121,8 @@ class PetPatch(BaseModel):
 @router.post("/pets", tags=["pets"], status_code=201)
 def create_pet(body: PetIn, user: dict = Me):
     """Any user can add a pet; they become its owner."""
+    if demo.is_shared(user):
+        raise HTTPException(403, "Shared demo accounts can only use seeded cases.")
     conds = _condition_list(body.condition_codes)
     plan = _care_plan(body.care_plan)
     pid = "p_" + uuid.uuid4().hex[:10]
@@ -195,11 +192,12 @@ def clear_pet_photo(acc: PetAccess = editor):
 
 # ---------------- caregivers ----------------
 def _caregivers(pet_id: str) -> list[dict]:
-    return q("""SELECT c.user_id, u.display_name, c.role, c.relation, c.valid_until, c.created_at,
+    rows = q("""SELECT c.user_id, u.display_name, c.role, c.relation, c.valid_until, c.created_at,
                         (c.valid_until IS NOT NULL AND c.valid_until <= now()) AS expired
                  FROM pet_caregivers c JOIN users u USING (user_id)
                  WHERE c.pet_id=%s AND c.status='active'
                  ORDER BY (c.role='owner') DESC, (c.role='editor') DESC, u.display_name""", (pet_id,))
+    return [{**row, "shared_demo": row["user_id"] in demo.USER_IDS} for row in rows]
 
 
 @router.get("/pets/{pet_id}/caregivers", tags=["caregivers"])
@@ -215,6 +213,8 @@ class CaregiverPatch(BaseModel):
 
 @router.patch("/pets/{pet_id}/caregivers/{user_id}", tags=["caregivers"])
 def update_caregiver(user_id: str, body: CaregiverPatch, acc: PetAccess = owner):
+    if demo.is_shared(acc.user) and user_id in demo.USER_IDS:
+        raise HTTPException(403, "Shared demo accounts cannot change a shared caregiver's access.")
     cur = q("SELECT role FROM pet_caregivers WHERE pet_id=%s AND user_id=%s AND status='active'",
             (acc.pet_id, user_id), one=True)
     if not cur:
@@ -239,6 +239,8 @@ def update_caregiver(user_id: str, body: CaregiverPatch, acc: PetAccess = owner)
 @router.delete("/pets/{pet_id}/caregivers/{user_id}", tags=["caregivers"])
 def remove_caregiver(user_id: str, acc: PetAccess = viewer):
     """The owner removes a caregiver; any caregiver but the owner can remove themself (leave)."""
+    if demo.is_shared(acc.user) and user_id in demo.USER_IDS:
+        raise HTTPException(403, "Shared demo accounts cannot remove shared caregivers.")
     if user_id != acc.user_id and acc.role != "owner":
         raise HTTPException(403, "only the owner can remove other caregivers")
     cur = q("SELECT role FROM pet_caregivers WHERE pet_id=%s AND user_id=%s AND status='active'",
@@ -311,6 +313,8 @@ class AcceptIn(BaseModel):
 
 @router.post("/invites/accept", tags=["caregivers"])
 def accept_invite(body: AcceptIn, user: dict = Me):
+    if demo.is_shared(user):
+        raise HTTPException(403, "Shared demo accounts cannot join other pets.")
     with tx() as c:
         inv = c.execute("""SELECT * FROM pet_invites WHERE code_sha256=%s AND accepted_by IS NULL AND NOT revoked
                            AND expires_at > now() FOR UPDATE""", (_sha(body.code),)).fetchone()
@@ -347,6 +351,13 @@ def make_report(body: ReportIn, acc: PetAccess = editor):
     r = report.build(acc.pet_id, body.start, body.end)
     obs.event("report", latency_ms=int((time.time() - t0) * 1000), days=(body.end - body.start).days + 1)
     return r
+
+
+@router.get("/pets/{pet_id}/reports", tags=["report"])
+def saved_reports(acc: PetAccess = viewer):
+    return q("""SELECT report_id, period_start, period_end FROM reports
+                WHERE pet_id=%s AND pdf_key IS NOT NULL ORDER BY period_end DESC, created_at DESC LIMIT 20""",
+             (acc.pet_id,))
 
 
 @router.get("/pets/{pet_id}/reports/{report_id}.pdf", tags=["report"])

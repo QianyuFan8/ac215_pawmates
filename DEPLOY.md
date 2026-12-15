@@ -88,9 +88,8 @@ database password is not reset. Check in the console: **SQL** shows `betterpaws-
 
 The web app has two identity modes (`AUTH_MODE`, see `src/api-service/app/signin.py`):
 
-* `demo`: anyone picks who they are with the user switcher. No setup.
-* `google`: people sign in with their Google account. The sign-in page also offers "try the demo as Rita /
-  Dan / ...", the seeded caregivers, unless `DEMO_LOGIN=0`.
+* `demo`: local development uses the caregiver switcher.
+* `google`: visitors use Google or the username and password form. The [three shared demo accounts](README.md#sign-in-and-choose-a-pet) use the same form and are enabled by `DEMO_LOGIN=1`.
 
 `deploy_cloudrun.sh` uses `google` as soon as it knows the OAuth client id. Creating one needs a project
 owner or editor, in the console under **Google Auth Platform** (APIs & Services → OAuth consent screen):
@@ -150,13 +149,9 @@ pending questions and reports and replays the case (the user, groups and Ask his
 ```bash
 bash src/deployment/deploy_cloudrun.sh urls
 API=$(gcloud run services describe bp-api --region us-central1 --format='value(status.url)')
-curl -s $API/health
-# with sign-in on (AUTH_MODE=google), sign in as the demo owner first; in demo mode this is a harmless 404
-curl -s -c /tmp/bp.jar -X POST $API/api/auth/demo -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'
-curl -s -b /tmp/bp.jar -X POST $API/api/ask -H 'Content-Type: application/json' \
-  -d '{"question":"How much water should a cat with kidney disease drink?"}'
-curl -s -b /tmp/bp.jar -X POST $API/api/pets/p_mimi/observations/text -H 'Content-Type: application/json' \
-  -d '{"text":"Mimi vomited once this morning around 8am"}'
+curl -fsS "$API/health"
+# With AUTH_MODE=google, supply BETTERPAWS_DEMO_PASSWORD to include username/password and authenticated checks.
+bash src/deployment/deploy_cloudrun.sh smoke
 ```
 
 Expected:
@@ -165,7 +160,6 @@ Expected:
 |---|---|
 | `/health` | `{"ok":true,"llm":"configured"}`. `rule-based fallback` means Gemini is not configured |
 | `/api/ask` | an answer with `[1]`, `[2]` citations and `sources` (api → rag → chromadb → Gemini) |
-| `/api/pets/p_mimi/observations/text` | the agent's decision for the new note (new event / duplicate / clarify ...) |
 
 Interactive API docs: `$API/docs`. The web app is the `bp-frontend` URL; it works on a phone too.
 

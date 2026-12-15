@@ -17,7 +17,7 @@ from fastapi.responses import Response
 from PIL import Image
 from pydantic import BaseModel
 
-from .. import conditions, config, db, llm, newsfeed, obs
+from .. import conditions, config, db, demo, llm, newsfeed, obs
 from ..access import active, check, current_user
 from ..auth import id_token_headers
 from ..db import J, q
@@ -135,8 +135,9 @@ def user_tags(user: dict, pets: list[dict]) -> set[str]:
 def recommended(k: int = 3, user: dict = Me):
     """Rule-based: Jaccard overlap between group tags and the tags of the user and all pets they care for;
     a group for one species is offered only if one of those pets is that species."""
-    pets = q(f"""SELECT p.species, p.conditions, p.birth_date FROM pet_caregivers c JOIN pets p USING (pet_id)
+    pets = q(f"""SELECT p.pet_id, p.species, p.conditions, p.birth_date FROM pet_caregivers c JOIN pets p USING (pet_id)
                  WHERE c.user_id=%s AND {active('c')}""", (user["user_id"],))
+    pets = demo.scoped_pets(user, pets)
     tags = user_tags(user, pets)
     species = sorted({p["species"] for p in pets})
     rows = q(f"""SELECT g.*, {JOINED} FROM groups g WHERE g.species IS NULL OR g.species = ANY(%s)""",

@@ -3,6 +3,7 @@ Skipped unless TEST_DATABASE_URL is set; the database is WIPED (see conftest.py)
 
     TEST_DATABASE_URL=postgresql://betterpaws:betterpaws@localhost:5432/bp_test uv run pytest tests/integration -v
 """
+import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -71,28 +72,105 @@ def test_the_demo_header_and_cookie_no_longer_choose_who_you_are(site):
     assert b.get(f"/api/pets/{site.mimi}").status_code == 401
 
 
-def test_demo_sign_in_reaches_the_seeded_households_but_never_a_real_account(site):
+def test_google_user_can_optionally_add_password_to_existing_account(site):
     b = site.browser()
-    assert b.post("/api/auth/demo", json={"user_id": "u_rita"}).status_code == 200
-    assert [p["name"] for p in b.get("/api/me").json()["pets"]] == ["Mimi"]
-    real = site.q("SELECT user_id FROM user_identities WHERE subject='g-alex'", one=True)["user_id"]
-    assert site.browser().post("/api/auth/demo", json={"user_id": real}).status_code == 404
-    assert site.browser().post("/api/auth/demo", json={"user_id": "u_sam"}).status_code == 404     # not a demo user
-    listed = {u["user_id"] for u in site.browser().get("/api/demo/users").json()}
-    assert listed == {"u_rita", "u_dan"}
+    uid = site.google(b, "g-link", "link@example.com")
+    assert b.get("/api/auth/password").json() == {"username": None, "can_add": True}
+    pet = b.post("/api/pets", json={"name": "Coal"}).json()["pet_id"]
+    credentials = {"username": "Linked_User", "password": "violet leaves at midnight"}
+    assert b.put("/api/auth/password", json=credentials).status_code == 201
+    assert b.get("/api/auth/password").json()["username"] == "linked_user"
+    assert b.put("/api/auth/password", json={**credentials, "username": "different"}).status_code == 409
+    assert site.google(site.browser(), "g-link", "changed@example.com") == uid
+
+    second = site.browser()
+    assert second.post("/api/auth/password", json=credentials).json() == {"user_id": uid}
+    assert second.get("/api/me").json()["pets"][0]["pet_id"] == pet
+
+
+def test_password_registration_and_retries(site, monkeypatch):
+    from app import passwords
+
+    monkeypatch.setattr(passwords, "_max_failures", 2)
+    b = site.browser()
+    credentials = {"username": "New_User", "password": "waves over the shore"}
+    created = b.post("/api/auth/register", json=credentials)
+    assert created.status_code == 201
+    assert b.get("/api/me").json()["user"]["user_id"] == created.json()["user_id"]
+    assert b.get("/api/me").json()["pets"] == []
+    assert b.post("/api/auth/register", json={**credentials, "username": "new_user"}).status_code == 409
+    assert site.q("SELECT count(*) AS n FROM users WHERE display_name='new_user'", one=True)["n"] == 1
+
+    b.post("/api/auth/logout")
+    wrong = {**credentials, "password": "wrong password"}
+    assert b.post("/api/auth/password", json=wrong).status_code == 401
+    assert b.post("/api/auth/password", json=wrong).status_code == 401
+    assert b.post("/api/auth/password", json=credentials).status_code == 429
+    site.q("UPDATE password_credentials SET attempt_until=now() WHERE username='new_user'")
+    assert b.post("/api/auth/password", json=credentials).json() == created.json()
+
+
+def test_demo_passwords_preserve_the_three_seeded_roles(site, tmp_path, monkeypatch):
+    from app import config, demo, passwords, signin
+
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    case = tmp_path / "observations" / "case11"
+    case.mkdir(parents=True)
+    (case / "pet_profile.json").write_text(json.dumps({
+        "pet": {"pet_id": site.mimi},
+        "user": {"user_id": "u_rita"},
+        "caregivers": [{"user_id": user_id} for user_id in demo.USER_IDS],
+    }))
+    site.q("INSERT INTO users(user_id, display_name, is_demo) VALUES ('u_mia', 'Mia', TRUE)")
+    site.q("""INSERT INTO pet_caregivers(pet_id, user_id, role)
+              VALUES (%s, 'u_dan', 'editor'), (%s, 'u_mia', 'viewer')""", (site.mimi, site.mimi))
+    site.q("INSERT INTO pets(pet_id, owner_id, name) VALUES ('p_unlisted', 'u_rita', 'Unlisted')")
+    site.q("INSERT INTO pet_caregivers(pet_id, user_id, role) VALUES ('p_unlisted', 'u_rita', 'owner')")
+    password = "the demo password for this test"
+    credentials = {username: passwords.hash_new(password) for username in demo.ACCOUNTS}
+    assert demo.provision(credentials) == dict.fromkeys(demo.ACCOUNTS, [site.mimi])
+    anonymous = site.browser()
+    assert anonymous.get(f"/api/pets/{site.mimi}").status_code == 401
+    assert anonymous.post("/api/auth/demo", json={"user_id": "u_rita"}).status_code == 404
+    anonymous.cookies.set(signin.COOKIE, signin.sign("u_rita"))
+    assert anonymous.get("/api/me").status_code == 401
+    assert anonymous.post("/api/auth/password", json={"username": "demo_rita", "password": "bad password"}).status_code == 401
+
+    for (username, user_id), role in zip(demo.ACCOUNTS.items(), ("owner", "editor", "viewer"), strict=True):
+        b = site.browser()
+        body = {"username": username, "password": password}
+        r = b.post("/api/auth/password", json=body)
+        assert r.status_code == 200 and r.json()["user_id"] == user_id
+        assert [(p["pet_id"], p["role"]) for p in b.get("/api/me").json()["pets"]] == [(site.mimi, role)]
+        assert b.get(f"/api/pets/{site.mimi}/reports").status_code == 200
+        assert b.get("/api/pets/p_unlisted").status_code == 404
+        assert b.patch(f"/api/pets/{site.mimi}", json={"name": "Mimi"}).status_code == (200 if role == "owner" else 403)
+        # The editor-only route validates the observation after checking authorization.
+        r = b.post(f"/api/pets/{site.mimi}/observations/text", json={})
+        assert r.status_code == (403 if role == "viewer" else 422)
+        assert b.delete(f"/api/pets/{site.mimi}/caregivers/u_mia").status_code == 403
+        assert b.post("/api/pets", json={"name": "Private pet"}).status_code == 403
+        assert b.post("/api/invites/accept", json={"code": "ABC123"}).status_code == 403
+        assert b.put("/api/auth/password", json={"username": "renamed", "password": password}).status_code == 403
+        assert anonymous.post("/api/auth/register", json=body).status_code == 409
+
+    monkeypatch.setattr(config, "DEMO_LOGIN", False)
+    assert b.get("/api/me").status_code == 401
+    assert anonymous.post("/api/auth/password", json=body).status_code == 401
 
 
 def test_a_real_account_joins_a_pet_with_the_owners_code(site):
-    rita = site.browser()
-    rita.post("/api/auth/demo", json={"user_id": "u_rita"})
-    code = rita.post(f"/api/pets/{site.mimi}/invites", json={"role": "editor", "relation": "partner"}).json()["code"]
+    owner = site.browser()
+    site.google(owner, "g-owner", "owner@example.com")
+    pet = owner.post("/api/pets", json={"name": "Teddy"}).json()["pet_id"]
+    code = owner.post(f"/api/pets/{pet}/invites", json={"role": "editor", "relation": "partner"}).json()["code"]
     alex = site.browser()
-    site.google(alex, "g-alex", "alex@example.com")
-    assert alex.get(f"/api/pets/{site.mimi}").status_code == 404                                  # not yet
+    site.google(alex, "g-friend", "friend@example.com")
+    assert alex.get(f"/api/pets/{pet}").status_code == 404
     assert alex.post("/api/invites/accept", json={"code": code}).status_code == 200
-    assert [(p["name"], p["role"]) for p in alex.get("/api/me").json()["pets"]] == [("Mimi", "editor")]
-    names = {c["display_name"] for c in rita.get(f"/api/pets/{site.mimi}").json()["caregivers"]}
-    assert names == {"Rita", "Alex"}
+    assert [(p["name"], p["role"]) for p in alex.get("/api/me").json()["pets"]] == [("Teddy", "editor")]
+    names = {c["display_name"] for c in owner.get(f"/api/pets/{pet}").json()["caregivers"]}
+    assert names == {"Owner", "Friend"}
 
 
 def test_sign_out_ends_the_session(site):

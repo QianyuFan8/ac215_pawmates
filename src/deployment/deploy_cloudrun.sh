@@ -250,26 +250,35 @@ smoke() {
   local A; A=$(url bp-api)
   local fails=0
   say "smoke test against $A"
-  local jar; jar=$(mktemp)
+  local jar body; jar=$(mktemp); body=$(mktemp)
   check "GET  /health            " 200 --max-time 60 "$A/health"                || fails=$((fails+1))
   check "GET  /health/ready      " 200 --max-time 90 "$A/health/ready"          || fails=$((fails+1))
   check "GET  /api/auth/config   " 200 --max-time 60 "$A/api/auth/config"       || fails=$((fails+1))
   # With AUTH_MODE=google an unauthenticated /api/me is *supposed* to be 401, so asserting 200 on it would
-  # fail a healthy deployment. Assert the 401, then sign in as a demo caregiver and assert the 200.
+  # fail a healthy deployment. Check password sign-in when the demo credential is available.
   if [ "$AUTH_MODE" = google ]; then
     check "GET  /api/me (no auth)  " 401 --max-time 60 "$A/api/me"              || fails=$((fails+1))
-    check "POST /api/auth/demo     " 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/demo" \
+    check "POST /api/auth/demo     " 404 --max-time 60 -X POST "$A/api/auth/demo" \
           -H 'Content-Type: application/json' -d '{"user_id":"u_rita"}'          || fails=$((fails+1))
+    if [ -z "${BETTERPAWS_DEMO_PASSWORD:-}" ]; then
+      say "Authenticated smoke checks skipped (BETTERPAWS_DEMO_PASSWORD is unset)"
+    else
+      python3 -c 'import json, os; print(json.dumps({"username": "demo_rita", "password": os.environ["BETTERPAWS_DEMO_PASSWORD"]}))' >"$body"
+      check "POST /api/auth/password" 200 --max-time 60 -c "$jar" -X POST "$A/api/auth/password" \
+            -H 'Content-Type: application/json' --data-binary "@$body"         || fails=$((fails+1))
+    fi
+  else
+    check "GET  /api/demo/users    " 200 --max-time 60 "$A/api/demo/users"      || fails=$((fails+1))
   fi
-  check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"      || fails=$((fails+1))
-  check "GET  /api/conditions    " 200 --max-time 60 -b "$jar" "$A/api/conditions" || fails=$((fails+1))
-  check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups"  || fails=$((fails+1))
-  check "GET  /api/demo/users    " 200 --max-time 60 "$A/api/demo/users"        || fails=$((fails+1))
-  # /api/ask needs the session too: it was open before sign-in landed, and is not any more
-  check "POST /api/ask           " 200 --max-time 120 -b "$jar" -X POST "$A/api/ask" \
-        -H 'Content-Type: application/json' \
-        -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
-  rm -f "$jar"
+  if [ "$AUTH_MODE" != google ] || [ -n "${BETTERPAWS_DEMO_PASSWORD:-}" ]; then
+    check "GET  /api/me            " 200 --max-time 60 -b "$jar" "$A/api/me"    || fails=$((fails+1))
+    check "GET  /api/conditions    " 200 --max-time 60 -b "$jar" "$A/api/conditions" || fails=$((fails+1))
+    check "GET  /api/groups        " 200 --max-time 60 -b "$jar" "$A/api/groups" || fails=$((fails+1))
+    check "POST /api/ask           " 200 --max-time 120 -b "$jar" -X POST "$A/api/ask" \
+          -H 'Content-Type: application/json' \
+          -d '{"question":"How much water should a cat with kidney disease drink?"}' || fails=$((fails+1))
+  fi
+  rm -f "$jar" "$body"
   if [ "$fails" -gt 0 ]; then
     say "SMOKE TEST FAILED: $fails check(s) did not pass"
     return 1
