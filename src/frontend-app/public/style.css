@@ -520,7 +520,8 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 .gm:hover .menu .iconbtn, .gm .menu:focus-within .iconbtn, .gm .menu .iconbtn[aria-expanded="true"] { opacity:1; }
 @media (hover:none) { .gm .menu .iconbtn { opacity:.5; } }
 .gm .menu .pop { top:34px; }
-.gm .menu .pop.up { top:auto; bottom:34px; }
+/* placed by placeChatMenu() from the button's position: fixed, so the scrolling message list cannot clip it */
+.gm .menu .pop.floating { position:fixed; right:auto; bottom:auto; z-index:30; }
 .glatest { position:absolute; right:14px; bottom:12px; min-height:34px; padding:0 12px 0 8px; border-radius:999px; font-size:13px;
   display:inline-flex; align-items:center; gap:4px; box-shadow:0 4px 14px rgb(40 50 40 / .18); }
 .glatest svg { width:16px; height:16px; }
@@ -553,11 +554,11 @@ blockquote { margin:10px 0; padding:10px 14px; border-left:3px solid var(--prima
 .newssect > .sect { display:flex; align-items:center; gap:6px; margin-top:0; }
 .newsgrid { display:grid; grid-template-columns:minmax(0, 1fr); gap:12px; }
 .newsgrid > .card { margin:0; }
-/* important updates: a warm panel, one to three balanced columns */
-.newssect.imp { padding:12px; border:1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius:var(--r-card);
-  background:color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); }
+/* important updates: the same columns as the other news; each important card carries the warm highlight, so one
+   article takes one column instead of a full-width panel */
 .newssect.imp > .sect svg { width:18px; height:18px; color:var(--accent); }
-.newssect.imp .news { border-color:color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.newssect.imp .news { border-color:color-mix(in srgb, var(--accent) 45%, var(--line));
+  background:color-mix(in srgb, var(--accent-soft) 55%, var(--card)); box-shadow:inset 4px 0 0 var(--accent), var(--shadow); }
 
 /* the card: icon + headline, tags, then publisher/date and the source link pinned to the bottom */
 .news { display:flex; flex-direction:column; gap:10px; padding:14px; height:100%; }
@@ -748,10 +749,6 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
   .subbar .seg { flex:0 1 360px; }
   .subbar .ziprow { flex:0 1 380px; margin-top:0; }
   .newsgrid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; }
-  .newssect.imp { padding:14px 16px 16px; }
-  .newssect.imp.n1 .newsgrid { grid-template-columns:minmax(0, 1fr); }
-  .newssect.imp.n1 .news .ttl { font-size:18px; }
-  .newssect.imp.n3 .newsgrid > :first-child { grid-column:1 / -1; }
 
   /* sign in on tablets: the same order as phones, in a wider column */
   body.signedout .app { margin-left:0; padding:32px var(--gutter); }
@@ -899,6 +896,4 @@ dialog.lightbox::backdrop { background:rgb(8 12 18 / .85); }
 /* wide desktops: three news columns; important updates use one column per article */
 @media (min-width:1180px) {
   .newsgrid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
-  .newssect.imp.n2 .newsgrid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
-  .newssect.imp.n3 .newsgrid > :first-child { grid-column:auto; }
 }

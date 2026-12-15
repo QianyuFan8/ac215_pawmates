@@ -464,9 +464,18 @@ test("newsletter: Near me by default and a chosen area is kept; compact cards; i
   await expect(page.locator(".newssect .sect")).toHaveText(["Important updates", "Health & policy", "Local news & events"]);
   expect(scopes).toEqual(["near"]);
 
-  // two important articles: two columns, each listed once, tags instead of explanations
+  // two important articles: each listed once, tags instead of explanations
   const imp = page.locator(".newssect.imp.n2 .news");
   await expect(imp).toHaveCount(2);
+  // the same columns as the other news: an important card is as wide as a regular one, filled left to right, and the
+  // highlight is on the cards (an orange edge), not a full-width panel around them
+  const regular = await page.locator(".newssect:not(.imp) .news").first().boundingBox();
+  const [i1, i2] = [await imp.first().boundingBox(), await imp.nth(1).boundingBox()];
+  expect(Math.abs(i1.width - regular.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(i1.x - regular.x)).toBeLessThanOrEqual(1);
+  if (i2.y === i1.y) expect(i2.x).toBeGreaterThan(i1.x + i1.width);
+  expect(await page.locator(".newssect.imp").evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+  expect(await imp.first().evaluate((el) => getComputedStyle(el).boxShadow)).toContain("inset");
   await expect(page.locator(".news")).toHaveCount(4);
   await expect(imp.first().locator(".ntag")).toHaveText(["Recall", "National"]);
   await expect(imp.first().locator(".ntag.alert")).toHaveText("Recall");
@@ -686,6 +695,36 @@ test.describe("group discussion", () => {
     await page.keyboard.press("Enter");
     await expect(target.locator("[data-rep]")).toBeVisible();
     await expect(more).toHaveAttribute("aria-expanded", "true");
+    // a short message ("Morning all"): the whole menu is inside the message list, not clipped at its left edge
+    const inside = async (pop) => {
+      const [p, l] = [await pop.boundingBox(), await list.boundingBox()];
+      expect(p.x).toBeGreaterThanOrEqual(l.x);
+      expect(p.x + p.width).toBeLessThanOrEqual(l.x + l.width);
+      expect(p.y).toBeGreaterThanOrEqual(l.y);
+      expect(p.y + p.height).toBeLessThanOrEqual(l.y + l.height);
+      expect(await pop.evaluate((el) => {                     // nothing covers it: the topmost element is the menu itself
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      })).toBe(true);
+    };
+    await inside(target.locator(".pop"));
+    await page.keyboard.press("Escape");
+    // the same message scrolled to the bottom edge of the list: the menu opens upwards instead, still whole
+    await list.evaluate((el) => {
+      const btn = el.querySelector('.gm[data-gmid="104"] [data-menu]').getBoundingClientRect();
+      el.scrollTop += btn.bottom - (el.getBoundingClientRect().bottom - 8);
+    });
+    await more.click();
+    await expect(target.locator(".pop")).toBeVisible();
+    await inside(target.locator(".pop"));
+    expect((await target.locator(".pop").boundingBox()).y).toBeLessThan((await more.boundingBox()).y);
+    await list.evaluate((el) => { el.scrollTop -= 40; });                    // scrolling the list closes it
+    await expect(target.locator("[data-rep]")).toBeHidden();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await target.scrollIntoViewIfNeeded();
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(target.locator("[data-rep]")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(target.locator("[data-rep]")).toBeHidden();
     await expect(more).toBeFocused();

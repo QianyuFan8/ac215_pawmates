@@ -220,7 +220,11 @@ $$("dialog").forEach((d) => d.addEventListener("click", (e) => {
 document.addEventListener("click", (e) => {
   const k = e.target.closest("[data-menu]");
   $$(".menu .pop").forEach((p) => { if (!k || p !== k.nextElementSibling) p.classList.add("hidden"); });
-  if (k) k.nextElementSibling.classList.toggle("hidden");
+  if (k) {
+    const pop = k.nextElementSibling;
+    pop.classList.toggle("hidden");
+    if (!pop.classList.contains("hidden") && pop.closest("#gmsgs")) placeChatMenu(k, pop);
+  }
   $$("[data-menu]").forEach((b) => b.setAttribute("aria-expanded", !b.nextElementSibling.classList.contains("hidden")));
 });
 document.addEventListener("keydown", (e) => {
@@ -1996,6 +2000,7 @@ async function openChat(gid, { reveal = false } = {}) {
       $("#gmsgs").addEventListener("scroll", chatLatestButton, { passive: true });
       $("#glatest").onclick = () => chatToLatest(true);
       $("#gmsgs").addEventListener("click", chatMessageClick);
+      $("#gmsgs").addEventListener("scroll", closeChatMenus, { passive: true });
       wireChatFooter(gid);
     } else if (box.dataset.joined !== (g.joined ? "1" : "")) {      // joined from the preview: the composer replaces Join
       $("#gfoot").innerHTML = chatFooterHtml(g);
@@ -2010,14 +2015,34 @@ async function openChat(gid, { reveal = false } = {}) {
     $("#retrychat").onclick = () => openChat(gid);
   }
 }
-// the message menu: opens upwards near the bottom of the list; Report asks first, then hides the message
+// A message's menu is placed against the visible message list rather than its own bubble: it starts at the button
+// and opens rightwards, moves left if it would cross the list's right edge, and opens upwards when there is no room
+// below. It is position:fixed, so the scrolling list cannot clip it; scrolling the list closes it.
+function placeChatMenu(btn, pop) {
+  const list = $("#gmsgs").getBoundingClientRect(), b = btn.getBoundingClientRect(), m = 6;
+  pop.classList.add("floating");
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  const left = Math.max(list.left, 0) + m, right = Math.min(list.right, innerWidth) - m;
+  const top = Math.max(list.top, 0) + m, bottom = Math.min(list.bottom, innerHeight) - m;
+  const x = Math.max(left, Math.min(b.left, right - w));
+  const below = b.bottom + 4, above = b.top - 4 - h;
+  const y = below + h <= bottom ? below : above >= top ? above : Math.max(top, bottom - h);
+  pop.style.left = Math.round(x) + "px";
+  pop.style.top = Math.round(y) + "px";
+  pop.dataset.scrollTop = $("#gmsgs").scrollTop;     // a scroll event that arrives late, with no movement, keeps it open
+}
+function closeChatMenus(e) {
+  const at = $("#gmsgs")?.scrollTop ?? 0;
+  $$("#gmsgs .menu .pop:not(.hidden)").forEach((p) => {
+    if (e?.type === "scroll" && Math.abs(at - Number(p.dataset.scrollTop)) < 2) return;
+    p.classList.add("hidden");
+    p.previousElementSibling.setAttribute("aria-expanded", "false");
+  });
+}
+addEventListener("resize", closeChatMenus);
+// Report asks first, then hides the message
 async function chatMessageClick(e) {
-  const k = e.target.closest("[data-menu]");
-  if (k) {
-    const list = $("#gmsgs"), r = k.getBoundingClientRect(), lr = list.getBoundingClientRect();
-    k.nextElementSibling.classList.toggle("up", r.bottom > lr.top + lr.height / 2);
-    return;
-  }
+  if (e.target.closest("[data-menu]")) return;      // opened and placed by the document's menu handler
   const rep = e.target.closest("[data-rep]");
   if (!rep) return;
   const gid = OPEN_GROUP;
