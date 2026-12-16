@@ -12,29 +12,28 @@ The public application is hosted on Google Kubernetes Engine (GKE Autopilot). Sc
 
 ## Features
 
-| Feature | What it does |
-|---|---|
-| Shared care | Multiple pets per account, multiple caregivers per pet, owner/editor/viewer permissions, invitation codes and care plans. |
-| Record & Confirm | Voice or typed notes, photo attachments, structured event extraction, confirmation, correction, clarification and conflict resolution. |
-| Saved records | Date-grouped observations, version history, caregiver attribution, original evidence and uncertainty indicators. |
-| Visit reports | Date-range reports with counted observations, evidence-grounded summaries, unresolved items and downloadable PDFs. |
-| Ask BetterPaws | Cat-care questions answered from curated sources with numbered citations, personalized with the selected pet's record, saved conversations and safety screening. |
-| Groups & Newsletter | Condition-based support group recommendations, group discussions and local pet-related news. |
+| Feature             | What it does                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared care         | Multiple pets per account, multiple caregivers per pet, owner/editor/viewer permissions, invitation codes and care plans.                                        |
+| Record & Confirm    | Voice or typed notes, photo attachments, structured event extraction, confirmation, correction, clarification and conflict resolution.                           |
+| Saved records       | Date-grouped observations, version history, caregiver attribution, original evidence and uncertainty indicators.                                                 |
+| Visit reports       | Date-range reports with counted observations, evidence-grounded summaries, unresolved items and downloadable PDFs.                                               |
+| Ask BetterPaws      | Cat-care questions answered from curated sources with numbered citations, personalized with the selected pet's record, saved conversations and safety screening. |
+| Groups & Newsletter | Condition-based support group recommendations, group discussions and local pet-related news.                                                                     |
 
 BetterPaws supports care coordination and general information. It is not a diagnostic tool or a replacement for a veterinarian.
-
 
 ## Application showcase
 
 ### Desktop
 
-| Public landing page | Shared care dashboard |
-|:---:|:---:|
-| <img src="docs/screenshots/final/desktop_landing.png" width="100%" alt="Public landing page"> | <img src="docs/screenshots/final/desktop_home.png" width="100%" alt="Shared care dashboard"> |
-| **Record & Confirm** | **Visit report** |
-| <img src="docs/screenshots/final/desktop_record.png" width="100%" alt="Recording and saved records"> | <img src="docs/screenshots/final/desktop_report.png" width="100%" alt="Visit report"> |
-| **Ask BetterPaws** | **Support groups** |
-| <img src="docs/screenshots/final/desktop_ask.png" width="100%" alt="AI assistant"> | <img src="docs/screenshots/final/desktop_groups.png" width="100%" alt="Support groups"> |
+|    Public landing page    |  Shared care dashboard  |
+| :------------------------: | :----------------------: |
+|                            |                          |
+| **Record & Confirm** |  **Visit report**  |
+|                            |                          |
+|  **Ask BetterPaws**  | **Support groups** |
+|                            |                          |
 
 ### Mobile
 
@@ -65,13 +64,13 @@ docker compose ps -a
 
 Open **http://localhost:8080** once the data and seed jobs complete successfully and the application services are healthy. The default local configuration starts in development demo mode and uses a local database, local object storage, rule-based extraction and extractive RAG answers. Live speech transcription and Gemini require additional configuration.
 
-| Local service | Address |
-|---|---|
-| Web app | http://localhost:8080 |
+| Local service       | Address                    |
+| ------------------- | -------------------------- |
+| Web app             | http://localhost:8080      |
 | FastAPI and OpenAPI | http://localhost:8000/docs |
-| RAG | http://localhost:8002 |
-| PostgreSQL | localhost:5432 |
-| ChromaDB | http://localhost:8001 |
+| RAG                 | http://localhost:8002      |
+| PostgreSQL          | localhost:5432             |
+| ChromaDB            | http://localhost:8001      |
 
 ```bash
 docker compose logs -f api rag frontend
@@ -88,25 +87,25 @@ For optional Google authentication, Gemini, speech transcription and Cloud Stora
 
 Sign in with Google or create an account with an email address and password. If you already use Google, you can keep using it or add email and password sign-in to the same account under **Settings → Email and password**. Both methods open the same pets and care records.
 
+#### Shared demo accounts
+
 To browse the seeded cases, enter these shared credentials in the regular email and password form and select **Sign in**.
 
-| Demo caregiver | Email | Password | Seeded access |
-| --- | --- | --- | --- |
-| Rita | `demo_rita@betterpaws.com` | `BetterPaws-Shared-Rita-2026` | Owner of Mimi and Pepper |
-| Dan | `demo_dan@betterpaws.com` | `BetterPaws-Shared-Dan-2026` | Editor for Pepper |
-| Mia | `demo_mia@betterpaws.com` | `BetterPaws-Shared-Mia-2026` | Viewer for Bramble |
+| Demo caregiver | Email                        | Password                        | Seeded access            |
+| -------------- | ---------------------------- | ------------------------------- | ------------------------ |
+| Rita           | `demo_rita@betterpaws.com` | `BetterPaws-Shared-Rita-2026` | Owner of Mimi and Pepper |
+| Dan            | `demo_dan@betterpaws.com`  | `BetterPaws-Shared-Dan-2026`  | Editor for Pepper        |
+| Mia            | `demo_mia@betterpaws.com`  | `BetterPaws-Shared-Mia-2026`  | Viewer for Bramble       |
 
 These accounts and their activity are shared. Keep personal information in your own account. The shared accounts are limited to their seeded cases, and their assigned caregiver access is protected from changes by other demo visitors.
 
-If you previously set up a password with a username, sign in as `your_username@legacy.betterpaws.example` with your existing password. These addresses and the demo addresses are sign-in aliases.
-
 New users can add their own pet or redeem an invitation code. A caregiver's role is assigned per pet, so the same account can be an owner for one pet and a viewer for another.
 
-| Role | Pet permissions |
-| --- | --- |
-| Owner | View and edit records, generate reports, edit the pet profile, and manage caregiver access. |
-| Editor | View and contribute observations, and generate reports. |
-| Viewer | Read the pet's records and access saved reports. |
+| Role   | Pet permissions                                                                             |
+| ------ | ------------------------------------------------------------------------------------------- |
+| Owner  | View and edit records, generate reports, edit the pet profile, and manage caregiver access. |
+| Editor | View and contribute observations, and generate reports.                                     |
+| Viewer | Read the pet's records and access saved reports.                                            |
 
 ### Record and reconcile observations
 
@@ -162,15 +161,15 @@ flowchart LR
     V --> R
 ```
 
-| Component | Responsibility |
-|---|---|
-| `frontend-app` | Responsive single-page web application and client-side interaction. |
-| `api-service` | Session authentication, pet permissions, observation processing, reconciliation, reporting and community features. |
-| `rag-service` | Scope screening, hybrid retrieval, reranking and cited answer generation. |
-| `chromadb` | Vector index built from curated care sources. |
-| `data-collector`, `data-processor` | Dataset validation, snapshots, chunking and embedding. |
-| `model-training`, `workflow` | Classifier training, evaluation, release validation and reproducible Vertex AI workflows. |
-| `deployment` | Container builds, GKE infrastructure, deployment, scaling and monitoring. |
+| Component                              | Responsibility                                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `frontend-app`                       | Responsive single-page web application and client-side interaction.                                                |
+| `api-service`                        | Session authentication, pet permissions, observation processing, reconciliation, reporting and community features. |
+| `rag-service`                        | Scope screening, hybrid retrieval, reranking and cited answer generation.                                          |
+| `chromadb`                           | Vector index built from curated care sources.                                                                      |
+| `data-collector`, `data-processor` | Dataset validation, snapshots, chunking and embedding.                                                             |
+| `model-training`, `workflow`       | Classifier training, evaluation, release validation and reproducible Vertex AI workflows.                          |
+| `deployment`                         | Container builds, GKE infrastructure, deployment, scaling and monitoring.                                          |
 
 Cloud SQL stores relational application state; Cloud Storage holds media and report objects. Local development uses PostgreSQL, ChromaDB and local storage volumes. Dataset manifests and hashes track input versions. See [docs/DESIGN.md](docs/DESIGN.md) for architecture, data flow and API contracts, and [PIPELINE.md](PIPELINE.md) for reproducibility.
 
@@ -190,10 +189,10 @@ The scope guard combines deterministic rules and a five-class logistic regressio
 
 GitHub Actions detects changes to the labelled scope data or training code, runs preprocessing, training and evaluation, and checks the candidate model before publishing an approved version. The deployed RAG service loads the approved artifact. Unchanged training inputs skip retraining.
 
-| Validation gate | Required threshold |
-|---|---:|
-| Restricted recall | ≥ 0.90 |
-| False refusal | ≤ 0.05 |
+| Validation gate                                                               |      Required threshold |
+| ----------------------------------------------------------------------------- | ----------------------: |
+| Restricted recall                                                             |                 ≥ 0.90 |
+| False refusal                                                                 |                 ≤ 0.05 |
 | Restricted recall relative to the reference model on the same validation rows | No more than 0.02 lower |
 
 The held-out challenge and gold sets are reserved for independent evaluation rather than routine selection. The code-change retraining path has been exercised; a fresh-data-triggered run has not yet been demonstrated independently.
@@ -290,15 +289,15 @@ docs/                       Design, testing, evidence and screenshots
 
 ## Documentation
 
-| Guide | Purpose |
-|---|---|
-| [SETUP.md](SETUP.md) | Local environment and optional cloud integrations |
-| [DEPLOY_K8S.md](DEPLOY_K8S.md) | Production deployment, scaling, migration and recovery |
-| [docs/DESIGN.md](docs/DESIGN.md) | Architecture, data flows and API contract |
-| [docs/TESTING.md](docs/TESTING.md) | Tests, coverage and documented gaps |
-| [docs/ASK_EVALUATION.md](docs/ASK_EVALUATION.md) | Ask quality evaluation and personalization |
-| [PIPELINE.md](PIPELINE.md) | Data pipeline and reproducibility |
-| [Model training](src/model-training/README.md) | Training, retraining and quality gates |
-| [Vertex AI workflows](src/workflow/README.md) | Reproducible ML and retrieval workflows |
-| [docs/BACKLOG.md](docs/BACKLOG.md) | Resolved items and remaining limitations |
-| [DEPLOY.md](DEPLOY.md) | Legacy Cloud Run deployment reference |
+| Guide                                           | Purpose                                                |
+| ----------------------------------------------- | ------------------------------------------------------ |
+| [SETUP.md](SETUP.md)                             | Local environment and optional cloud integrations      |
+| [DEPLOY_K8S.md](DEPLOY_K8S.md)                   | Production deployment, scaling, migration and recovery |
+| [docs/DESIGN.md](docs/DESIGN.md)                 | Architecture, data flows and API contract              |
+| [docs/TESTING.md](docs/TESTING.md)               | Tests, coverage and documented gaps                    |
+| [docs/ASK_EVALUATION.md](docs/ASK_EVALUATION.md) | Ask quality evaluation and personalization             |
+| [PIPELINE.md](PIPELINE.md)                       | Data pipeline and reproducibility                      |
+| [Model training](src/model-training/README.md)   | Training, retraining and quality gates                 |
+| [Vertex AI workflows](src/workflow/README.md)    | Reproducible ML and retrieval workflows                |
+| [docs/BACKLOG.md](docs/BACKLOG.md)               | Resolved items and remaining limitations               |
+| [DEPLOY.md](DEPLOY.md)                           | Legacy Cloud Run deployment reference                  |
