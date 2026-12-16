@@ -74,6 +74,7 @@ def test_gke_deploy_reconciles_only_the_recorded_schema_job(tmp_path, step, has_
     log = tmp_path / "commands.log"
     commands = {
         "gcloud": "#!/bin/bash\n[[ \"$*\" != *'storage cat'* ]]\n",
+        "kubectl": "#!/bin/bash\n",
         "pulumi": """#!/bin/bash
 case "$4 $5" in
   "stack export") echo "stack export" >> "$CALLS"; cat "$STATE" ;;
@@ -95,3 +96,33 @@ esac
     assert (result.returncode != 0) == refresh_fails, result.stderr
     calls = log.read_text().splitlines()
     assert calls == [f"refresh {job_urn} --yes" if item == "refresh" else item for item in expected]
+
+
+@pytest.mark.parametrize(("failed", "deleted"), [("1", True), ("", False)])
+def test_gke_deploy_retry_deletes_only_a_failed_schema_job_of_its_own_tag(tmp_path, failed, deleted):
+    """A rerun of the same commit meets the Job that failed (same name): it is deleted before `pulumi up`."""
+    log = tmp_path / "commands.log"
+    commands = {
+        "gcloud": "#!/bin/bash\n[[ \"$*\" != *'storage cat'* ]]\n",
+        "kubectl": """#!/bin/bash
+echo "kubectl $*" >> "$CALLS"
+if [[ "$*" == *"get job"* ]]; then printf '%s' "$FAILED"; fi
+""",
+        "pulumi": """#!/bin/bash
+case "$4 $5" in
+  "stack export") echo '{"deployment": {"resources": []}}' ;;
+  "up --yes") echo up >> "$CALLS" ;;
+esac
+""",
+    }
+    for name, source in commands.items():
+        executable = tmp_path / name
+        executable.write_text(source)
+        executable.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "TAG": "abc1234", "CALLS": str(log), "FAILED": failed}
+    result = subprocess.run(["bash", str(HERE / "k8s" / "k8s.sh"), "up"], env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text().splitlines()
+    assert calls[0].startswith("kubectl -n betterpaws get job db-check-abc1234 ")
+    assert ("kubectl -n betterpaws delete job db-check-abc1234 --wait=true" in calls) == deleted
+    assert calls[-1] == "up"

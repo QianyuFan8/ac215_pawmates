@@ -75,6 +75,21 @@ check_images() {
   done
 }
 
+clear_failed_schema_job() {   # $1 = check | migrate | seed, $2 = image tag
+  # The Job is named after the image tag (infra.py), so a retry of the same commit meets the Job that failed, and
+  # Kubernetes refuses to patch a Job's template. Delete it only if it failed (never a running or succeeded one);
+  # refresh_schema_job then drops it from the state and `pulumi up` runs the check again.
+  local job="db-$1-$2"
+  job="${job:0:63}"; job="${job%%-}"
+  credentials 2>/dev/null || return 0          # no cluster yet: nothing to clear
+  local failed
+  failed=$(kubectl -n "$NS" get job "$job" --ignore-not-found -o jsonpath='{.status.failed}' 2>/dev/null || true)
+  if [ "${failed:-0}" -gt 0 ]; then
+    say "the schema Job $job failed on an earlier attempt: deleting it so this attempt runs the check again"
+    kubectl -n "$NS" delete job "$job" --wait=true
+  fi
+}
+
 refresh_schema_job() {
   # A failed schema Job can be removed outside Pulumi before a deployment retry.
   # Reconcile that Job's state so the retry creates it instead of patching a stale object.
@@ -103,6 +118,7 @@ deploy() {   # $1 = check | migrate | seed, $2 = up | preview
   if [ "$2" = preview ]; then
     pulumi_ preview --diff
   else
+    clear_failed_schema_job "$1" "$tag"
     refresh_schema_job
     pulumi_ up --yes
   fi
