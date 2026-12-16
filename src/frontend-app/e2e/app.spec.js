@@ -510,7 +510,7 @@ test("newsletter: loading, last updated, stale and unavailable states; no empty 
   const card = (title, extra = {}) => ({ title, link: "https://example.org/a", source: "WCVB", published: new Date().toISOString(),
     category_label: "Event", geo_label: "Boston, MA", section: "local", important: false, ...extra });
   const feed = (over) => ({ zip: "02115", scope: "city", area: "Boston, MA", status: "ok", stale: false,
-    updated_at: new Date(Date.now() - 2 * 3600e3).toISOString(), important: [], updates: [], local: [card("Adoption day at the ARL")], ...over });
+    updated_at: new Date(Date.now() - 30 * 60e3).toISOString(), important: [], updates: [], local: [card("Adoption day at the ARL")], ...over }); // under an hour: "30 min ago" at any time of day
   let next = feed({}), delay = 1500;
   await page.route("**/api/newsletter?**", async (r) => {
     await new Promise((ok) => setTimeout(ok, delay));
@@ -520,13 +520,13 @@ test("newsletter: loading, last updated, stale and unavailable states; no empty 
   await page.locator('.seg button[data-sub="news"]').click();
   await expect(page.locator("#newslist .spin")).toBeVisible();                       // a cold search shows progress
   await expect(page.locator("#newslist")).toContainText("screening");
-  await expect(page.locator(".newsupdated")).toHaveText("Updated 2 h ago");
+  await expect(page.locator(".newsupdated")).toHaveText("Updated 30 min ago");
   await expect(page.locator(".newssect.imp")).toHaveCount(0);                         // nothing important: no section
   await expect(page.locator(".newssect .sect")).toHaveText(["Local news & events"]);
   delay = 0;
   next = feed({ stale: true });
   await page.locator('#scope button[data-scope="state"]').click();
-  await expect(page.locator("#newslist .notice")).toContainText("last updated 2 h ago");
+  await expect(page.locator("#newslist .notice")).toContainText("last updated 30 min ago");
   next = feed({ status: "unavailable", local: [], updated_at: null });
   await page.locator('#scope button[data-scope="near"]').click();
   await expect(page.locator("#newslist")).toContainText("cannot be reached right now");
