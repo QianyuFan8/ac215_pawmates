@@ -4,7 +4,7 @@
 
 BetterPaws helps owners, family members and pet sitters coordinate care for cats with chronic conditions. Caregivers record observations by voice or text, attach photos, and reconcile overlapping or conflicting notes into a shared health history. Evidence-linked visit reports help caregivers prepare for veterinary appointments. A retrieval-augmented assistant answers general care questions using curated veterinary resources, while support groups and personalized pet care news help caregivers stay connected and informed.
 
-**[Open BetterPaws](https://betterpaws.duckdns.org/)** · [API documentation](https://betterpaws.duckdns.org/docs) · [Privacy policy](https://betterpaws.duckdns.org/privacy.html) · [Terms of service](https://betterpaws.duckdns.org/terms.html)
+**[Open BetterPaws](https://betterpaws.duckdns.org/)** · [Blog post](https://harvard-iacs.github.io/AC215-Projects/projects/ac215-fall-2026/betterpaws/) · [Demo video](https://www.youtube.com/watch?v=Y2q0uw8nhjY) · [API documentation](https://betterpaws.duckdns.org/docs) · [Privacy policy](https://betterpaws.duckdns.org/privacy.html) · [Terms of service](https://betterpaws.duckdns.org/terms.html)
 
 <a href="https://betterpaws.duckdns.org/"><img src="docs/qr_betterpaws.png" width="150" alt="QR code for the live BetterPaws application"></a>
 
@@ -27,13 +27,32 @@ BetterPaws supports care coordination and general information. It is not a diagn
 
 ### Desktop
 
-|    Public landing page    |  Shared care dashboard  |
-| :------------------------: | :----------------------: |
-|                            |                          |
-| **Record & Confirm** |  **Visit report**  |
-|                            |                          |
-|  **Ask BetterPaws**  | **Support groups** |
-|                            |                          |
+<table>
+  <tr>
+    <td align="center">Public landing page</td>
+    <td align="center">Shared care dashboard</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/final/desktop_landing.png" width="100%" alt="Public landing page"></td>
+    <td><img src="docs/screenshots/final/desktop_home.png" width="100%" alt="Shared care dashboard"></td>
+  </tr>
+  <tr>
+    <td align="center">Record &amp; Confirm</td>
+    <td align="center">Visit report</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/final/desktop_record.png" width="100%" alt="Recording and saved records"></td>
+    <td><img src="docs/screenshots/final/desktop_report.png" width="100%" alt="Visit report"></td>
+  </tr>
+  <tr>
+    <td align="center">Ask BetterPaws</td>
+    <td align="center">Support groups</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/final/desktop_ask.png" width="100%" alt="AI assistant"></td>
+    <td><img src="docs/screenshots/final/desktop_groups.png" width="100%" alt="Support groups"></td>
+  </tr>
+</table>
 
 ### Mobile
 
@@ -246,6 +265,7 @@ The repository includes Python unit tests, database integration tests, live HTTP
 Running tests directly outside Docker requires Python 3.11 and `uv`. Frontend tests additionally require Node.js 22.
 
 For example, from the repository root:
+
 ```bash
 cd src/api-service
 uv run pytest
