@@ -8,7 +8,7 @@ BetterPaws helps owners, family members and pet sitters coordinate care for cats
 
 <a href="https://betterpaws.duckdns.org/"><img src="docs/qr_betterpaws.png" width="150" alt="QR code for the live BetterPaws application"></a>
 
-The public application is hosted on Google Kubernetes Engine (GKE Autopilot). Scan the QR code to open it on a phone, or visit the same URL from a tablet or desktop.
+The public application is hosted on Google Kubernetes Engine (GKE Autopilot). Scan the QR code to open it on a phone, or visit the same URL from a desktop.
 
 ## Features
 
@@ -39,28 +39,18 @@ BetterPaws supports care coordination and general information. It is not a diagn
 ### Mobile
 
 <p align="center">
-  <img src="docs/screenshots/final/mobile_landing.png" width="17.4%" alt="Mobile Landing">
-  <img src="docs/screenshots/final/mobile_home.png" width="19.4%" alt="Mobile Home">
-  <img src="docs/screenshots/final/mobile_record.png" width="19.3%" alt="Mobile Record">
-  <img src="docs/screenshots/final/mobile_report.png" width="19.3%" alt="Mobile Report">
-  <img src="docs/screenshots/final/mobile_ask.png" width="19.6%" alt="Mobile Ask">
+  <img src="docs/screenshots/final/mobile_landing.png" width="18.0%" alt="Mobile Landing">
+  <img src="docs/screenshots/final/mobile_home.png" width="18.0%" alt="Mobile Home">
+  <img src="docs/screenshots/final/mobile_record.png" width="18.0%" alt="Mobile Record">
+  <img src="docs/screenshots/final/mobile_report.png" width="18.0%" alt="Mobile Report">
+  <img src="docs/screenshots/final/mobile_ask.png" width="18.0%" alt="Mobile Ask">
 </p>
 
 <p align="center">
   <em>Landing · Home · Record & Confirm · Visit Report · Ask BetterPaws</em>
 </p>
 
-### Tablet
-
-<p align="center">
-  <img src="docs/screenshots/final/tablet_record.png" width="40%" alt="Tablet recording workspace">
-</p>
-
-<p align="center">
-  <em>Adaptive tablet layout with compact navigation</em>
-</p>
-
-The frontend shares one set of components, handlers and application state across screen sizes. Phones use bottom navigation (under 768 px), tablets use a compact navigation rail (768–1023 px), and desktops use a labelled sidebar (1024 px and above). Wider layouts expose related information side by side, and resizing or refreshing preserves the current page and session. Signing in, or switching to another demo caregiver, always opens Home with that caregiver's own first pet, so no screen, pet, conversation or typed text carries over between accounts. On desktop, Record shows the calendar and **Saved records** to the right of the recorder and pending confirmations, and Groups places discovery on the left with your groups and the open discussion on the right. Phones and tablets stack these sections. Select a calendar date to see its records, or open **Saved records** for the full history.
+The frontend shares one set of components, handlers and application state across screen sizes. Phones use bottom navigation, and desktops use a labelled sidebar (1024 px and above). Wider layouts expose related information side by side, and resizing or refreshing preserves the current page and session. Signing in, or switching to another demo caregiver, always opens Home with that caregiver's own first pet, so no screen, pet, conversation or typed text carries over between accounts. On desktop, Record shows the calendar and **Saved records** to the right of the recorder and pending confirmations, and Groups places discovery on the left with your groups and the open discussion on the right. Phones stack these sections. Select a calendar date to see its records, or open **Saved records** for the full history.
 
 ## Prerequisites and setup
 
@@ -252,7 +242,7 @@ Production monitoring covers uptime, readiness, latency, errors, model fallbacks
 
 ## Testing
 
-The repository includes Python unit tests, database integration tests, live HTTP API tests, frontend unit tests and Playwright system tests. Responsive tests cover phone, tablet and desktop viewports. CI enforces at least 70% line coverage for every Python container.
+The repository includes Python unit tests, database integration tests, live HTTP API tests, frontend unit tests and Playwright system tests. Responsive tests cover phone and desktop viewports. CI enforces at least 70% line coverage for every Python container.
 
 For example, from the repository root:
 
