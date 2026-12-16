@@ -39,11 +39,11 @@ BetterPaws supports care coordination and general information. It is not a diagn
 ### Mobile
 
 <p align="center">
-  <img src="docs/screenshots/final/mobile_landing.png" width="18.0%" alt="Mobile Landing">
-  <img src="docs/screenshots/final/mobile_home.png" width="18.0%" alt="Mobile Home">
-  <img src="docs/screenshots/final/mobile_record.png" width="18.0%" alt="Mobile Record">
-  <img src="docs/screenshots/final/mobile_report.png" width="18.0%" alt="Mobile Report">
-  <img src="docs/screenshots/final/mobile_ask.png" width="18.0%" alt="Mobile Ask">
+  <img src="docs/screenshots/final/mobile_landing.png" width="20.0%" alt="Mobile Landing">
+  <img src="docs/screenshots/final/mobile_home.png" width="20.0%" alt="Mobile Home">
+  <img src="docs/screenshots/final/mobile_record.png" width="20.0%" alt="Mobile Record">
+  <img src="docs/screenshots/final/mobile_report.png" width="20.0%" alt="Mobile Report">
+  <img src="docs/screenshots/final/mobile_ask.png" width="20.0%" alt="Mobile Ask">
 </p>
 
 <p align="center">
