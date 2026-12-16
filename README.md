@@ -2,7 +2,7 @@
 
 **One health record for your cat, shared with everyone who cares for them.**
 
-BetterPaws helps owners, family members and pet sitters coordinate care for cats with chronic conditions. Caregivers record observations by voice or text, attach photos, and reconcile overlapping or conflicting notes into a shared health history. Evidence-linked visit reports help caregivers prepare for veterinary appointments. A retrieval-augmented assistant answers general care questions using a curated library, while support groups connect caregivers with similar experiences.
+BetterPaws helps owners, family members and pet sitters coordinate care for cats with chronic conditions. Caregivers record observations by voice or text, attach photos, and reconcile overlapping or conflicting notes into a shared health history. Evidence-linked visit reports help caregivers prepare for veterinary appointments. A retrieval-augmented assistant answers general care questions using curated veterinary resources, while support groups and personalized pet care news help caregivers stay connected and informed.
 
 **[Open BetterPaws](https://betterpaws.duckdns.org/)** · [API documentation](https://betterpaws.duckdns.org/docs) · [Privacy policy](https://betterpaws.duckdns.org/privacy.html) · [Terms of service](https://betterpaws.duckdns.org/terms.html)
 
@@ -133,7 +133,7 @@ Open **Ask** and enter a general question, such as:
 
 The assistant retrieves relevant care passages, generates a cited response and saves conversations. When a pet is selected, the answer can also use that pet's record: its conditions, the vet's care plan and the latest confirmed observations. For example, "How has her appetite been lately?" is answered with dated entries such as "Mimi's record shows she ate about half her breakfast on September 22". Record facts are attributed and dated, never cited as library sources, and an answer that used the record is marked **Uses Mimi's record**. Only that pet's own record is sent, after the same access check as every other pet screen. It screens requests for diagnosis, medication dosing, treatment changes and emergencies, giving referrals rather than medical instructions; dose questions never see the dose-bearing parts of the record.
 
-On 27 team-written questions run once each with the production settings, answers citing a relevant source rose from 9/20 to 17/20. Pet questions answered with the pet's record rose from 0/13 to 13/13, "not enough information" replies fell from 6 to 0, and all 3 emergencies were still referred. This is a small check of specific failures, not an accuracy estimate; see [docs/ASK_EVALUATION.md](docs/ASK_EVALUATION.md).
+Ask is evaluated for retrieval relevance, personalization, citation quality and safety screening. See [docs/ASK_EVALUATION.md](docs/ASK_EVALUATION.md) for benchmark results, evaluation methodology and limitations.
 
 ### Support groups and newsletter
 
@@ -244,8 +244,9 @@ Production monitoring covers uptime, readiness, latency, errors, model fallbacks
 
 The repository includes Python unit tests, database integration tests, live HTTP API tests, frontend unit tests and Playwright system tests. Responsive tests cover phone and desktop viewports. CI enforces at least 70% line coverage for every Python container.
 
-For example, from the repository root:
+Running tests directly outside Docker requires Python 3.11 and `uv`. Frontend tests additionally require Node.js 22.
 
+For example, from the repository root:
 ```bash
 cd src/api-service
 uv run pytest
@@ -256,6 +257,7 @@ See [docs/TESTING.md](docs/TESTING.md) for current verified counts, coverage, te
 ## Known issues and limitations
 
 * **Shared demo state:** Activity saved under the public demo accounts may be visible to other visitors.
+* **Community moderation:** Reported group messages are hidden automatically without a dedicated moderation review process.
 * **Medical and answer quality:** The assistant is not a veterinarian. The curated library has gaps, and retrieval or generation can produce incomplete or insufficiently relevant responses. The scope guard is evaluated but is not a guarantee against every unsafe answer. It also over-refuses questions that name the pet, so a personalized answer is usually preceded by "I can't diagnose your pet". Fixing this needs reviewed training data and a gated retrain.
 * **Data and evaluation:** Scope labels are synthetic and provisional; the agent and retrieval evaluation datasets are limited. Independent clinical validation has not been established.
 * **Local fallback:** Voice transcription is disabled by default locally, and the offline RAG fallback extracts passages rather than generating a Gemini answer.
